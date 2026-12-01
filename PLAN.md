@@ -80,6 +80,7 @@ The real fix cannot be proven on GitHub (Linux); it is proven on this PC. I will
 | 28 | **Engine shell check (CR-4)** - The engine is boxed only when its real shell is proven to start in its own box; otherwise outside with the warning | REQ-22 | done (59ed879) |
 |  | [x] Find the engine's real shell and test it in the engine's own box | app/sandbox.py | |
 |  | [x] When the check fails or cannot run, engine starts outside the box with the warning | app/sandbox.py | |
-| 29 | **Release 1.6.4** - Bump version and changelog; after your yes, push so GitHub builds the installer | REQ-22 | building |
-|  | [ ] Bump version to 1.6.4 and write the changelog | app/__init__.py, VERSION, CHANGELOG.md, STATUS.md | |
-| 30 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
+| 29 | **Release 1.6.4** - Bump version and changelog; after your yes, push so GitHub builds the installer | REQ-22 | done (39d210a) |
+|  | [x] Bump version to 1.6.4 and write the changelog | app/__init__.py, VERSION, CHANGELOG.md, STATUS.md | |
+| 30 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | building |
+|  | [ ] Clean-up of the files changed for 1.6.4 (no behaviour change) | app/sandbox.py, tests/test_sandbox_shell_cr4.py | |

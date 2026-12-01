@@ -44,6 +44,7 @@ _prepared: dict[tuple[str, bool], tuple[str, set]] = {}   # (project, engine?) -
 _programs_open: set[str] = set()             # program folders already readable by app containers
 _engine: dict[str, str] = {}                 # project -> "" when its engine runs boxed, else why not
 _unprotected: dict[str, str] = {}            # project -> why its last test run / launch ran outside the box
+_shell_checked: dict[str, str] = {}          # project -> why its engine's shell check failed ("" = it passed)
 _available: bool | None = None
 _cleanup_registered = False
 
@@ -398,6 +399,11 @@ def _allow_engine_folder(project: Path, sid: str, folder: Path) -> None:
             done.add((str(folder), "RXS"))   # removed again by cleanup (only shared "RX" folders stay)
 
 
+def _path_folders() -> list[str]:
+    """The non-empty folders of PATH, in order."""
+    return [f for f in os.environ.get("PATH", "").split(os.pathsep) if f]
+
+
 def engine_shell_candidates() -> list[Path]:
     """The Git Bash programs the engine could use for the team's commands, in the engine's order, existing only."""
     found: list[Path] = []
@@ -412,8 +418,8 @@ def engine_shell_candidates() -> list[Path]:
     named = os.environ.get("CLAUDE_CODE_GIT_BASH_PATH")
     if named:
         add(Path(named))
-    for folder in os.environ.get("PATH", "").split(os.pathsep):
-        if folder and any((Path(folder) / g).is_file() for g in ("git.exe", "git")):
+    for folder in _path_folders():
+        if any((Path(folder) / g).is_file() for g in ("git.exe", "git")):
             for base in (Path(folder).parent, Path(folder).parent.parent):
                 add(base / "bin" / "bash.exe")
     for var, sub in (("ProgramFiles", "Git"), ("ProgramW6432", "Git"), ("ProgramFiles(x86)", "Git"),
@@ -421,15 +427,11 @@ def engine_shell_candidates() -> list[Path]:
         if os.environ.get(var):
             add(Path(os.environ[var]) / sub / "bin" / "bash.exe")
     # every bash on PATH, after the Git ones (e.g. C:\Windows\System32ash.exe, the WSL launcher)
-    for folder in os.environ.get("PATH", "").split(os.pathsep):
-        if folder:
-            other = shutil.which("bash", path=folder)
-            if other:
-                add(Path(other))
+    for folder in _path_folders():
+        other = shutil.which("bash", path=folder)
+        if other:
+            add(Path(other))
     return found
-
-
-_shell_checked: dict[str, str] = {}
 
 
 class _ShellFailed(Exception):

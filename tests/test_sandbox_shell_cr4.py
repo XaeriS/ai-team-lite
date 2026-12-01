@@ -25,9 +25,6 @@ class FakeProc:
     def communicate(self, timeout=None):
         return "", ""
 
-    def poll(self):
-        return self.returncode
-
     def kill(self):
         pass
 

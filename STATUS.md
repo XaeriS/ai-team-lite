@@ -62,3 +62,4 @@ Uncommitted: .gitignore adds `.aiteam/`; PROJECT_MAP.md is new.
 - Clean-up (iteration 27): removed unused is_readonly in policy.py; no behaviour change; 548 tests pass.
 
 - 1.6.4 fix (iteration 28, CR-4): the engine is boxed only when every shell it could use (CLAUDE_CODE_GIT_BASH_PATH, Git Bash next to git, Program Files, bash on PATH) starts in the engine own box; otherwise it runs outside the box with the "Not protected" note. On this PC Git Bash does not start in the box (0xC0000142), so the engine runs outside it. Test runs and Launch stay protected. Version 1.6.4.
+- Clean-up (iteration 30): shared PATH helper in sandbox.py, one unused test helper removed; no behaviour change.
