@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 43 file(s) in `reports`, `tests`
+**Tests:** 44 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -142,6 +142,7 @@
 | `tests/test_l72_ideas.py` | REQ-30 (L72, CR-3): improvement ideas after each iteration. Written BEFORE the code (app/ideas.py, |
 | `tests/test_l73_statusicon.py` | ------------------------------------------------------------------ colour |
 | `tests/test_lite.py` | AI Team Lite: a separate app from AI Team (own data, keys, sign-in, install, instance) with the expert features removed. |
+| `tests/test_release_164.py` | Release 1.6.4: version numbers agree and the changelog says the shell fix is in. |
 | `tests/test_sandbox.py` | REQ-22: the team's commands run inside a Windows AppContainer (the "sandbox"). Written BEFORE the code |
 | `tests/test_sandbox_engine.py` |  |
 | `tests/test_sandbox_setting.py` | REQ-22: the setting that turns the sandbox on or off. Written BEFORE the code. |

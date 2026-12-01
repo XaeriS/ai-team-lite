@@ -77,8 +77,9 @@ The real fix cannot be proven on GitHub (Linux); it is proven on this PC. I will
 |  | [x] F-9/F-10: phone approval cards show the command or file; separate temp folders for engine and test containers | app/telegram.py, app/sandbox.py | |
 | 27 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | done (f25127a) |
 |  | [x] Whole-codebase clean-up, no behaviour change | app/ | |
-| 28 | **Engine shell check (CR-4)** - The engine is boxed only when its real shell is proven to start in its own box; otherwise outside with the warning | REQ-22 | building |
-|  | [ ] Find the engine's real shell and test it in the engine's own box | app/sandbox.py | |
-|  | [ ] When the check fails or cannot run, engine starts outside the box with the warning | app/sandbox.py | |
-| 29 | **Release 1.6.4** - Bump version and changelog; after your yes, push so GitHub builds the installer | REQ-22 | planned |
+| 28 | **Engine shell check (CR-4)** - The engine is boxed only when its real shell is proven to start in its own box; otherwise outside with the warning | REQ-22 | done (59ed879) |
+|  | [x] Find the engine's real shell and test it in the engine's own box | app/sandbox.py | |
+|  | [x] When the check fails or cannot run, engine starts outside the box with the warning | app/sandbox.py | |
+| 29 | **Release 1.6.4** - Bump version and changelog; after your yes, push so GitHub builds the installer | REQ-22 | building |
+|  | [ ] Bump version to 1.6.4 and write the changelog | app/__init__.py, VERSION, CHANGELOG.md, STATUS.md | |
 | 30 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |

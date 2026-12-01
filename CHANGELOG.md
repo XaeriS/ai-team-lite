@@ -2,6 +2,15 @@
 
 Each version is on the [Releases page](https://github.com/XaeriS/ai-team-lite/releases) with its installer.
 
+## 1.6.4 (2026-12-01)
+- **Fixed: every shell command of the team failed when file protection was on.** The check looked for Git Bash
+  only in the Git that comes with the app, which has none, so it tested PowerShell and put Claude's engine in the
+  protected box; the engine then used the Git Bash installed on the PC, which cannot start in the box, and no
+  command (not even creating a .venv) worked. Now the check tests every shell the engine could use, inside the
+  engine's own box. If one of them fails, or none can be checked, the engine starts outside the box and the
+  approval cards and the Team tab say so. Test runs and "Launch the project" stay protected. If you unticked
+  "Protect my files" in Settings as a workaround, you can tick it again.
+
 ## 1.6.3 (2026-11-22)
 - **File protection for the team's work.** The project's tests and "Launch the project" now run in a protected
   Windows box: they can change files only in the project folder and cannot read your other files (keys,
