@@ -98,3 +98,6 @@ Set aside by the owner on 2026-11-17 ("maybe later, not within the immediate nee
 - Version in VERSION is 1.6.2 and matches the latest CHANGELOG entry.
 - The CHANGELOG dates 1.6.2 as 2026-11-21, while WORKLIST-PRIVATE.md is dated 2026-11-20 and the last commit is 1.6.2: the date in the CHANGELOG looks one day ahead.
 - .gitignore has an uncommitted change adding `.aiteam/`; PROJECT_MAP.md is untracked.
+
+## Change requests
+- **CR-4 (bug, REQ-22, 2026-12-01):** In 1.6.3 every shell command of the team fails (exit 66) when file protection is on, so no .venv can be created. When the engine's shell (the Git Bash it really uses: CLAUDE_CODE_GIT_BASH_PATH, Git on PATH, usual Program Files locations) cannot be proven to work inside the box, then the engine starts unboxed with the "Not protected" warning. Workaround until fixed: untick "Protect my files" in Settings. Fix ships as 1.6.4.

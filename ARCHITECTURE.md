@@ -1,6 +1,7 @@
 > Written by Mat from the code. Sections "Overview" to "Hosting, build and release" describe version 1.6.2, which
 > already exists and is released: nothing in them is to be built. The sections marked "New work" are new:
-> REQ-22 (sandbox), REQ-28 (taskbar colours, CR-1), REQ-29 (drafts per project, CR-2), REQ-30 (improvement ideas, CR-3).
+> REQ-22 (sandbox), REQ-28 (taskbar colours, CR-1), REQ-29 (drafts per project, CR-2), REQ-30 (improvement ideas, CR-3),
+> and the 1.6.4 fix for the sandbox (CR-4).
 
 # Architecture: AI Team Lite
 
@@ -39,8 +40,8 @@ The engine runs the team's file and shell commands itself. The app decides which
 - Network: osv.dev (package names and versions only), Anthropic, GitHub, optionally Gemini and Telegram.
 
 ## Hosting, build and release (existing, 1.6.2)
-- Runs only on the user's PC. Bundled Python; NSIS installer (installer/ai-team.nsi, build.sh), unsigned.
-- GitHub Actions: tests.yml on every push; release.yml builds and publishes a version on every push to main (so: never push without the owner's approval; bump app/__init__.py, VERSION and CHANGELOG.md together).
+- Runs only on the user's PC. Bundled Python; NSIS installer (installer/ai-team.nsi, build.sh), unsigned. The installer is built on GitHub (Linux runner), not on the owner's PC.
+- GitHub Actions: tests.yml on every push; release.yml runs the tests, builds and publishes a version when VERSION or release.yml changes on main (or on demand), and does nothing if that version is already released. So: never push without the owner's approval; bump app/__init__.py, VERSION and CHANGELOG.md together.
 
 ## New work: sandbox for the team's commands (REQ-22)
 Owner's PC: Windows 11 Home, so Windows Sandbox is ruled out; WSL is ruled out because projects are Windows apps.
@@ -52,6 +53,14 @@ Chosen direction: **B. AppContainer** (built only after the owner's yes).
 - Protects first: 1. writing outside the project; 2. reading private files (keys, browser data, documents). Network stays open (pip, GitHub, Anthropic need it); installs and pushes keep asking on the cards.
 - Behind a setting, on by default once proven; when a command runs outside the protection, the approval card says so in one clear line. policy.py and shellcheck.py stay as the second guard.
 - Still to prove on the real PC before switching it on by default: claude.exe sign-in and its own config folder, Git credentials for pushes, pip install online, apps with a window launched by tests.
+
+## New work: 1.6.4 fix, the engine's real shell decides (CR-4)
+- **What went wrong in 1.6.3**: sandbox.shell_problem looked for Git Bash only in the Git that comes with the app. That Git (MinGit) has no bash.exe, so the check tested PowerShell, which works in the box, and the engine was boxed. The engine then used the system Git Bash (C:\Program Files\Git\bin\bash.exe), which cannot start in an AppContainer on the owner's PC (0xC0000142, reproduced on 2026-12-01). Every team shell command failed (exit 66).
+- **Rule**: the engine is put in the box only when the shell it will really use is proven to start in the box. The check tests that shell, found the way the engine finds it: CLAUDE_CODE_GIT_BASH_PATH, then the Git Bash next to the git.exe on PATH, then the usual install folders (Program Files\Git, the user's Programs\Git). PowerShell is tested only when no Git Bash exists anywhere.
+- **The test runs in the engine's own box** (same container and temp folder as the engine), not in the test-run box.
+- **When the check fails, or cannot run**: the engine starts outside the box, the "Not protected" note shows on the approval cards and the Team tab, and the reason goes to the log. Test runs and "Launch the project" stay in their box. (Owner's choice: keep working with a warning, rather than asking each time or refusing.)
+- **Tests**: unit tests with a fake bundled Git without bash.exe and a system Git Bash that fails in the box (engine not boxed, warning set), one where the named shell works (engine boxed), and a Windows-only check that runs the real check on the PC.
+- **Release**: version 1.6.4 (app/__init__.py, VERSION, CHANGELOG.md), built and published by release.yml as usual.
 
 ## New work: taskbar colours across all projects (REQ-28, CR-1)
 - **One combined state**, computed from engine.project_state for every project (no new bookkeeping):
@@ -84,15 +93,10 @@ Chosen direction: **B. AppContainer** (built only after the owner's yes).
 - **Tests**: unit tests of the tool (cap of 3, no repeat of decided ideas, log and IDEAS.md written), a fake-Claude flow test (iteration committed -> ideas card -> Yes creates a CR, No is logged), a browser test of the card.
 
 ## After approval
-Work order: traceability of existing tests (recording the proof for REQ-1 to REQ-22), then the sandbox build if the owner says yes, then the taskbar colours, the drafts and the ideas, each its own iteration. Plan usage is high: big steps wait for the owner's go.
+Work order: traceability of existing tests (recording the proof for REQ-1 to REQ-22), then the sandbox build if the owner says yes, then the taskbar colours, the drafts and the ideas, each its own iteration. Then CR-4 as one iteration and the 1.6.4 release. Plan usage is high: big steps wait for the owner's go.
 
 ## Decisions
 | Topic | Decision | Why |
 |---|---|---|
-| Drafts storage | Per project in .aiteam/draft.json through safefile.py, saved 1.5 s after typing stops and on switch/close | Owner wants drafts to survive closing the app |
-| Draft attachments | Saved as references to the project's uploaded files, no second copy | Keeps disk use small; a missing file is dropped with a note |
-| Source of ideas | Scout web search (capped) plus Fred's reading of the project | Owner chose richer ideas over the lowest cost |
-| Ideas card and tool | New propose_ideas tool and an ideas card with Yes/No per row, like the devil's advocate cards | Same pattern as existing cards, works on the phone too |
-| Decision log | .aiteam/ideas.jsonl plus reports/IDEAS.md | Machine log prevents repeats; readable report for the owner and IT |
-| Trigger | After each successful commit_iteration, before the next iteration; skipped near the plan limit | Owner asked for it after every iteration; protects the plan usage |
-| Earlier decisions kept | 1.6.2 described as is; sandbox AppContainer pending the owner's yes; taskbar dot and flashing as approved | Already approved |
+| Engine in the box (CR-4) | Boxed only when the shell it really uses (CLAUDE_CODE_GIT_BASH_PATH, Git Bash next to git on PATH, usual install folders; PowerShell only if no Git Bash exists) starts in the engine's own box; otherwise outside the box with the 'Not protected' note | 1.6.3 tested the wrong shell and every command failed; owner chose to keep working with a warning |
+| Release | Version 1.6.4 built and published by release.yml on GitHub as usual | Same installer, icon and contents as earlier versions |
