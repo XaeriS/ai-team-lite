@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 from . import paths, settings
@@ -343,25 +344,27 @@ def cleanup_all() -> None:
 
 
 # ------------------------------------------------------------------ starting programs in the box
-def box_env(project_dir: Path, env: dict | None = None) -> dict:
+def box_env(project_dir: Path, env: dict | None = None, engine: bool = False) -> dict:
     base = dict(os.environ if env is None else env)
     if env is None:
         base["PATH"] = paths.tool_path()
-    tmp = str(temp_dir(project_dir))
+    tmp = str(engine_temp_dir(project_dir) if engine else temp_dir(project_dir))
     base.update(TEMP=tmp, TMP=tmp, PIP_CACHE_DIR=str(temp_dir(project_dir) / "pip-cache"))
     base["PYTHONPATH"] = os.pathsep.join(x for x in (str(site_dir(project_dir)), base.get("PYTHONPATH", "")) if x)
     return base
 
 
 def start_process(cmd, cwd: Path, project_dir: Path, *, env: dict | None = None, merge: bool = False,
-                  desktop: str | None = None, capture: bool = True, new_console: bool = False):
+                  desktop: str | None = None, capture: bool = True, new_console: bool = False,
+                  engine: bool = False):
     """Start cmd (a list, or a ready command line) inside the project's container, without a window unless
     new_console. Returns a Popen-like object (.communicate(timeout) -> (stdout, stderr), .returncode, .poll(),
-    .kill(), .pid). Raises OSError when the container cannot be set up."""
+    .kill(), .pid). Raises OSError when the container cannot be set up. engine=True: in the engine's own
+    container with the engine's temp folder (to test what the engine will really run)."""
     from . import sandbox_win as w
-    sid = prepare(project_dir)
+    sid = prepare(project_dir, engine=True, config=False) if engine else prepare(project_dir)
     line = cmd if isinstance(cmd, str) else subprocess.list2cmdline([str(c) for c in cmd])
-    proc = w.Process(cmd, line, str(cwd), box_env(project_dir, env), sid, capture=capture, merge=merge,
+    proc = w.Process(cmd, line, str(cwd), box_env(project_dir, env, engine), sid, capture=capture, merge=merge,
                      new_console=new_console, desktop=desktop)
     _unprotected.pop(_key(project_dir), None)
     return proc
@@ -395,44 +398,91 @@ def _allow_engine_folder(project: Path, sid: str, folder: Path) -> None:
             done.add((str(folder), "RXS"))   # removed again by cleanup (only shared "RX" folders stay)
 
 
-def git_bash() -> Path | None:
-    """The Git Bash Claude's engine uses for the team's commands (as the engine finds it), or None."""
+def engine_shell_candidates() -> list[Path]:
+    """The Git Bash programs the engine could use for the team's commands, in the engine's order, existing only."""
+    found: list[Path] = []
+
+    def add(p: Path) -> None:
+        try:
+            if p.is_file() and not any(p.resolve() == q.resolve() for q in found):
+                found.append(p)
+        except OSError:
+            pass
+
     named = os.environ.get("CLAUDE_CODE_GIT_BASH_PATH")
-    root = git_root()
-    for p in ([Path(named)] if named else []) + ([root / "bin" / "bash.exe"] if root else []):
-        if p.is_file():
-            return p
-    return None
+    if named:
+        add(Path(named))
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        if folder and any((Path(folder) / g).is_file() for g in ("git.exe", "git")):
+            for base in (Path(folder).parent, Path(folder).parent.parent):
+                add(base / "bin" / "bash.exe")
+    for var, sub in (("ProgramFiles", "Git"), ("ProgramW6432", "Git"), ("ProgramFiles(x86)", "Git"),
+                     ("LOCALAPPDATA", "Programs/Git")):
+        if os.environ.get(var):
+            add(Path(os.environ[var]) / sub / "bin" / "bash.exe")
+    # every bash on PATH, after the Git ones (e.g. C:\Windows\System32ash.exe, the WSL launcher)
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        if folder:
+            other = shutil.which("bash", path=folder)
+            if other:
+                add(Path(other))
+    return found
 
 
 _shell_checked: dict[str, str] = {}
 
 
+class _ShellFailed(Exception):
+    pass
+
+
+def _starts_in_box(cmd: list, project: Path, seconds: float) -> bool:
+    p = start_process(cmd, project, project, merge=True, engine=True)
+    try:
+        p.communicate(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        return False
+    return p.returncode == 0
+
+
+_CHECK_SECONDS = 30   # one time budget for the whole shell check, shared by all candidates
+
+
 def shell_problem(project_dir: Path) -> str:
-    """Empty when the shell the engine runs the team's commands with works inside the box, else why not (in words).
-    Checked once per project per run of the app. On the owner's PC (iteration 22): Git Bash (MSYS2) does not start
-    in an AppContainer at all (0xC0000142) and PowerShell cannot enter a folder whose parents it may not list."""
+    """Empty when every shell the engine might run the team's commands with starts inside the engine's own box,
+    else why not (in words). Checked once per project per run of the app. Git Bash (MSYS2) may not start in an
+    AppContainer (0xC0000142); PowerShell is tested only when there is no Git Bash at all."""
     project = Path(project_dir).resolve()
     key = _key(project)
     if key not in _shell_checked:
-        bash = git_bash()
-        if bash:
-            cmd, name = [str(bash), "-c", "exit 0"], "Git Bash"
-        else:
-            ps = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
-            lit = str(project).replace("'", "''")
-            cmd, name = [str(ps), "-NoProfile", "-Command", f"Set-Location -LiteralPath '{lit}'; exit 0"], "PowerShell"
+        why = ""
         try:
-            p = start_process(cmd, project, project, merge=True)
-            try:
-                p.communicate(timeout=60)
-                ok = p.returncode == 0
-            except subprocess.TimeoutExpired:
-                p.kill()
-                ok = False
-        except OSError:
-            ok = False
-        _shell_checked[key] = "" if ok else f"{name}, which the team's commands use, cannot run inside the sandbox on this PC"
+            named = os.environ.get("CLAUDE_CODE_GIT_BASH_PATH")
+            if named and not Path(named).is_file():
+                raise _ShellFailed("the Git Bash named in the settings of this PC does not exist")
+            # one-time box set-up (slow the first time) comes BEFORE the budget clock starts
+            engine_temp_dir(project).mkdir(parents=True, exist_ok=True)
+            prepare(project, engine=True, config=False)
+            tests = [([str(b), "-c", "exit 0"], "Git Bash") for b in engine_shell_candidates()]
+            if not tests:
+                ps = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+                lit = str(project).replace("'", "''")
+                tests = [([str(ps), "-NoProfile", "-Command", f"Set-Location -LiteralPath '{lit}'; exit 0"], "PowerShell")]
+            end = time.monotonic() + _CHECK_SECONDS
+            for cmd, name in tests:
+                left = end - time.monotonic()
+                try:
+                    ok = left > 0 and _starts_in_box(cmd, project, left)
+                except OSError:
+                    ok = False
+                if not ok:
+                    raise _ShellFailed(f"{name}, which the team's commands use, cannot run inside the sandbox on this PC")
+        except _ShellFailed as e:
+            why = str(e)
+        except Exception as e:  # noqa: BLE001  (a check that cannot run is a problem, never "fine")
+            why = f"the shell check could not run ({e})"
+        _shell_checked[key] = why
     return _shell_checked[key]
 
 

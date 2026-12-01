@@ -60,3 +60,5 @@ Uncommitted: .gitignore adds `.aiteam/`; PROJECT_MAP.md is new.
 - Security fixes, medium (iteration 26): F-6 approval state kept outside the project folder (old projects keep plan/architecture approval once; Launch command must be saved again), F-7 origin and push-URL checks plus hardened git, F-9 phone cards show a masked command, F-10 separate temp folders for the engine and the test/Launch boxes. The new box layout is checked by tests only, not yet in a real Windows container: try "Launch the project" and a test run once. F-8 (word-list shell policy) and F-3/F-4 remainders stay open.
 
 - Clean-up (iteration 27): removed unused is_readonly in policy.py; no behaviour change; 548 tests pass.
+
+- 1.6.4 fix (iteration 28, CR-4): the engine is boxed only when every shell it could use (CLAUDE_CODE_GIT_BASH_PATH, Git Bash next to git, Program Files, bash on PATH) starts in the engine own box; otherwise it runs outside the box with the "Not protected" note. On this PC Git Bash does not start in the box (0xC0000142), so the engine runs outside it. Test runs and Launch stay protected. Version number still 1.6.3 until iteration 29.

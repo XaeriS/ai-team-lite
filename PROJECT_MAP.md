@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 42 file(s) in `reports`, `tests`
+**Tests:** 43 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -113,6 +113,7 @@
 | `reports/FINDINGS.md` | Review findings |
 | `reports/L47-probe-results.json` | data / settings file |
 | `reports/L47-sandbox-options.md` | L47: keeping the team's commands in a box (REQ-22) |
+| `reports/QUALITY.md` | Quality of this version |
 | `reports/SECURITY_REVIEW.md` | Security review of the whole codebase |
 | `reports/test_results.json` | data / settings file |
 | `requirements-dev.txt` |  |
@@ -144,6 +145,7 @@
 | `tests/test_sandbox.py` | REQ-22: the team's commands run inside a Windows AppContainer (the "sandbox"). Written BEFORE the code |
 | `tests/test_sandbox_engine.py` |  |
 | `tests/test_sandbox_setting.py` | REQ-22: the setting that turns the sandbox on or off. Written BEFORE the code. |
+| `tests/test_sandbox_shell_cr4.py` | ------------------------------------------------------------------ 1. which Git Bash the engine could use |
 | `tests/test_scorecard.py` | the key itself never appears in what is saved or shown |
 | `tests/test_sec_diagram.py` | H-5: a diagram page (written by the AI) must not run with the app's own power: no access to the app token or |
 | `tests/test_sec_git.py` | M-2: the app's git calls must not run programs hidden in the project's .git, and a push must go only to the |
