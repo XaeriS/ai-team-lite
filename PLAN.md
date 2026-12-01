@@ -1,19 +1,19 @@
 ## Goal
-Fix the high-severity findings of the security review (reports/SECURITY_REVIEW.md) before version 1.6.3 is released, then clean up.
+Fix the 1.6.3 bug where every team shell command fails (exit 66) with file protection on, then release 1.6.4 the same way as earlier versions.
 
 ## What will be built
-- **Security fixes (F-1 to F-5):** diagrams shown in a locked-down frame with no access to the app token; screenshots and test commands restricted to safe commands and refused before plan approval; Read/WebFetch refuse the secrets file, the sign-in folder and file:/// addresses; the sandbox's "not protected here" state is shown clearly instead of silently.
-- **Medium fixes (F-6 to F-10):** approval state moved out of the project-writable file, push card shows the destination, phone cards show the command.
-- Low findings (L-1 to L-7) are listed in the report; I will propose which to fix after the high ones.
+- The safety check will test the Git Bash the engine really uses (CLAUDE_CODE_GIT_BASH_PATH, Git Bash next to git on PATH, usual install folders), inside the engine's own box.
+- If that shell fails, or cannot be checked, the engine starts outside the box with the "Not protected" note. Test runs and "Launch the project" stay protected.
+- Version 1.6.4 (app/__init__.py, VERSION, CHANGELOG.md), built and published by GitHub, installs over 1.6.3.
 
-## How each is tested
-One automated test per finding, written first from the finding's attack (it must fail before the fix). The full suite and the screen checks run at the end. Screenshots: the diagram frame and the new approval card text.
+## How it is tested
+Tests first, from the rules: a fake bundled Git without bash.exe plus a system Git Bash that fails in the box (engine not boxed, warning set); a named shell that works (engine boxed); no shell found; a Windows-only check that runs the real check on this PC. Then the whole suite, and a check of what the user sees on the Team tab.
 
 ## What you will try at the end
-Open a diagram, start a build, see the push card with its destination.
+Install 1.6.4 with file protection ticked, start a project and create the .venv. It must work, with the "Not protected" note shown.
 
 ## Risks
-Stricter rules may block a command the team legitimately uses; if so the approval card asks you instead of failing silently.
+The real fix cannot be proven on GitHub (Linux); it is proven on this PC. I will not push or release without your yes.
 
 ## Iterations
 | # | Iteration | Requirements | Status |
@@ -77,3 +77,6 @@ Stricter rules may block a command the team legitimately uses; if so the approva
 |  | [x] F-9/F-10: phone approval cards show the command or file; separate temp folders for engine and test containers | app/telegram.py, app/sandbox.py | |
 | 27 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | done (f25127a) |
 |  | [x] Whole-codebase clean-up, no behaviour change | app/ | |
+| 28 | **Engine shell check (CR-4)** - The engine is boxed only when its real shell is proven to start in its own box; otherwise outside with the warning | REQ-22 | planned |
+| 29 | **Release 1.6.4** - Bump version and changelog; after your yes, push so GitHub builds the installer | REQ-22 | planned |
+| 30 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
