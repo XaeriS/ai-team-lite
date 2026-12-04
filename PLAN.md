@@ -1,19 +1,18 @@
 ## Goal
-Fix the 1.6.3 bug where every team shell command fails (exit 66) with file protection on, then release 1.6.4 the same way as earlier versions.
+Rebuild the Usage window as two tabs (Overview, By project), as you described, with all time as the starting time base.
 
 ## What will be built
-- The safety check will test the Git Bash the engine really uses (CLAUDE_CODE_GIT_BASH_PATH, Git Bash next to git on PATH, usual install folders), inside the engine's own box.
-- If that shell fails, or cannot be checked, the engine starts outside the box with the "Not protected" note. Test runs and "Launch the project" stay protected.
-- Version 1.6.4 (app/__init__.py, VERSION, CHANGELOG.md), built and published by GitHub, installs over 1.6.3.
+- **Iteration 1, data and Overview tab.** First I check that "time waiting on you" and "time blocked by a limit" are already recorded per agent, project and phase; if something is missing I tell you before going on. Then the Overview tab: plan limits, three graphs (60 minutes, 24 hours, weeks), the token, time and cost table with the time base selector, and the collapsed breakdowns by agent, project and phase. Everything is sorted by tokens, top consumer first. The "This project / All projects" switch is removed.
+- **Iteration 2, By project tab.** A dropdown with all projects and the same layout for the one you pick, without the by-project breakdown. A project with no records shows a plain "no records yet" line.
 
-## How it is tested
-Tests first, from the rules: a fake bundled Git without bash.exe plus a system Git Bash that fails in the box (engine not boxed, warning set); a named shell that works (engine boxed); no shell found; a Windows-only check that runs the real check on this PC. Then the whole suite, and a check of what the user sees on the Team tab.
+## How each is tested
+Tests first from the "When..., then..." checks of CR-5 (sorting, collapsed by default, time base choices, empty project, the two tabs). Then the whole suite and screenshots of both tabs, which you will receive.
 
 ## What you will try at the end
-Install 1.6.4 with file protection ticked, start a project and create the .venv. It must work, with the "Not protected" note shown.
+Open Usage: see both tabs, change the time base, open a breakdown, pick a project in the dropdown.
 
 ## Risks
-The real fix cannot be proven on GitHub (Linux); it is proven on this PC. I will not push or release without your yes.
+The graph data may need a small change to how time is recorded; if so I tell you first. This is a screen change only, no new version number until you ask for a release.
 
 ## Iterations
 | # | Iteration | Requirements | Status |
@@ -82,5 +81,8 @@ The real fix cannot be proven on GitHub (Linux); it is proven on this PC. I will
 |  | [x] When the check fails or cannot run, engine starts outside the box with the warning | app/sandbox.py | |
 | 29 | **Release 1.6.4** - Bump version and changelog; after your yes, push so GitHub builds the installer | REQ-22 | done (39d210a) |
 |  | [x] Bump version to 1.6.4 and write the changelog | app/__init__.py, VERSION, CHANGELOG.md, STATUS.md | |
-| 30 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | building |
-|  | [ ] Clean-up of the files changed for 1.6.4 (no behaviour change) | app/sandbox.py, tests/test_sandbox_shell_cr4.py | |
+| 30 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | done (8737cd1) |
+|  | [x] Clean-up of the files changed for 1.6.4 (no behaviour change) | app/sandbox.py, tests/test_sandbox_shell_cr4.py | |
+| 31 | **Usage: data check and Overview tab** - Overview tab with plan limits, three graphs, time-base table and collapsed breakdowns; switch removed | REQ-14 | planned |
+| 32 | **Usage: By project tab** - Dropdown of projects and the same layout for the chosen project | REQ-14 | planned |
+| 33 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |

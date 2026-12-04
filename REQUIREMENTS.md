@@ -56,14 +56,6 @@ Still to do (from WORKLIST-PRIVATE.md), in the owner's order:
 - **REQ-29 One message draft per project (CR-2, change request).** When I type in the message box and click another project in the list, then the box shows that project's own unsent text (empty if none) and my text stays with the first project. When I return, then my text and the files and screenshots I attached are there again. When I send, then only that project's draft is cleared. Open question: should drafts survive closing the app?
 - **REQ-30 Improvement ideas after each iteration (CR-3, change request).** When an iteration is finished, then Fred shows a table of up to 3 interesting features or improvements that are not already in the requirements, the plan or the parked list: idea, why it helps, effort, with a Yes and a No button per row. When I click Yes, then it becomes a new requirement through a change request. When I click No, then it is not proposed again. When I decide, then the decision (idea, Yes or No, date, optional reason) is saved in the project (reports/IDEAS.md and a log). When there is no new idea worth proposing, then nothing is shown. An idea already decided is never shown twice.
 
-Set aside by the owner on 2026-11-17 ("maybe later, not within the immediate need"):
-
-- **REQ-23 (later) Parallel build** of independent tasks in separate Git worktrees (L50).
-- **REQ-24 (later) Handover pack for IT** (L52a) and **signing the installer** (L52e).
-- **REQ-25 (later) Portfolio view** across projects (L55).
-- **REQ-26 (later) Reusable templates** (L56).
-- **REQ-27 (later) A second person can review or approve** (L57).
-
 ## Out of scope
 - Languages other than Python for the apps the team builds.
 - Removed on purpose, do not bring back: Strix, Rust, Changes tab, Graphify, clean-up button, OmniRoute, ask_brain/delegate_code routing, model choice per role, Advanced mode.
@@ -91,7 +83,6 @@ Set aside by the owner on 2026-11-17 ("maybe later, not within the immediate nee
 - L47 is investigated first and built only after the owner's "go".
 
 ## Open questions
-- Needs clarification: which of REQ-22 to REQ-27 matters most after the sandbox, and is anything missing?
 - Needs clarification: what Windows edition does the owner's PC run?
 
 ## Checked against the code
@@ -101,3 +92,9 @@ Set aside by the owner on 2026-11-17 ("maybe later, not within the immediate nee
 
 ## Change requests
 - **CR-4 (bug, REQ-22, 2026-12-01):** In 1.6.3 every shell command of the team fails (exit 66) when file protection is on, so no .venv can be created. When the engine's shell (the Git Bash it really uses: CLAUDE_CODE_GIT_BASH_PATH, Git on PATH, usual Program Files locations) cannot be proven to work inside the box, then the engine starts unboxed with the "Not protected" warning. Workaround until fixed: untick "Protect my files" in Settings. Fix ships as 1.6.4.
+- **CR-5 (change of REQ-14, 2026-12-04): Usage window in two tabs.** The "This project / All projects" switch is removed.
+  - When I open Usage, then I see two tabs: "Overview" (all projects) and "By project".
+  - Overview, in this order: (1) plan limits: my Claude plan, the 5-hour limit, the weekly limit; (2) three graphs: last 60 minutes, last 24 hours per hour, all records by week; (3) a table of tokens used, time running and estimated cost, with a time base selector (day, week, month, year, all time), starting on all time; (4) breakdown by agent; (5) by project; (6) by phase. Parts 4 to 6 show tokens used, estimated cost, time running, time waiting on human, time blocked by limit, and are collapsed until I open them.
+  - When a graph or table is shown, then it is sorted by tokens, top consumer first.
+  - By project: a dropdown with all projects; the same layout for the chosen project, without the by-project breakdown; the plan limits are the same as in the Overview.
+  - When a project has no records yet, then its tabs show empty tables with a plain "no records yet" line, not an error.
