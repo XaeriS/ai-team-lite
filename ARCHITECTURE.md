@@ -1,7 +1,7 @@
 > Written by Mat from the code. Sections "Overview" to "Hosting, build and release" describe version 1.6.2, which
 > already exists and is released: nothing in them is to be built. The sections marked "New work" are new:
 > REQ-22 (sandbox), REQ-28 (taskbar colours, CR-1), REQ-29 (drafts per project, CR-2), REQ-30 (improvement ideas, CR-3),
-> and the 1.6.4 fix for the sandbox (CR-4).
+> the 1.6.4 fix for the sandbox (CR-4), the Usage window in tabs (CR-5) and the installer button (CR-6).
 
 # Architecture: AI Team Lite
 
@@ -56,11 +56,10 @@ Chosen direction: **B. AppContainer** (built only after the owner's yes).
 
 ## New work: 1.6.4 fix, the engine's real shell decides (CR-4)
 - **What went wrong in 1.6.3**: sandbox.shell_problem looked for Git Bash only in the Git that comes with the app. That Git (MinGit) has no bash.exe, so the check tested PowerShell, which works in the box, and the engine was boxed. The engine then used the system Git Bash (C:\Program Files\Git\bin\bash.exe), which cannot start in an AppContainer on the owner's PC (0xC0000142, reproduced on 2026-12-01). Every team shell command failed (exit 66).
-- **Rule**: the engine is put in the box only when the shell it will really use is proven to start in the box. The check tests that shell, found the way the engine finds it: CLAUDE_CODE_GIT_BASH_PATH, then the Git Bash next to the git.exe on PATH, then the usual install folders (Program Files\Git, the user's Programs\Git). PowerShell is tested only when no Git Bash exists anywhere.
-- **The test runs in the engine's own box** (same container and temp folder as the engine), not in the test-run box.
+- **Rule**: the engine is put in the box only when the shell it will really use is proven to start in the box. The check tests that shell, found the way the engine finds it: CLAUDE_CODE_GIT_BASH_PATH, then the Git Bash next to the git.exe on PATH, then the usual install folders (Program Files\Git, the user's Programs\Git), then any bash.exe on PATH. PowerShell is tested only when no Git Bash exists anywhere.
+- **The test runs in the engine's own box** (same container and temp folder as the engine, without the sign-in folder until it passes), not in the test-run box, within one 30-second budget that starts after the box is set up.
 - **When the check fails, or cannot run**: the engine starts outside the box, the "Not protected" note shows on the approval cards and the Team tab, and the reason goes to the log. Test runs and "Launch the project" stay in their box. (Owner's choice: keep working with a warning, rather than asking each time or refusing.)
-- **Tests**: unit tests with a fake bundled Git without bash.exe and a system Git Bash that fails in the box (engine not boxed, warning set), one where the named shell works (engine boxed), and a Windows-only check that runs the real check on the PC.
-- **Release**: version 1.6.4 (app/__init__.py, VERSION, CHANGELOG.md), built and published by release.yml as usual.
+- **Release**: version 1.6.4, built and published by release.yml (done 2026-12-02).
 
 ## New work: taskbar colours across all projects (REQ-28, CR-1)
 - **One combined state**, computed from engine.project_state for every project (no new bookkeeping):
@@ -92,11 +91,39 @@ Chosen direction: **B. AppContainer** (built only after the owner's yes).
 - **Cost**: one short Scout run and one short Fred step per iteration; skipped when the plan limit is near (Fred says so in one line and proposes at the next iteration).
 - **Tests**: unit tests of the tool (cap of 3, no repeat of decided ideas, log and IDEAS.md written), a fake-Claude flow test (iteration committed -> ideas card -> Yes creates a CR, No is logged), a browser test of the card.
 
+## New work: Usage window in two tabs (CR-5, change of REQ-14)
+- **Data: nothing new is recorded.** Everything comes from the logs the app already keeps:
+  - tokens and model per project, agent, phase and iteration: usage-log.jsonl (usage.record_tokens; estimated cost from usage.est_cost and the model prices);
+  - time running and time waiting on you: time-log.jsonl (timeline.record: "lead", "worker" and "wait" spans with project, who and phase). Time waiting on you is counted for the agent who asked (Fred or Mat);
+  - plan limits: usage.plan() (today's plan, 5-hour and weekly limits), as now.
+  - Time blocked by a limit is not recorded and is left out (owner's choice).
+- **Server**: one route (routes_work.py) GET /api/usage?scope=all|<slug>&base=day|week|month|year|all. analytics.py builds the answer: plan limits; three series (last 60 minutes per minute, last 24 hours per hour, all records per week, in time order); the totals table for the chosen time base; breakdowns by agent, by project (only for scope=all) and by phase, each row with tokens, estimated cost, time running and time waiting on you, sorted by tokens, highest first.
+- **Window** (usage.js, usage part of index.html, app.css): two tabs, "Overview" and "By project". The "This project / All projects" switch is removed. By project has a dropdown of all known projects, defaulting to the open one. The time base starts on "all time". The three breakdowns are collapsible sections, closed by default. Graphs are drawn as plain SVG bars like today's (no new library). A project with no records shows "No records yet" instead of empty graphs.
+- **Tests**: unit tests of analytics (sorting, time bases, scope, empty project, waiting time per agent); a browser test of both tabs (switch removed, breakdowns collapsed, time base change, dropdown) with screenshots.
+
+## New work: "Generate the installer" button (CR-6, change of REQ-19)
+- **Where**: a button in the project header, next to Pause (index.html, side or header script, app.css). It calls a new route POST /api/projects/{slug}/installer (routes_work.py).
+- **When it is clickable** (GET /api/projects/{slug}/installer-state, refreshed with the project state):
+  - all current iterations of the plan are done (read from the project's plan in the app, iterations.py);
+  - the project is pushed: one local Git call per check (github._git with the hardened options), no network: no uncommitted changes in tracked files, and the last commit is contained in the remote branch the app last pushed (origin/<branch> as fetched by the last push);
+  - otherwise the button is greyed out and its tooltip says what is missing, e.g. "Not pushed to GitHub yet" or "Iteration 3 is not finished".
+- **What a click does**: runs the existing packager (packaging.py, the same code as the package_app tool: PyInstaller + Inno Setup). If a build tool is missing, a normal approval card asks first ("What this does / Risk"); no means nothing is built. Progress and the result appear in the project's chat as plain lines; the session is not woken (no Claude usage).
+- **Where the file goes**: new setting "Folder for installers" (settings.py, Settings > General, a folder picker), default the user's Downloads folder. Safety rules:
+  - only the finished setup .exe is copied there, nothing else; the build itself happens in the project's own delivery/ folder;
+  - the folder must exist and be writable; otherwise nothing is copied and the message says why;
+  - the name is <App>-Setup-<version>.exe; if a file with that name exists, the new one gets " (2)", " (3)"... before ".exe": nothing is ever overwritten;
+  - the path is resolved first (no links leading elsewhere) and must be a normal folder, not a drive root or a Windows system folder.
+- **Not for AI Team Lite's own release**: its official installer stays the GitHub-built one (release.yml); the button is for the projects built with the app.
+- **Tests**: unit tests of the state rules (not pushed, uncommitted change, iteration open, all good), of the file naming (no overwrite), and of the folder checks; a browser test of the greyed button with its tooltip; one Windows-only test that a fake build is copied to a temp "installers" folder.
+
 ## After approval
-Work order: traceability of existing tests (recording the proof for REQ-1 to REQ-22), then the sandbox build if the owner says yes, then the taskbar colours, the drafts and the ideas, each its own iteration. Then CR-4 as one iteration and the 1.6.4 release. Plan usage is high: big steps wait for the owner's go.
+Work order: traceability of existing tests (recording the proof for REQ-1 to REQ-22), then the sandbox build if the owner says yes, then the taskbar colours, the drafts and the ideas, each its own iteration. Then CR-4 as one iteration and the 1.6.4 release. Then CR-5 (Overview tab, then By project tab) and CR-6 (installer button). Plan usage is high: big steps wait for the owner's go.
 
 ## Decisions
 | Topic | Decision | Why |
 |---|---|---|
-| Engine in the box (CR-4) | Boxed only when the shell it really uses (CLAUDE_CODE_GIT_BASH_PATH, Git Bash next to git on PATH, usual install folders; PowerShell only if no Git Bash exists) starts in the engine's own box; otherwise outside the box with the 'Not protected' note | 1.6.3 tested the wrong shell and every command failed; owner chose to keep working with a warning |
-| Release | Version 1.6.4 built and published by release.yml on GitHub as usual | Same installer, icon and contents as earlier versions |
+| Usage data (CR-5) | From existing usage-log.jsonl and time-log.jsonl; no new recording; time blocked by limit left out | Owner's choice; nothing new to store |
+| Usage layout (CR-5) | Two tabs, one route GET /api/usage?scope&base built by analytics.py, breakdowns collapsed and sorted by tokens | Owner's layout |
+| Pushed check (CR-6) | Local Git only: no uncommitted tracked changes and last commit on the remote branch as of the last push | Fast, no network or token |
+| Installer folder (CR-6) | Setting 'Folder for installers' (default Downloads); only the .exe copied; never overwritten, ' (2)' added | Owner chose to keep both files |
+| Installer build (CR-6) | Existing packager on this PC; not for AI Team Lite's own release | Owner chose to build on this PC |

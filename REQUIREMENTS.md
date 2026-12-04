@@ -98,3 +98,9 @@ Still to do (from WORKLIST-PRIVATE.md), in the owner's order:
   - When a graph or table is shown, then it is sorted by tokens, top consumer first.
   - By project: a dropdown with all projects; the same layout for the chosen project, without the by-project breakdown; the plan limits are the same as in the Overview.
   - When a project has no records yet, then its tabs show empty tables with a plain "no records yet" line, not an error.
+- **CR-6 (change of REQ-19, 2026-12-04): "Generate the installer" button.** A button at the top of the project window, next to Pause.
+  - When the project is pushed to Git and all its current iterations are finished, then the button is clickable; otherwise it is greyed out and its tooltip says what is missing ("not pushed to Git yet", "iteration N not finished").
+  - When I click it, then the installer is built on this PC with the app's packager and the setup file is put in the folder chosen in Settings ("Folder for installers", default: Downloads); the chat says where the file is.
+  - When the build tools are missing, then I am asked once before anything is installed; when I say no, nothing is built.
+  - When the chosen folder does not exist or cannot be written, then nothing is built and the message says why.
+  - It does not replace the official installer of AI Team Lite itself, which GitHub builds.
