@@ -1,16 +1,16 @@
 # Quality of this version
 
-> Made by AI Team Lite on 2026-12-02 08:24 after iteration 30 (8737cd1).
+> Made by AI Team Lite on 2026-12-05 12:55 after iteration 34 (e386007).
 
 **Good to go, with 2 points to look at.**
 
 | Check | Result | In short |
 |---|---|---|
-| Every requirement proven by a test | To look at | 21 of 30 built requirements proven by a test; not yet: REQ-4, REQ-11, REQ-14, REQ-19, REQ-23, REQ-24, REQ-25, REQ-26. |
+| Every requirement proven by a test | To look at | 21 of 25 built requirements proven by a test; not yet: REQ-4, REQ-11, REQ-14, REQ-19. |
 | Tests | OK | 28 tests passing, 0 failing; last full run passed. |
-| Code check | OK | 145 Python files checked: no issues; 5 long files. |
+| Code check | OK | 152 Python files checked: no issues; 6 long files. |
 | Packages the app uses | To look at | 1 of 9 packages has a fixed version; no known security problems in 5 packages. |
-| No secrets in the files | OK | No keys or passwords found in 263 files. |
+| No secrets in the files | OK | No keys or passwords found in 278 files. |
 | Review findings | OK | 0 open, 7 fixed, 3 accepted by you. |
 | Documents up to date | OK | STATUS.md (and the README, once the app runs) follow the latest work. |
 
@@ -20,17 +20,13 @@
 - REQ-11 is built but no passing test proves it yet: (existing) Work keeps moving. When nothing moves for 3 minutes Fred says what runs; after 5 minutes the app wakes Fred, then restarts the step, then asks the user; never while a question waits. When t
 - REQ-14 is built but no passing test proves it yet: (existing) Usage and cost. When the user clicks the usage meter, then they see cost per iteration, day, week, month, agent and phase, time per phase, and remaining Claude plan.
 - REQ-19 is built but no passing test proves it yet: (existing) Delivery. When a project is finished, then Fred can package a Windows installer (Start menu, icon, optional desktop shortcut, uninstaller, no admin rights), add GitHub tests and publish a r
-- REQ-23 is built but no passing test proves it yet: (later) Parallel build of independent tasks in separate Git worktrees (L50).
-- REQ-24 is built but no passing test proves it yet: (later) Handover pack for IT (L52a) and signing the installer (L52e).
-- REQ-25 is built but no passing test proves it yet: (later) Portfolio view across projects (L55).
-- REQ-26 is built but no passing test proves it yet: (later) Reusable templates (L56).
-- REQ-27 is built but no passing test proves it yet: (later) A second person can review or approve (L57).
 
 ## Code check
 
 - app/projects.py has 561 lines (easier to maintain when split, below 500)
 - app/sandbox.py has 562 lines (easier to maintain when split, below 500)
 - tests/demo_server.py has 504 lines (easier to maintain when split, below 500)
+- tests/test_installer_button.py has 580 lines (easier to maintain when split, below 500)
 - tests/test_v100.py has 1577 lines (easier to maintain when split, below 500)
 - tests/test_v11.py has 595 lines (easier to maintain when split, below 500)
 

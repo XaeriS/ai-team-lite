@@ -93,5 +93,5 @@ Plan usage is high, so I will pause between iterations if a limit is near. This 
 |  | [x] Installer state rules: iterations finished and project pushed (local Git only), with the tooltip text | app/packaging.py, app/github.py, app/routes_work.py | |
 |  | [x] Setting 'Folder for installers' with safe copy (checks, no overwrite, ' (2)') | app/settings.py, app/packaging.py | |
 |  | [x] Button next to Pause and its click (approval for build tools, chat lines) | app/ui/index.html, app/ui/js/side.js, app/ui/app.css, app/routes_work.py | |
-| 34 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | building |
-|  | [ ] Clean-up of the files changed for the Usage tabs and the installer button (no behaviour change) | app/analytics.py, app/packaging.py, app/routes_work.py, app/ui/js/usage.js, app/ui/js/installer.js | |
+| 34 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | done (e386007) |
+|  | [x] Clean-up of the files changed for the Usage tabs and the installer button (no behaviour change) | app/analytics.py, app/packaging.py, app/routes_work.py, app/ui/js/usage.js, app/ui/js/installer.js | |

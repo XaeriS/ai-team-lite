@@ -1,8 +1,7 @@
-"""Release 1.6.4: version numbers agree and the changelog says the shell fix is in.
+"""Release version check: the version numbers agree and the 1.6.4 changelog section is kept.
 
-Proves: the app version, the VERSION file and the newest changelog heading are all 1.6.4,
-and the 1.6.4 changelog section mentions that shell commands failing with file protection
-on is fixed.
+Proves: the app version, the VERSION file and the newest changelog heading all match each other,
+and the changelog still has a 1.6.4 section mentioning 'file protection' and 'shell'.
 """
 import re
 from pathlib import Path
@@ -10,7 +9,6 @@ from pathlib import Path
 import app
 
 ROOT = Path(__file__).resolve().parent.parent
-EXPECTED = "1.6.4"
 
 
 def _newest_changelog_heading():
@@ -29,20 +27,17 @@ def _changelog_section(version):
     return rest[: nxt.start()] if nxt else rest
 
 
-def test_app_version_is_1_6_4():
-    assert app.__version__ == EXPECTED
+def test_app_version_matches_version_file():
+    version_file = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    assert app.__version__ == version_file
 
 
-def test_version_file_is_1_6_4():
-    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == EXPECTED
-
-
-def test_newest_changelog_heading_is_1_6_4():
+def test_newest_changelog_heading_matches_app_version():
     newest, _ = _newest_changelog_heading()
-    assert newest == EXPECTED
+    assert newest == app.__version__
 
 
-def test_changelog_164_mentions_shell_file_protection_fix():
-    section = _changelog_section(EXPECTED).lower()
+def test_changelog_164_section_mentions_shell_file_protection_fix():
+    section = _changelog_section("1.6.4").lower()
     assert "file protection" in section, "1.6.4 section does not mention 'file protection'"
     assert "shell" in section, "1.6.4 section does not mention 'shell'"

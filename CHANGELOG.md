@@ -2,6 +2,19 @@
 
 Each version is on the [Releases page](https://github.com/XaeriS/ai-team-lite/releases) with its installer.
 
+## 1.6.5 (2026-12-05)
+- **Usage window in two tabs.** The Overview tab shows your plan limits, three graphs (last 60 minutes, last 24
+  hours, all records by week), and totals with Today / 7 days / 30 days / 1 year / All time, starting on All time.
+  Breakdowns by agent, project and phase stay closed until you open them, with the biggest token users first:
+  tokens, estimated cost, time running and time waiting on you. The By project tab lets you pick a project from a
+  list and shows the same layout for that project. The This project / All projects switch is gone. Time running
+  no longer counts a helper's time twice.
+- **Generate the installer button** next to Pause. It works only when every iteration is done and the project is
+  pushed to Git; otherwise it is greyed out and the tooltip says what is missing. It builds the installer on this
+  PC and puts the setup file in the folder chosen in Settings > General > Folder for installers (default:
+  Downloads). It never overwrites a file: a second one gets ' (2)'. It installs PyInstaller into the project's own
+  .venv after you say yes. Inno Setup must already be installed.
+
 ## 1.6.4 (2026-12-01)
 - **Fixed: every shell command of the team failed when file protection was on.** The check looked for Git Bash
   only in the Git that comes with the app, which has none, so it tested PowerShell and put Claude's engine in the
