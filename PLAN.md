@@ -84,9 +84,10 @@ Plan usage is high, so I will pause between iterations if a limit is near. This 
 |  | [x] Bump version to 1.6.4 and write the changelog | app/__init__.py, VERSION, CHANGELOG.md, STATUS.md | |
 | 30 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | done (8737cd1) |
 |  | [x] Clean-up of the files changed for 1.6.4 (no behaviour change) | app/sandbox.py, tests/test_sandbox_shell_cr4.py | |
-| 31 | **Usage: data route and Overview tab** - Plan limits, three graphs, time-base table and collapsed breakdowns; the switch removed | REQ-14 | building |
-|  | [ ] Usage data: GET /api/usage?scope&base (limits, 3 series, totals, breakdowns, sorted by tokens) | app/analytics.py, app/routes_work.py, app/timeline.py | |
-|  | [ ] Overview tab window: plan limits, graphs, time-base table, collapsed breakdowns, switch removed | app/ui/index.html, app/ui/js/usage.js, app/ui/app.css | |
-| 32 | **Usage: By project tab** - Project dropdown and the same layout for the chosen project | REQ-14 | planned |
+| 31 | **Usage: data route and Overview tab** - Plan limits, three graphs, time-base table and collapsed breakdowns; the switch removed | REQ-14 | done (1e69285) |
+|  | [x] Usage data: GET /api/usage?scope&base (limits, 3 series, totals, breakdowns, sorted by tokens) | app/analytics.py, app/routes_work.py, app/timeline.py | |
+|  | [x] Overview tab window: plan limits, graphs, time-base table, collapsed breakdowns, switch removed | app/ui/index.html, app/ui/js/usage.js, app/ui/app.css | |
+| 32 | **Usage: By project tab** - Project dropdown and the same layout for the chosen project | REQ-14 | building |
+|  | [ ] By project tab: project dropdown and the same layout for the chosen project (no by-project breakdown) | app/ui/js/usage.js, app/ui/index.html, app/ui/app.css | |
 | 33 | **Installer button and installer folder setting** - Button next to Pause with its rules, the setting, safe copy without overwriting | REQ-19 | planned |
 | 34 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |

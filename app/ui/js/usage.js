@@ -91,7 +91,7 @@ function graphsHtml(s) {
     const ticks = n > 2 ? [[0, tick(pts[0].t)], [last, tick(pts[last].t)]] : [];
     return `<div class="hint" style="margin-top:8px">${title}</div>${barsSvg(vals, labels, 600, 70, {ticks, label})}${any ? '' : '<div class="hint">No tokens used in this period.</div>'}`;
   };
-  return `<div class="usec"><h4>Activity (all projects)</h4>
+  return `<div class="usec"><h4>Activity (${UQ.tab === 'project' ? 'this project' : 'all projects'})</h4>
     ${one('Tokens per minute, last 60 minutes', s.minutes || [], 'Tokens per minute, last 60 minutes', clock, p => clock(p.t))}
     ${one('Tokens per hour, last 24 hours', s.hours || [], 'Tokens per hour, last 24 hours', clock, p => clock(p.t))}
     ${one('Tokens per week, all records', s.weeks || [], 'Tokens per week, all records', day, p => 'Week of ' + day(p.t))}</div>`;
@@ -109,29 +109,46 @@ function breakHtml(key, title, rows) {
     ${rows.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${fmtTok(x.tokens)}</td><td class="n">${usd(x.cost)}</td><td class="n">${x.seconds_running ? took(x.seconds_running) : '–'}</td><td class="n">${x.seconds_waiting ? took(x.seconds_waiting) : '–'}</td></tr>`).join('')}</table>` : '<p class="hint">Nothing in this period.</p>';
   return `<details class="usebreak" data-sec="${key}"${UQ.open[key] ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
 }
-function overviewHtml(u) {
-  const breaks = breakHtml('agent', 'By agent', u.by_agent || []) + breakHtml('project', 'By project', u.by_project || []) + breakHtml('phase', 'By phase', u.by_phase || []);
+// One layout for both tabs: the Overview adds the by-project breakdown, the By project tab leaves it out.
+function overviewHtml(u, perProject) {
+  const breaks = breakHtml('agent', 'By agent', u.by_agent || []) + (perProject ? '' : breakHtml('project', 'By project', u.by_project || [])) + breakHtml('phase', 'By phase', u.by_phase || []);
   if (u.no_records) return planHtml(u.plan) + '<div class="usec"><p class="hint" style="margin:0">No records yet. Tokens and time appear here once the team starts working.</p></div>' + totalsHtml(u) + breaks;
   return planHtml(u.plan) + graphsHtml(u.series || {}) + totalsHtml(u) + breaks;
+}
+function projectPickHtml() {
+  const list = (S?.projects || []).filter(p => !p.hidden || p.slug === UQ.scope);
+  if (!list.length) return '<div class="usec"><p class="hint" style="margin:0">No projects yet.</p></div>';
+  return `<div class="usec"><label class="row" style="gap:8px">Project <select id="useProj" aria-label="Project">${list.map(p => `<option value="${esc(p.slug)}"${p.slug === UQ.scope ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label></div>`;
 }
 function renderUsage() {
   const u = USE, b = $('useBody'); if (!u) return;
   $('useChecked').textContent = u.checked ? ' · refreshed ' + hm(u.checked) : ' · refreshed ' + hm(USE_AT / 1000);
   const tabs = [['overview', 'Overview'], ['project', 'By project']];
   const bar = `<div class="useg" role="tablist" aria-label="Usage">${tabs.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${UQ.tab === k}" class="${UQ.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  const panel = UQ.tab === 'overview' ? overviewHtml(u) : '<div class="usec" role="tabpanel"><p class="hint" style="margin:0">One project at a time: coming next.</p></div>';
+  const panel = UQ.tab === 'overview' ? overviewHtml(u) : projectPickHtml() + overviewHtml(u, true);
   b.innerHTML = bar + panel;
   wireTips(b);
-  b.querySelectorAll('[data-tab]').forEach(x => x.onclick = () => { UQ.tab = x.dataset.tab; renderUsage(); });
+  b.querySelectorAll('[data-tab]').forEach(x => x.onclick = () => {
+    UQ.tab = x.dataset.tab; UQ.open = {};   // each tab and each project starts with the breakdowns collapsed
+    b.querySelectorAll('[data-tab]').forEach(y => { const on = y === x; y.classList.toggle('on', on); y.setAttribute('aria-selected', on); });
+    openUsage();
+  });
+  const pick = $('useProj'); if (pick) pick.onchange = () => { UQ.scope = pick.value; UQ.open = {}; openUsage(); };
   b.querySelectorAll('[data-unit]').forEach(x => x.onclick = () => { UQ.unit = x.dataset.unit; openUsage(); });
   b.querySelectorAll('details.usebreak').forEach(d => d.addEventListener('toggle', () => { UQ.open[d.dataset.sec] = d.open; }));
 }
 async function openUsage() {
-  USE = await api(`/api/usage?scope=all&base=${UQ.unit}`);
+  if (UQ.tab === 'project' && !(S?.projects || []).some(p => p.slug === UQ.scope)) {   // default: the open project
+    const list = S?.projects || [];
+    UQ.scope = list.some(p => p.slug === cur) ? cur : (list.find(p => !p.hidden) || {}).slug || null;
+  }
+  const scope = UQ.tab === 'project' && UQ.scope ? encodeURIComponent(UQ.scope) : 'all';
+  USE = await api(`/api/usage?scope=${scope}&base=${UQ.unit}`);
+  if (UQ.tab === 'project' && !UQ.scope) USE = {...USE, no_records: true, by_agent: [], by_phase: []};
   renderUsage(); if (!$('useDlg').open) $('useDlg').showModal();
 }
 $('useRefresh').onclick = () => refreshUsage(true);
-$('usageMeter').onclick = () => { UQ.tab = 'overview'; openUsage(); };
+$('usageMeter').onclick = () => { UQ.tab = 'overview'; UQ.scope = null; openUsage(); };
 $('folderBtn').onclick = () => cur && api(`/api/projects/${cur}/open-folder`, {});
 $('pauseBtn').onclick = async () => {
   if (!view) return;

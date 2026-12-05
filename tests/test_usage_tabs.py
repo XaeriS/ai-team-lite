@@ -174,6 +174,15 @@ def test_scope_slug_keeps_only_that_project(two_projects):
     assert [x["name"] for x in r["by_agent"]] == ["Fred", "Developer"]
 
 
+def test_scope_slug_has_no_by_project_and_only_its_rows(two_projects):
+    a, b = two_projects
+    for slug, tokens in ((a, 1_800_000), (b, 300_000)):
+        r = ov(slug, "all")
+        assert r["by_project"] == [] and r["totals"]["tokens"] == tokens
+        assert r["by_agent"] and r["by_phase"]
+    assert sum(x["tokens"] for x in ov(b, "all")["by_phase"]) == 300_000
+
+
 # ------------------------------------------------------------------ no records
 def test_project_without_records_gives_empty_tables_not_an_error(isolated):
     slug = projects.create("Empty one")["slug"]
