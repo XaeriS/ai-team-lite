@@ -83,23 +83,22 @@ function planHtml(plan) {
 }
 /* Three graphs: last 60 minutes, last 24 hours (per hour), all records by week (time order). */
 function graphsHtml(s) {
-  const clock = t => new Date(t * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
   const day = t => new Date(t * 1000).toLocaleDateString([], {day: 'numeric', month: 'short', year: 'numeric'});
-  const one = (title, pts, label, tick, tip) => {
+  const one = (title, pts, tick, tip) => {
     const vals = pts.length ? pts.map(p => p.tokens) : [0], n = vals.length, any = vals.some(v => v > 0);
     const labels = pts.length ? pts.map(tip) : ['no records'], last = n - 1;
     const ticks = n > 2 ? [[0, tick(pts[0].t)], [last, tick(pts[last].t)]] : [];
-    return `<div class="hint" style="margin-top:8px">${title}</div>${barsSvg(vals, labels, 600, 70, {ticks, label})}${any ? '' : '<div class="hint">No tokens used in this period.</div>'}`;
+    return `<div class="hint" style="margin-top:8px">${title}</div>${barsSvg(vals, labels, 600, 70, {ticks, label: title})}${any ? '' : '<div class="hint">No tokens used in this period.</div>'}`;
   };
   return `<div class="usec"><h4>Activity (${UQ.tab === 'project' ? 'this project' : 'all projects'})</h4>
-    ${one('Tokens per minute, last 60 minutes', s.minutes || [], 'Tokens per minute, last 60 minutes', clock, p => clock(p.t))}
-    ${one('Tokens per hour, last 24 hours', s.hours || [], 'Tokens per hour, last 24 hours', clock, p => clock(p.t))}
-    ${one('Tokens per week, all records', s.weeks || [], 'Tokens per week, all records', day, p => 'Week of ' + day(p.t))}</div>`;
+    ${one('Tokens per minute, last 60 minutes', s.minutes || [], hm, p => hm(p.t))}
+    ${one('Tokens per hour, last 24 hours', s.hours || [], hm, p => hm(p.t))}
+    ${one('Tokens per week, all records', s.weeks || [], day, p => 'Week of ' + day(p.t))}</div>`;
 }
-const UNITS = [['day', 'Today'], ['week', '7 days'], ['month', '30 days'], ['year', '1 year'], ['all', 'All time']];
+const UNIT_BUTTONS = [['day', 'Today'], ['week', '7 days'], ['month', '30 days'], ['year', '1 year'], ['all', 'All time']];
 function totalsHtml(u) {
   const t = u.totals || {};
-  return `<div class="usec"><h4>Totals</h4><div class="row" style="flex-wrap:wrap;gap:10px"><span class="hint">Summary by</span><div class="useg">${UNITS.map(([k, l]) => `<button type="button" data-unit="${k}" class="${UQ.unit === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+  return `<div class="usec"><h4>Totals</h4><div class="row" style="flex-wrap:wrap;gap:10px"><span class="hint">Summary by</span><div class="useg">${UNIT_BUTTONS.map(([k, l]) => `<button type="button" data-unit="${k}" class="${UQ.unit === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <table class="ut"><tr><th class="n">Tokens</th><th class="n">Time running</th><th class="n">${isSub() ? 'Would cost (estimate)' : 'Estimated cost'}</th></tr>
     <tr><td class="n"><b>${fmtTok(t.tokens)}</b></td><td class="n"><b>${t.seconds_running ? took(t.seconds_running) : '–'}</b></td><td class="n"><b>${usd(t.cost)}</b></td></tr></table>
     <p class="hint" style="margin:6px 0 0">${costNote()}</p></div>`;
@@ -144,7 +143,7 @@ async function openUsage() {
   }
   const scope = UQ.tab === 'project' && UQ.scope ? encodeURIComponent(UQ.scope) : 'all';
   USE = await api(`/api/usage?scope=${scope}&base=${UQ.unit}`);
-  if (UQ.tab === 'project' && !UQ.scope) USE = {...USE, no_records: true, by_agent: [], by_phase: []};
+  if (UQ.tab === 'project' && !UQ.scope) USE = {...USE, no_records: true, by_agent: [], by_phase: []};   // no project to show
   renderUsage(); if (!$('useDlg').open) $('useDlg').showModal();
 }
 $('useRefresh').onclick = () => refreshUsage(true);

@@ -89,8 +89,9 @@ Plan usage is high, so I will pause between iterations if a limit is near. This 
 |  | [x] Overview tab window: plan limits, graphs, time-base table, collapsed breakdowns, switch removed | app/ui/index.html, app/ui/js/usage.js, app/ui/app.css | |
 | 32 | **Usage: By project tab** - Project dropdown and the same layout for the chosen project | REQ-14 | done (d98dff0) |
 |  | [x] By project tab: project dropdown and the same layout for the chosen project (no by-project breakdown) | app/ui/js/usage.js, app/ui/index.html, app/ui/app.css | |
-| 33 | **Installer button and installer folder setting** - Button next to Pause with its rules, the setting, safe copy without overwriting | REQ-19 | building |
-|  | [ ] Installer state rules: iterations finished and project pushed (local Git only), with the tooltip text | app/packaging.py, app/github.py, app/routes_work.py | |
-|  | [ ] Setting 'Folder for installers' with safe copy (checks, no overwrite, ' (2)') | app/settings.py, app/packaging.py | |
-|  | [ ] Button next to Pause and its click (approval for build tools, chat lines) | app/ui/index.html, app/ui/js/side.js, app/ui/app.css, app/routes_work.py | |
-| 34 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
+| 33 | **Installer button and installer folder setting** - Button next to Pause with its rules, the setting, safe copy without overwriting | REQ-19 | done (c3e6838) |
+|  | [x] Installer state rules: iterations finished and project pushed (local Git only), with the tooltip text | app/packaging.py, app/github.py, app/routes_work.py | |
+|  | [x] Setting 'Folder for installers' with safe copy (checks, no overwrite, ' (2)') | app/settings.py, app/packaging.py | |
+|  | [x] Button next to Pause and its click (approval for build tools, chat lines) | app/ui/index.html, app/ui/js/side.js, app/ui/app.css, app/routes_work.py | |
+| 34 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | building |
+|  | [ ] Clean-up of the files changed for the Usage tabs and the installer button (no behaviour change) | app/analytics.py, app/packaging.py, app/routes_work.py, app/ui/js/usage.js, app/ui/js/installer.js | |

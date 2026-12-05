@@ -28,6 +28,18 @@ def _priced(r: dict) -> tuple[int, float]:
     return tok, usage.est_cost(r)
 
 
+def _priced_rows(raw: list[dict]) -> list[tuple[dict, int, float]]:
+    """(record, tokens, cost) for every record that has tokens or cost; the 'total' lines are skipped."""
+    rows = [(r, *_priced(r)) for r in raw if r.get("who") != "total"]
+    return [x for x in rows if x[1] or x[2]]
+
+
+def _project_names() -> dict[str, str]:
+    names = {p["slug"]: p["name"] for p in projects.list_projects()}
+    names[projects.SETUP_SLUG] = "Setup"
+    return names
+
+
 def _stage(r: dict) -> str:
     return r.get("stage") or timeline.stage_for(r.get("who", ""), r.get("phase", ""), project=r.get("project", ""))
 
@@ -39,6 +51,13 @@ def _bucket():
 def _add(b: dict, tok: int, cost: float) -> None:
     b["tokens"] += tok
     b["cost"] += cost
+
+
+def _total(items: list[tuple[dict, int, float]]) -> dict:
+    tot = _bucket()
+    for _r, tok, cost in items:
+        _add(tot, tok, cost)
+    return tot
 
 
 def _clean(b: dict) -> dict:
@@ -123,10 +142,7 @@ def periods(rows: list[tuple[dict, int, float]], unit: str, today: date | None =
     out = []
     for s in starts:
         items = groups.get(s, [])
-        tot = _bucket()
-        for _r, tok, cost in items:
-            _add(tot, tok, cost)
-        out.append({"start": s.isoformat(), "label": _period_label(s, unit, today), **_clean(tot), **_split(items)})
+        out.append({"start": s.isoformat(), "label": _period_label(s, unit, today), **_clean(_total(items)), **_split(items)})
     return out
 
 
@@ -157,21 +173,17 @@ def iteration_table(slug: str, rows: list[tuple[dict, int, float]]) -> list[dict
     out = []
     for it in its:
         items = groups.pop(it["n"], [])
-        tot = _bucket()
-        for _r, tok, cost in items:
-            _add(tot, tok, cost)
         t = timeline.time_by_stage(slug, it["n"])
-        out.append({"n": it["n"], "name": it.get("name", ""), "status": it.get("status", "planned"), **_clean(tot),
-                    "work": t["work"], "wait": t["wait"], "time_stages": t["stages"], **_split(items)})
+        out.append({"n": it["n"], "name": it.get("name", ""), "status": it.get("status", "planned"),
+                    **_clean(_total(items)), "work": t["work"], "wait": t["wait"], "time_stages": t["stages"],
+                    **_split(items)})
     before = groups.pop(0, [])
     for rest in groups.values():   # rows of iterations that no longer exist (plan changed)
         before += rest
     if before:
-        tot = _bucket()
-        for _r, tok, cost in before:
-            _add(tot, tok, cost)
         out.insert(0, {"n": 0, "name": "Before the iterations (problem, requirements, architecture, plan)",
-                       "status": "done", **_clean(tot), "work": 0, "wait": 0, "time_stages": [], **_split(before)})
+                       "status": "done", **_clean(_total(before)), "work": 0, "wait": 0, "time_stages": [],
+                       **_split(before)})
     return out
 
 
@@ -204,19 +216,12 @@ def headroom_warning() -> str:
 
 # ---------------------------------------------------------------------------- the whole picture
 def report(slug: str | None, unit: str = "week") -> dict:
-    """Everything the Usage window shows, for one project or for all projects."""
+    """The whole picture for one project or for all projects (the /api/analytics endpoint)."""
     raw = _rows(slug)
-    rows = [(r, *_priced(r)) for r in raw if r.get("who") != "total"]
-    rows = [x for x in rows if x[1] or x[2]]
-    tot = _bucket()
-    for _r, tok, cost in rows:
-        _add(tot, tok, cost)
+    rows = _priced_rows(raw)
     today = date.today()
     month = [x for x in rows if (x[0].get("day") or "") >= today.replace(day=1).isoformat()]
-    mtot = _bucket()
-    for _r, tok, cost in month:
-        _add(mtot, tok, cost)
-    out = {"unit": unit if unit in UNITS else "week", "total": _clean(tot), "month": _clean(mtot),
+    out = {"unit": unit if unit in UNITS else "week", "total": _clean(_total(rows)), "month": _clean(_total(month)),
            "periods": periods(rows, unit, today), "split": _split(rows), "activity": activity(slug),
            "time": timeline.time_by_stage(slug), "headroom": headroom(), "prices_checked": models.PRICES_CHECKED}
     if slug:
@@ -228,8 +233,7 @@ def report(slug: str | None, unit: str = "week") -> dict:
         out["planned"] = len(its)
         out["estimate"] = iterations.cost_estimate(slug)
     else:
-        names = {p["slug"]: p["name"] for p in projects.list_projects()}
-        names[projects.SETUP_SLUG] = "Setup"
+        names = _project_names()
         per: dict[str, dict] = defaultdict(_bucket)
         for r, tok, cost in rows:
             _add(per[r.get("project") or "?"], tok, cost)
@@ -291,8 +295,7 @@ def usage_overview(scope: str, base: str, now: float | None = None) -> dict:
     now = now or time.time()
     slug = None if scope == "all" else scope
     raw = _rows(slug)
-    every = [(r, *_priced(r)) for r in raw if r.get("who") != "total"]
-    every = [x for x in every if x[1] or x[2]]
+    every = _priced_rows(raw)
     since = _since(base, now)
     rows = [x for x in every if (x[0].get("t") or 0) >= since]
     spans = _window_spans(slug, since)
@@ -300,11 +303,8 @@ def usage_overview(scope: str, base: str, now: float | None = None) -> dict:
     series = {"minutes": [{"t": now - (60 - i) * 60, "tokens": v} for i, v in enumerate(act["minutes"])],
               "hours": [{"t": now - (24 - i) * 3600, "tokens": v} for i, v in enumerate(act["hours"])],
               "weeks": _weeks(every)}
-    tot = _bucket()
-    for _r, tok, cost in rows:
-        _add(tot, tok, cost)
-    names = {p["slug"]: p["name"] for p in projects.list_projects()}
-    names[projects.SETUP_SLUG] = "Setup"
+    tot = _total(rows)
+    names = _project_names()
     by_project = []
     if not slug:
         by_project = _breakdown(rows, spans, lambda r: r.get("project") or "?", lambda k: {"slug": k})

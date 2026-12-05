@@ -220,6 +220,13 @@ def _ignore(folder: Path, line: str) -> None:
         gi.write_text(text.rstrip("\n") + ("\n" if text else "") + line + "\n", encoding="utf-8")
 
 
+def _package_log(folder: Path) -> Path:
+    """reports/package.log in the project folder (its folder is made when missing)."""
+    log = folder / "reports" / "package.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    return log
+
+
 def needs(slug: str) -> list[str]:
     """What is missing on this PC before packaging can run (each one asks the user when Fred installs it)."""
     folder = projects.project_dir(slug)
@@ -238,8 +245,7 @@ def install_tools(slug: str, missing: list[str], run: Runner | None = None) -> N
     """After the user's yes: make the project's .venv if missing, pip install PyInstaller into it, log to reports/."""
     run = run or _run
     folder = projects.project_dir(slug)
-    log = folder / "reports" / "package.log"
-    log.parent.mkdir(parents=True, exist_ok=True)
+    log = _package_log(folder)
     py = venv_python(folder)
 
     def step(cmd: list[str], what: str, timeout: int) -> None:
@@ -287,8 +293,7 @@ def _build(slug: str, *, entry: str = "", windowed: bool | None = None, version:
         windowed = start.suffix == ".pyw" or bool(re.search(r"(?m)^\s*(import|from)\s+(tkinter|PySide6|PyQt[56]|wx|webview)\b",
                                                             start.read_text(encoding="utf-8", errors="ignore")))
     icon = make_icon(folder, name)
-    log = folder / "reports" / "package.log"
-    log.parent.mkdir(parents=True, exist_ok=True)
+    log = _package_log(folder)
     code, out = run(pyinstaller_command(venv_python(folder), folder, start, name, icon, windowed), folder, 1800)
     log.write_text(f"$ PyInstaller ({time.strftime('%Y-%m-%d %H:%M')})\n{out}", encoding="utf-8")
     dist = folder / "build" / "package" / "dist" / name
