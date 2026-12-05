@@ -13,18 +13,24 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import uuid
 from pathlib import Path
 from typing import Callable
 
-from . import iterations, paths, projects, settings, testrun
+from . import github, iterations, paths, projects, settings, testrun
 
 Runner = Callable[[list[str], Path, int], tuple[int, str]]
 DATA_DIRS = ("templates", "static", "assets", "data", "ui", "web", "config", "locales", "images", "icons")
 ENTRY_NAMES = ("main.py", "app.py", "run.py", "start.py", "gui.py", "main.pyw", "app.pyw")
 ISCC_PLACES = [r"{pf86}\Inno Setup 6\ISCC.exe", r"{pf}\Inno Setup 6\ISCC.exe", r"{local}\Programs\Inno Setup 6\ISCC.exe"]
-INSTALL_INNO = "winget install -e --id JRSoftware.InnoSetup --accept-package-agreements --accept-source-agreements"
+INNO_MISSING = "Inno Setup is missing. Install it from jrsoftware.org/isdl.php, then click the button again."
+_LOCK = threading.Lock()
+_installing: set[str] = set()   # projects whose installer is being made by the button right now
+_build_locks: dict[str, threading.Lock] = {}   # one per project: the button and package_app never build together
+_state_cache: dict[str, tuple[float, list[str]]] = {}   # slug -> (time, git problems)
+STATE_TTL = 5
 
 
 class PackagingError(RuntimeError):
@@ -40,6 +46,45 @@ def _run(cmd: list[str], cwd: Path, timeout: int) -> tuple[int, str]:
         return -1, f"Stopped after {timeout} s."
     except OSError as e:
         return -2, str(e)
+
+
+def claim_installer(slug: str) -> bool:
+    """Atomic check-and-add: True for exactly one caller until release_installer."""
+    with _LOCK:
+        if slug in _installing:
+            return False
+        _installing.add(slug)
+        return True
+
+
+def release_installer(slug: str) -> None:
+    with _LOCK:
+        _installing.discard(slug)
+
+
+def is_installing(slug: str) -> bool:
+    with _LOCK:
+        return slug in _installing
+
+
+def build_lock(slug: str) -> threading.Lock:
+    with _LOCK:
+        return _build_locks.setdefault(slug, threading.Lock())
+
+
+def clear_state_cache(slug: str | None = None) -> None:
+    with _LOCK:
+        if slug:
+            _state_cache.pop(slug, None)
+        else:
+            _state_cache.clear()
+
+
+def clean_env() -> dict[str, str]:
+    """The environment for running the project's own code: no secrets (API keys, tokens...)."""
+    bad = ("TOKEN", "KEY", "SECRET", "PASSWORD")
+    return {k: v for k, v in os.environ.items()
+            if not k.upper().startswith(("ANTHROPIC_", "GITHUB")) and not any(w in k.upper() for w in bad)}
 
 
 def find_iscc() -> str | None:
@@ -116,7 +161,7 @@ def make_icon(folder: Path, name: str) -> Path:
 def pyinstaller_command(python: Path, folder: Path, entry: Path, name: str, icon: Path, windowed: bool) -> list[str]:
     sep = ";" if paths.IS_WINDOWS else ":"
     work = folder / "build" / "package"
-    cmd = [str(python), "-m", "PyInstaller", "--noconfirm", "--clean", "--onedir",
+    cmd = [str(python), "-I", "-m", "PyInstaller", "--noconfirm", "--clean", "--onedir",
            "--windowed" if windowed else "--console", "--name", name, "--icon", str(icon),
            "--distpath", str(work / "dist"), "--workpath", str(work / "work"), "--specpath", str(work)]
     for d in DATA_DIRS:   # folders the app reads at run time (pages, pictures, settings)
@@ -181,17 +226,52 @@ def needs(slug: str) -> list[str]:
     out = []
     py = venv_python(folder)
     if not py.exists():
-        out.append("the project's .venv (create it with the bundled Python, then install requirements.txt)")
-    elif _run([str(py), "-c", "import PyInstaller"], folder, 60)[0] != 0:
-        out.append(f'PyInstaller in the project\'s .venv: "{py}" -m pip install pyinstaller')
+        out.append("the project's .venv (created with the bundled Python)")
+    if not py.exists() or _run([str(py), "-I", "-c", "import PyInstaller"], folder, 60)[0] != 0:
+        out.append("PyInstaller in the project's .venv (it bundles the app with its own Python)")
     if not find_iscc():
-        out.append(f"Inno Setup (makes the setup program): {INSTALL_INNO}")
+        out.append(INNO_MISSING)
     return out
 
 
-def build(slug: str, *, entry: str = "", windowed: bool | None = None, version: str = "", runner: Runner | None = None,
-          smoke: Callable[[Path], tuple[bool, str]] | None = None) -> dict:
-    """Package the project. Returns {"installer": relative path, "version", "name", "bytes"}."""
+def install_tools(slug: str, missing: list[str], run: Runner | None = None) -> None:
+    """After the user's yes: make the project's .venv if missing, pip install PyInstaller into it, log to reports/."""
+    run = run or _run
+    folder = projects.project_dir(slug)
+    log = folder / "reports" / "package.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    py = venv_python(folder)
+
+    def step(cmd: list[str], what: str, timeout: int) -> None:
+        code, out = run(cmd, folder, timeout)
+        with log.open("a", encoding="utf-8") as h:
+            h.write(f"\n$ {what} ({time.strftime('%Y-%m-%d %H:%M')})\n{out}\n")
+        if code != 0:
+            raise PackagingError(f"Could not install {what} (full log: reports/package.log):\n{out[-800:]}")
+    if not py.exists():
+        step([str(paths.bundled_python()), "-I", "-m", "venv", str(folder / ".venv")], "the project's .venv", 300)
+        req = folder / "requirements.txt"
+        if req.is_file():
+            step([str(py), "-I", "-m", "pip", "install", "-r", str(req)], "the packages in requirements.txt", 1800)
+    if any(m.startswith("PyInstaller") for m in missing):
+        step([str(py), "-I", "-m", "pip", "install", "pyinstaller"], "PyInstaller", 900)
+
+
+def build(slug: str, **kw) -> dict:
+    """Package the project (see _build). One build per project folder at a time, whoever asks."""
+    lock = build_lock(slug)
+    if not lock.acquire(blocking=False):
+        raise PackagingError("The installer is already being made for this project. Wait for it to finish.")
+    try:
+        return _build(slug, **kw)
+    finally:
+        lock.release()
+        clear_state_cache(slug)
+
+
+def _build(slug: str, *, entry: str = "", windowed: bool | None = None, version: str = "", runner: Runner | None = None,
+           smoke: Callable[[Path], tuple[bool, str]] | None = None) -> dict:
+    """Returns {"installer": relative path, "version", "name", "bytes"}."""
     p = projects.load(slug)
     if not p:
         raise KeyError(slug)
@@ -242,8 +322,152 @@ def build(slug: str, *, entry: str = "", windowed: bool | None = None, version: 
 def _smoke(exe: Path) -> tuple[bool, str]:
     """Start the packaged app out of sight for a few seconds: still running (or a clean exit) means it starts."""
     from . import winhelpers
-    res = winhelpers.run_on_hidden_desktop(f'"{exe}"', exe.parent, dict(os.environ), 8)
+    res = winhelpers.run_on_hidden_desktop(f'"{exe}"', exe.parent, clean_env(), 8)
     if res is None:
         return True, "not checked"
     code, out = res
     return (code in (-1, 0)), out
+
+
+# ---------------------------------------------------------------- CR-6: the "Generate the installer" button
+def installer_state(slug: str) -> dict:
+    """Is the button clickable? {"enabled": bool, "missing": [plain sentences]}. Local Git only: no network."""
+    missing: list[str] = []
+    its = iterations.load(slug)
+    if not its:
+        missing.append("The plan has no iterations yet")
+    for it in its:
+        if it.get("status") != "done":
+            missing.append(f"Iteration {it.get('n')} is not finished")
+    missing += _git_problems(slug)
+    return {"enabled": not missing, "missing": missing}
+
+
+def _short_reason(e: Exception) -> str:
+    text = " ".join(str(e).split())
+    return (text[:200] or type(e).__name__)
+
+
+def _git_problems(slug: str) -> list[str]:
+    """The Git checks, kept STATE_TTL seconds per project (the page asks often; each check starts git processes)."""
+    with _LOCK:
+        hit = _state_cache.get(slug)
+    if hit and time.monotonic() - hit[0] < STATE_TTL:
+        return list(hit[1])
+    folder = projects.project_dir(slug)
+    out: list[str] = []
+    g = lambda *a: github._git(list(a), folder, timeout=15)
+    try:
+        g("rev-parse", "--verify", "-q", "HEAD")
+    except github.GitHubError as e:
+        if str(e):      # git printed a reason: a real error
+            return [f"Git could not check this project: {_short_reason(e)}"]
+        out.append("Not pushed to GitHub yet")      # quiet failure of "verify -q": no saved version at all yet
+        with _LOCK:
+            _state_cache[slug] = (time.monotonic(), out)
+        return list(out)
+    except (OSError, subprocess.SubprocessError) as e:
+        return [f"Git could not check this project: {_short_reason(e)}"]
+    try:
+        # Content only: CRLF vs LF is not a change. --numstat compares the real content; --name-only would also list files
+        # whose saved timestamps differ (e.g. inside the file-protection box) although their content is identical.
+        changed = g("diff", "--ignore-cr-at-eol", "--numstat", "HEAD")
+    except (github.GitHubError, OSError, subprocess.SubprocessError) as e:
+        out.append("Git could not check this project: " + _short_reason(e))   # a Git ERROR is not "uncommitted changes"
+    else:
+        if changed:
+            out.append("Some saved files have changes that are not committed yet")
+        try:
+            branch = g("rev-parse", "--abbrev-ref", "HEAD")
+            g("rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}")
+            g("merge-base", "--is-ancestor", "HEAD", f"refs/remotes/origin/{branch}")
+        except (github.GitHubError, OSError, subprocess.SubprocessError):
+            out.append("Not pushed to GitHub yet")
+    with _LOCK:
+        _state_cache[slug] = (time.monotonic(), out)
+    return list(out)
+
+
+def _is_link(p: Path) -> bool:
+    return p.is_symlink() or bool(getattr(p, "is_junction", lambda: False)())
+
+
+def _system_folders() -> list[Path]:
+    keys = ("SystemRoot", "windir", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData")
+    return [Path(v).resolve() for k in keys if (v := os.environ.get(k))]
+
+
+def check_installer_folder(folder: str | Path) -> Path:
+    """The folder for installers, resolved; PackagingError (plain words) when nothing may be copied there."""
+    if str(folder).startswith(("\\\\", "//")):
+        raise PackagingError("The folder for installers cannot be on the network (\\\\server\\share). Choose a folder on this PC in Settings.")
+    raw = Path(folder).expanduser()
+    if not raw.exists():
+        raise PackagingError(f"The folder for installers does not exist: {raw}. Choose another one in Settings.")
+    if not raw.is_dir():
+        raise PackagingError(f"The folder for installers is not a folder: {raw}. Choose another one in Settings.")
+    if any(_is_link(p) for p in (raw, *raw.parents)):
+        raise PackagingError(f"The folder for installers is a link to somewhere else: {raw}. Choose the real folder in Settings.")
+    real = raw.resolve()
+    if str(real).startswith("\\\\") and not str(real).startswith("\\\\?\\"):   # a mapped drive that points to the network
+        raise PackagingError(f"The folder for installers is on the network ({real}). Choose a folder on this PC in Settings.")
+    if real.parent == real:
+        raise PackagingError("The folder for installers cannot be a whole drive. Choose a normal folder in Settings.")
+    for sysdir in _system_folders():
+        if real == sysdir or sysdir in real.parents:
+            raise PackagingError(f"The folder for installers cannot be a Windows system folder ({real}). Choose another one in Settings.")
+    probe = real / f".write-test-{uuid.uuid4().hex[:8]}"
+    try:
+        probe.write_bytes(b"")
+        probe.unlink()
+    except OSError:
+        raise PackagingError(f"The folder for installers cannot be written to: {real}. Choose another one in Settings.") from None
+    return real
+
+
+def copy_installer(src: str | Path, folder: str | Path) -> Path:
+    """Copy the finished setup .exe (and nothing else) into the folder; an existing file is never overwritten."""
+    src = Path(src)
+    if src.suffix.lower() != ".exe" or not src.is_file():
+        raise PackagingError("Only the finished setup program (.exe) can be copied.")
+    dest_dir = check_installer_folder(folder)
+    n = 1
+    with src.open("rb") as r:
+        while True:
+            dest = dest_dir / (src.name if n == 1 else f"{src.stem} ({n}){src.suffix}")
+            try:
+                w = dest.open("xb")   # exclusive: an existing file is never touched
+            except FileExistsError:
+                n += 1
+                continue
+            except OSError as e:
+                raise PackagingError(f"The setup file could not be copied to {dest_dir}: {e}") from None
+            try:
+                with w:
+                    shutil.copyfileobj(r, w)
+                return dest
+            except OSError as e:
+                dest.unlink(missing_ok=True)   # created by this call: no half-copied file is left behind
+                raise PackagingError(f"The setup file could not be copied to {dest_dir}: {e}") from None
+
+
+def generate_installer(slug: str, ask: Callable[[list[str]], bool], build_fn: Callable[[str], dict] | None = None) -> dict:
+    """Build the installer here, then copy only the .exe into the folder chosen in Settings.
+    ask(missing_tools) is called once, before anything is built, when build tools are missing."""
+    try:
+        folder = check_installer_folder(settings.load().get("installer_dir") or Path.home() / "Downloads")
+        missing = needs(slug)
+        if INNO_MISSING in missing:   # never installed automatically: nothing to ask, nothing to build
+            return {"ok": False, "message": INNO_MISSING}
+        if missing:
+            if not ask(missing):
+                return {"ok": False, "message": "Nothing was built: the build tools were not installed."}
+            install_tools(slug, missing)
+        info = (build_fn or build)(slug)
+        setup = projects.project_dir(slug) / info["installer"]
+        dest = copy_installer(setup, folder)
+    except PackagingError as e:
+        return {"ok": False, "message": str(e)}
+    except Exception as e:  # noqa: BLE001  (a build can fail in many ways: say it in plain words)
+        return {"ok": False, "message": f"The installer could not be made: {e}"}
+    return {"ok": True, "message": f"Your installer is ready: {dest}", "path": str(dest)}

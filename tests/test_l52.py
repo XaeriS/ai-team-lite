@@ -54,7 +54,7 @@ def test_pyinstaller_is_given_the_app_and_its_folders(isolated):
     (folder / "main.py").write_text("import tkinter\n")
     (folder / "templates").mkdir(); (folder / "static").mkdir()
     cmd = packaging.pyinstaller_command(Path("py"), folder, folder / "main.py", "Bundled", folder / "i.ico", True)
-    assert cmd[:3] == ["py", "-m", "PyInstaller"] and "--onedir" in cmd and "--windowed" in cmd
+    assert cmd[:4] == ["py", "-I", "-m", "PyInstaller"] and "--onedir" in cmd and "--windowed" in cmd
     adds = [cmd[i + 1] for i, x in enumerate(cmd) if x == "--add-data"]
     assert [a.rsplit(":" if ":" in a[2:] else ";", 1)[-1] for a in adds] == ["templates", "static"]
     assert cmd[-1].endswith("main.py")
@@ -65,7 +65,7 @@ def _fake_tools(folder, name, fail=""):
 
     def runner(cmd, cwd, timeout):
         calls.append(cmd)
-        if cmd[1:3] == ["-m", "PyInstaller"]:
+        if cmd[1:4] == ["-I", "-m", "PyInstaller"]:
             if fail == "pyinstaller":
                 return 1, "ModuleNotFoundError: No module named 'flask'"
             d = folder / "build" / "package" / "dist" / name
@@ -118,7 +118,7 @@ def test_what_is_missing_first(isolated, monkeypatch):
     monkeypatch.setattr(packaging, "find_iscc", lambda: None)            # pretend Inno Setup is not installed
     slug, folder = _project("Missing")
     missing = packaging.needs(slug)
-    assert any(".venv" in m for m in missing) and any("Inno Setup" in m and "winget" in m for m in missing)
+    assert any(".venv" in m for m in missing) and any("Inno Setup" in m and "jrsoftware.org" in m for m in missing)
 
 
 def test_ci_workflow(isolated):

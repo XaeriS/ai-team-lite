@@ -9,7 +9,7 @@ import subprocess
 import threading
 import time
 
-from . import auth, engine as engine_mod, projects, secrets_store, settings, spelling, voice, winhelpers
+from . import auth, engine as engine_mod, packaging, projects, secrets_store, settings, spelling, voice, winhelpers
 from .server_common import NO_ROUTE
 
 
@@ -79,6 +79,14 @@ def post_settings(self, app, path: str, body: dict):
             changes["spell_check"] = body["spell_check"]
         if isinstance(body.get("spell_languages"), list):
             changes["spell_languages"] = [x for x in body["spell_languages"] if x in spelling.LANGUAGES]
+        if isinstance(body.get("installer_dir"), str) and body["installer_dir"].strip():   # CR-6
+            new_dir = body["installer_dir"].strip()[:500]
+            if new_dir != settings.load().get("installer_dir"):   # an unchanged value is not checked again
+                try:
+                    packaging.check_installer_folder(new_dir)
+                except packaging.PackagingError as e:
+                    return self._error(400, str(e))
+            changes["installer_dir"] = new_dir
         if isinstance(body.get("user_name"), str):   # L12: changed in Settings > General
             changes["user_name"] = " ".join(body["user_name"].split())[:40]
         settings.save(changes)

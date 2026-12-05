@@ -87,7 +87,10 @@ Plan usage is high, so I will pause between iterations if a limit is near. This 
 | 31 | **Usage: data route and Overview tab** - Plan limits, three graphs, time-base table and collapsed breakdowns; the switch removed | REQ-14 | done (1e69285) |
 |  | [x] Usage data: GET /api/usage?scope&base (limits, 3 series, totals, breakdowns, sorted by tokens) | app/analytics.py, app/routes_work.py, app/timeline.py | |
 |  | [x] Overview tab window: plan limits, graphs, time-base table, collapsed breakdowns, switch removed | app/ui/index.html, app/ui/js/usage.js, app/ui/app.css | |
-| 32 | **Usage: By project tab** - Project dropdown and the same layout for the chosen project | REQ-14 | done (7c0ccc2) |
+| 32 | **Usage: By project tab** - Project dropdown and the same layout for the chosen project | REQ-14 | done (d98dff0) |
 |  | [x] By project tab: project dropdown and the same layout for the chosen project (no by-project breakdown) | app/ui/js/usage.js, app/ui/index.html, app/ui/app.css | |
-| 33 | **Installer button and installer folder setting** - Button next to Pause with its rules, the setting, safe copy without overwriting | REQ-19 | planned |
+| 33 | **Installer button and installer folder setting** - Button next to Pause with its rules, the setting, safe copy without overwriting | REQ-19 | building |
+|  | [ ] Installer state rules: iterations finished and project pushed (local Git only), with the tooltip text | app/packaging.py, app/github.py, app/routes_work.py | |
+|  | [ ] Setting 'Folder for installers' with safe copy (checks, no overwrite, ' (2)') | app/settings.py, app/packaging.py | |
+|  | [ ] Button next to Pause and its click (approval for build tools, chat lines) | app/ui/index.html, app/ui/js/side.js, app/ui/app.css, app/routes_work.py | |
 | 34 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |

@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 46 file(s) in `reports`, `tests`
+**Tests:** 48 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -95,6 +95,7 @@
 | `app/ui/js/clipboard.js` |  |
 | `app/ui/js/composer.js` |  |
 | `app/ui/js/core.js` |  |
+| `app/ui/js/installer.js` |  |
 | `app/ui/js/scorecard.js` |  |
 | `app/ui/js/screens.js` |  |
 | `app/ui/js/side.js` |  |
@@ -128,6 +129,7 @@
 | `tests/test_auth_reset.py` | defines test_cli_env_modes, test_ready_per_mode, test_status_parses_cli, test_engine_uses_subscription_env, test_reset_erases_app_data_but_not_projects |
 | `tests/test_checkpoints.py` | undo: everything is back, including the work that had not been saved |
 | `tests/test_core.py` | defines decide, test_policy_reading_always_allowed, test_policy_docs_allowed_code_needs_plan, test_policy_shell, test_policy_special_tools, test_project_create_and_inside … |
+| `tests/test_installer_button.py` | ---------------------------------------------------------------- the state rules |
 | `tests/test_iterations.py` | replanning keeps the finished iteration and numbers continue |
 | `tests/test_l47_probe.py` | ---- saved results of the real run on this PC ---- |
 | `tests/test_l52.py` |  |
@@ -158,6 +160,7 @@
 | `tests/test_sec_tests_cmd.py` | H-2: run_tests / commit_iteration run only a plain test runner (python -m pytest, pytest, npm test ...), and |
 | `tests/test_server.py` | projects cannot be created before setup is finished |
 | `tests/test_traceability.py` | Traceability: every requirement (REQ-1..REQ-21) is mapped to tests, or listed as unproven with a reason. |
+| `tests/test_ui_installer_button.py` | Runs the browser check of the "Generate the installer" button (tests/ui_installer_button.py) under pytest. |
 | `tests/test_ui_usage_project_tab.py` | Runs the browser check of the Usage window's By project tab (tests/ui_usage_project_tab.py) under pytest. |
 | `tests/test_usage_tabs.py` | ------------------------------------------------------------------ plan limits |
 | `tests/test_v04.py` | ------------------------------------------------------------------------------- a stand-in brain (OpenAI-compatible) |
@@ -173,6 +176,7 @@
 | `tests/ui_checkpoints.py` | Browser test of L48: the "What changed" window of an iteration (plain words, requirement, files by kind, the lines |
 | `tests/ui_e2e.py` | 1. onboarding: API key |
 | `tests/ui_files_times.py` | Browser test: delete attachments before/after sending; send and reply times on messages. |
+| `tests/ui_installer_button.py` | state 1: an iteration is still open and nothing is pushed |
 | `tests/ui_l58.py` | Browser test of L58: an odd folder name no longer empties the window; if loading ever fails, the window says so. |
 | `tests/ui_l59.py` | Browser test of L59: a long chat opens with its latest part; earlier messages come back on request. |
 | `tests/ui_l71.py` | Browser test of REQ-29 (L71): each project keeps its own unsent message and attachments, saved with the project. |

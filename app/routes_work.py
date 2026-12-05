@@ -4,17 +4,86 @@ Each function handles its own paths for the local web server (app/server.py) and
 path (L46). `self` is the request handler, `app` the running App."""
 from __future__ import annotations
 
+import asyncio
 import base64
 from pathlib import Path
 import re
 import threading
 
-from . import auth, brains, ideas, journal, projects, safefile, secrets_store, tooling, usage, winhelpers
+from . import auth, brains, ideas, journal, packaging, projects, safefile, secrets_store, tooling, usage, winhelpers
 from .server_common import ADOPTED_KICKOFF, EXISTING_KICKOFF, MAX_UPLOAD, NO_ROUTE, _ollama_get_and_add, _scan_text
+
+
+APPROVAL_TIMEOUT = 600   # seconds the build-tools card waits; no answer counts as "no"
+
+
+def get_installer_state(self, slug: str):
+    """GET /api/projects/{slug}/installer-state (CR-6)."""
+    if not projects.load(slug):
+        raise KeyError(slug)
+    return self._json({**packaging.installer_state(slug), "installing": packaging.is_installing(slug)})
+
+
+def _ask_build_tools(app, slug: str, missing: list[str]) -> bool:
+    """The normal approval card, asked from the button's worker thread; the project's session is not woken."""
+    async def card() -> bool:
+        item_id = app.engine.new_id()
+        fut = asyncio.get_running_loop().create_future()
+        app.engine.pending[item_id] = (fut, slug, "approval")
+        app.hub.publish(slug, {
+            "type": "approval", "id": item_id, "status": "pending", "who": "Installer", "tool": "installer",
+            "title": "Install the tools that make the installer",
+            "explanation": "The installer cannot be built yet. These tools are missing on this PC:",
+            "details": "\n".join(missing),
+            "what": "Installs PyInstaller into this project's own .venv (made with the bundled Python if it is missing), "
+                    "nothing system-wide. Then the project's own code is started once to test the installer. "
+                    "Nothing is built if you say no.",
+            "risk": "medium", "risk_reason": "installs a package and starts the project's own code once"})
+        app.hub.publish(slug, {"type": "project_list", "transient": True})
+        try:
+            return bool((await asyncio.wait_for(fut, APPROVAL_TIMEOUT)).get("approved"))
+        except asyncio.TimeoutError:
+            return False
+        finally:
+            app.engine.pending.pop(item_id, None)
+    return asyncio.run_coroutine_threadsafe(card(), app.engine.loop).result()
+
+
+def _build_installer(app, slug: str) -> None:
+    say = lambda text: app.hub.publish(slug, {"type": "notice", "text": text})
+    try:
+        say("Making the installer. This can take a few minutes.")
+        res = packaging.generate_installer(slug, ask=lambda missing: _ask_build_tools(app, slug, missing))
+        say(res["message"])
+    except Exception as e:  # noqa: BLE001
+        say(f"The installer could not be made: {e}")
+    finally:
+        packaging.release_installer(slug)
+        app.hub.publish(slug, {"type": "project_list", "transient": True})
+
+
+def post_installer(self, app, slug: str):
+    """POST /api/projects/{slug}/installer: build in the background; refused with the plain reason when not ready."""
+    if not projects.load(slug):
+        raise KeyError(slug)
+    state = packaging.installer_state(slug)
+    if not state["enabled"]:
+        return self._error(400, "The installer cannot be made yet: " + "; ".join(state["missing"]) + ".")
+    if not packaging.claim_installer(slug):
+        return self._error(409, "The installer is already being made.")
+    try:
+        threading.Thread(target=_build_installer, args=(app, slug), daemon=True, name=f"installer-{slug}").start()
+    except BaseException:
+        packaging.release_installer(slug)
+        raise
+    return self._json({"ok": True, "started": True})
 
 
 def post_work(self, app, path: str, body: dict):
     """Work control: interrupted and broken projects, pause/resume, messages, usage refresh."""
+    m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/installer", path)
+    if m:
+        return post_installer(self, app, m.group(1))
     m = re.fullmatch(r"/api/interrupted/([a-z0-9-]+)/(resume|restart|dismiss)", path)
     if m:
         slug, action = m.groups()

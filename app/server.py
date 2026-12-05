@@ -93,7 +93,7 @@ class App:
                                            "pipeline_auto", "voice_end_word", "voice_silence_seconds", "voice_review",
                                            "voice_auto_listen", "voice_model", "voice_language", "auto_resume",
                                            "close_to_tray", "scorecard_online", "flash_taskbar",
-                                           "sandbox_enabled")}
+                                           "sandbox_enabled", "installer_dir")}
             | {"workspace_dir": str(settings.workspace()), "spell_check": bool(s.get("spell_check", True)),
                "spell_languages": spelling.languages(), "spell_all": spelling.LANGUAGES},
             "github_connected": secrets_store.has("github_token"),
@@ -266,6 +266,9 @@ def make_handler(app: App):
                 m = re.fullmatch(r"/api/projects/([a-z0-9-]+)", path)
                 if m:
                     return self._json(app.project_view(m.group(1)))
+                m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/installer-state", path)
+                if m:   # CR-6: can "Generate the installer" be clicked?
+                    return routes_work.get_installer_state(self, m.group(1))
                 m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/draft", path)
                 if m:   # REQ-29: the unsent message of a project
                     return self._json(routes_work.get_draft(m.group(1)))

@@ -56,6 +56,7 @@
       <span class="hacts">
       <button class="primary" id="launchBtn" hidden title="Start the finished app">▶ Launch the project</button>
       <button class="ghost" id="pauseBtn" hidden title="Pause or resume this project's work">⏸ Pause</button>
+      <button class="ghost" id="installerBtn" hidden title="Build the Windows installer for this project">Generate the installer</button>
       <button class="ghost" id="folderBtn" hidden title="Open the project folder">📁 Folder</button>
       <button class="ghost icon" id="menuBtn" hidden title="Project options: hide or delete" aria-label="Project options">⋯</button>
       </span>
@@ -168,6 +169,8 @@
     <label class="row" style="margin:8px 0"><input type="checkbox" id="setFlash" style="width:auto"> Flash the taskbar until I answer (the AI Team Lite icon gets a dot: orange waiting for you, green working, grey nothing running)</label>
     <label class="row" style="margin:8px 0"><input type="checkbox" id="setSandbox" style="width:auto"> Protect my files: test runs and the project's app stay inside the project folder and cannot read my other files. Fred's own shell commands may not be covered; the approval card says so when they are not.</label>
     <label class="row" style="margin:8px 0"><input type="checkbox" id="setPipeAuto" style="width:auto"> Master plan: when a project stops or waits for me, continue the next approved iteration of another project</label>
+    <label class="hint" for="setInstallerDir">Folder for installers (where "Generate the installer" saves the setup file)</label>
+    <div class="row" style="margin:4px 0 10px"><input type="text" id="setInstallerDir" maxlength="500" style="max-width:380px" autocomplete="off"><button type="button" id="pickInstallerDir" title="Choose the folder">Browse...</button></div>
     <label class="hint">Projects allowed to work at the same time</label>
     <select id="setPar" style="margin:4px 0 4px"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
     <p class="hint">Extra projects wait in the Pipeline, highest priority first.</p>
@@ -255,6 +258,7 @@
 <script src="/ui/js/checkpoints.js"></script>
 <script src="/ui/js/scorecard.js"></script>
 <script src="/ui/js/usage.js"></script>
+<script src="/ui/js/installer.js"></script>
 <script src="/ui/js/screens.js"></script>
 <script src="/ui/js/start.js"></script>
 </body>

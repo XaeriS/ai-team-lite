@@ -147,7 +147,7 @@ function renderHeader() {
   $('menuBtn').hidden = !p || p.slug === 'setup';
   $('launchBtn').hidden = !p || !p.launch;
   if (p && p.launch) $('launchBtn').title = `Start ${p.launch.version || 'the app'} (${p.launch.command}${p.launch.url ? ', ' + p.launch.url : ''})`;
-  updateStateP();
+  updateStateP(); refreshInstaller();
   $('input').placeholder = `Message ${p ? leadName() : 'Fred'}…  (Enter to send, Shift+Enter for a new line)`;
   if (p) { $('pauseBtn').textContent = p.paused ? '▶ Resume' : '⏸ Pause'; if (p.paused) { ph.textContent = 'Paused'; ph.className = 'pill warn'; } }
   setBusy(view?.busy);

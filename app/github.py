@@ -94,14 +94,14 @@ def list_issues(repo_full: str, since_number: int = 0) -> list[dict]:
     return out
 
 
-def _git(args: list[str], cwd: Path, extra_config: list[str] | None = None) -> str:
+def _git(args: list[str], cwd: Path, extra_config: list[str] | None = None, timeout: int = 180) -> str:
     exe = paths.git_exe()
     if not exe:
         raise GitHubError("Git is not available.")
     cfg = list(paths.GIT_SAFE)
     for c in extra_config or []:
         cfg += ["-c", c]
-    r = subprocess.run([exe, *cfg, *args], cwd=cwd, capture_output=True, text=True, timeout=180, env=paths.git_env(),
+    r = subprocess.run([exe, *cfg, *args], cwd=cwd, capture_output=True, text=True, timeout=timeout, env=paths.git_env(),
                        creationflags=0x08000000 if paths.IS_WINDOWS else 0)
     if r.returncode != 0:
         raise GitHubError((r.stderr or r.stdout).strip()[-600:])

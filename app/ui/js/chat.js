@@ -532,7 +532,7 @@ function connect() {
 let docTimer = null;
 function onEvent(ev) {
   if (ev.type === 'brainjob') { onBrainJob(ev); return; }
-  if (ev.type === 'project_list') { loadState(); return; }
+  if (ev.type === 'project_list') { loadState(); if (ev.transient) installerDone(); return; }
   if (ev.type === 'voice' && /^test_/.test(ev.state || '')) { onMicTest(ev); return; }
   if (ev.type === 'telegram' && ev.transient) { loadState().then(() => { if ($('setDlg').open) renderPhoneBox(); }); return; }
   if (!['voice', 'team', 'docs_changed', 'activity', 'message', 'cost'].includes(ev.type)) softState();
