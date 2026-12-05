@@ -1,18 +1,19 @@
 ## Goal
-Rebuild the Usage window as two tabs (Overview, By project), as you described, with all time as the starting time base.
+Two changes you asked for: a Usage window with two tabs (Overview, By project), and a "Generate the installer" button next to Pause.
 
 ## What will be built
-- **Iteration 1, data and Overview tab.** First I check that "time waiting on you" and "time blocked by a limit" are already recorded per agent, project and phase; if something is missing I tell you before going on. Then the Overview tab: plan limits, three graphs (60 minutes, 24 hours, weeks), the token, time and cost table with the time base selector, and the collapsed breakdowns by agent, project and phase. Everything is sorted by tokens, top consumer first. The "This project / All projects" switch is removed.
-- **Iteration 2, By project tab.** A dropdown with all projects and the same layout for the one you pick, without the by-project breakdown. A project with no records shows a plain "no records yet" line.
+1. **Usage: Overview tab.** A new data route built from the logs the app already keeps (nothing new is recorded). Plan limits, three graphs (60 minutes, 24 hours, weeks), the tokens / time running / cost table with a time base selector (starts on all time), and the collapsed breakdowns by agent, project and phase. Everything sorted by tokens, top first. "Time blocked by a limit" is left out, as you chose. The This project / All projects switch goes away.
+2. **Usage: By project tab.** A dropdown of projects and the same layout for the one you pick, without the by-project breakdown. A project with no records shows "No records yet".
+3. **Installer button.** In the project header next to Pause. Clickable only when all iterations are done and the project is pushed (checked locally, no network); otherwise greyed out with a tooltip saying what is missing. A click builds the installer on this PC with the existing packager (asks once before installing build tools) and copies the setup file into the new setting "Folder for installers" (default Downloads). It never overwrites a file: a second file gets " (2)". It is not used for AI Team Lite's own release.
 
 ## How each is tested
-Tests first from the "When..., then..." checks of CR-5 (sorting, collapsed by default, time base choices, empty project, the two tabs). Then the whole suite and screenshots of both tabs, which you will receive.
+Tests first from the "When..., then..." checks of CR-5 and CR-6: sorting, time bases, empty project, collapsed breakdowns, greyed button and its tooltip, file naming, folder checks. Then the whole suite and screenshots of both Usage tabs and the button in both states, which you will receive.
 
 ## What you will try at the end
-Open Usage: see both tabs, change the time base, open a breakdown, pick a project in the dropdown.
+Open Usage, switch tabs, change the time base, open a breakdown, pick a project. Then look at the greyed installer button, and on a finished and pushed project click it and find the setup file in your folder.
 
 ## Risks
-The graph data may need a small change to how time is recorded; if so I tell you first. This is a screen change only, no new version number until you ask for a release.
+Plan usage is high, so I will pause between iterations if a limit is near. This is screen work: no new version number until you ask for a release.
 
 ## Iterations
 | # | Iteration | Requirements | Status |
@@ -83,6 +84,7 @@ The graph data may need a small change to how time is recorded; if so I tell you
 |  | [x] Bump version to 1.6.4 and write the changelog | app/__init__.py, VERSION, CHANGELOG.md, STATUS.md | |
 | 30 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | done (8737cd1) |
 |  | [x] Clean-up of the files changed for 1.6.4 (no behaviour change) | app/sandbox.py, tests/test_sandbox_shell_cr4.py | |
-| 31 | **Usage: data check and Overview tab** - Overview tab with plan limits, three graphs, time-base table and collapsed breakdowns; switch removed | REQ-14 | planned |
-| 32 | **Usage: By project tab** - Dropdown of projects and the same layout for the chosen project | REQ-14 | planned |
-| 33 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
+| 31 | **Usage: data route and Overview tab** - Plan limits, three graphs, time-base table and collapsed breakdowns; the switch removed | REQ-14 | planned |
+| 32 | **Usage: By project tab** - Project dropdown and the same layout for the chosen project | REQ-14 | planned |
+| 33 | **Installer button and installer folder setting** - Button next to Pause with its rules, the setting, safe copy without overwriting | REQ-19 | planned |
+| 34 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
