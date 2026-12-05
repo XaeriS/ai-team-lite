@@ -136,38 +136,20 @@ try:
 
         # L6 / L9 / L13 / L14 / L15: the usage window
         page.click("#usageMeter")
-        expect(page.locator("#useBody")).to_contain_text("Invoice tracker", timeout=8000)
+        expect(page.locator("#useBody")).to_contain_text("Plan limits", timeout=8000)
         body = page.locator("#useBody").inner_text()
-        check("headline: what the prototype would cost over its finished iterations",
-              "would cost" in body and "over 2 finished iterations" in body, body[:300])
         check("subscription: clearly not billed", "Not billed" in body)
         # L45: the date the prices were last checked, with a warning when it is old
-        check("price check date shown", "Prices" in body and "checked on" in body, body[:400])
+        check("price check date shown", "Prices" in body and "checked on" in body, body[:600])
         old = page.evaluate("(() => { const keep = USE.prices_checked; USE.prices_checked = '2025-01-01'; const t = costNote(); USE.prices_checked = keep; return t; })()")
         check("old prices are flagged", "may be out of date" in old and "pricewarn" in old, old)
         check("plan room left from Claude", "5-hour limit" in body and "54% left" in body and "read from Claude" in body, body[:600])
-        check("rest of the plan estimated", "The rest of the plan" in body)
-        check("live activity charts", page.locator("#useBody .chartbox svg").count() == 2)
-        check("per iteration table", page.locator("#useBody tr[data-it]").count() >= 4)
-        check("time per phase with waiting apart", "Team working" in body and "Waiting for you" in body and "Build" in body)
+        # CR-5: per-iteration, split and scope switch moved out (Overview / By project tabs, see ui_usage_tabs.py)
+        check("three graphs (minute, hour, week)", page.locator("#useBody svg[role=img]").count() == 3)
         page.screenshot(path=OUT / "v100-usage.png", full_page=True)
         page.locator("#useBody").screenshot(path=OUT / "v100-usage-body.png")
-        # split by phase, then by month
-        page.click("#useBody [data-split=stage]")
-        check("split by phase", page.locator("#useBody th", has_text="Phase").count() >= 1
-              and "Requirements" in page.locator("#useBody").inner_text())
         page.click("#useBody [data-unit=month]")
-        expect(page.locator("#useBody")).to_contain_text("This month", timeout=5000)
-        page.locator("#useBody tr[data-period]").first.click()
-        check("a period can be split on its own", "split by" in page.locator("#useBody").inner_text()
-              and page.locator("#useBody tr.sel[data-period]").count() == 1)
-        page.locator("#useBody tr[data-it='2']").click()
-        txt = page.locator("#useBody").inner_text()
-        check("iteration detail: agents, phases and time", "By agent" in txt and "Time by phase" in txt and "Developer" in txt)
-        page.locator("#useBody").screenshot(path=OUT / "v100-usage-detail.png")
-        page.click("#useBody [data-scope='']")
-        expect(page.locator("#useBody")).to_contain_text("Per project", timeout=5000)
-        check("all projects: month headline", "This month the team has used" in page.locator("#useBody").inner_text())
+        expect(page.locator("#useBody [data-unit=month].on")).to_have_count(1, timeout=5000)
         page.locator("#useDlg button[type=submit]").click()
 
         # L5: why Fred asked, and the questions that changed the project

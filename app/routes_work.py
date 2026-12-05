@@ -303,3 +303,13 @@ def post_answers(self, app, path: str, body: dict):
         except brains.BrainError as e:
             return self._error(400, f"Could not reach the provider: {e}")
     return NO_ROUTE
+
+
+def get_usage(self):
+    """GET /api/usage?scope=all|<slug>&base=day|week|month|year|all (CR-5)."""
+    from . import analytics
+    q = self._query()
+    try:
+        return self._json(analytics.usage_overview(q.get("scope") or "all", q.get("base") or "all"))
+    except ValueError as e:
+        return self._error(400, str(e))

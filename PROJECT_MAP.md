@@ -3,14 +3,14 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 44 file(s) in `reports`, `tests`
+**Tests:** 45 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
 | `.github/workflows/release.yml` | data / settings file |
 | `.github/workflows/tests.yml` | data / settings file |
 | `app/__init__.py` | AI Team Lite: a desktop app where Fred (a Claude agent) turns your ideas into working software. |
-| `app/analytics.py` | ---------------------------------------------------------------------------- periods (L9) |
+| `app/analytics.py` | Usage in plain words (L6, L9, L13, L14, L15). |
 | `app/auth.py` | How Fred connects to Claude: with an Anthropic API key, or with the user's own Claude subscription. |
 | `app/brains.py` | Free vs paid per model (best-effort, by name). Used for the badge on each model (item 40). |
 | `app/challenge.py` | L5: why each question matters, in plain words (what goes wrong when it is skipped) |
@@ -158,6 +158,7 @@
 | `tests/test_sec_tests_cmd.py` | H-2: run_tests / commit_iteration run only a plain test runner (python -m pytest, pytest, npm test ...), and |
 | `tests/test_server.py` | projects cannot be created before setup is finished |
 | `tests/test_traceability.py` | Traceability: every requirement (REQ-1..REQ-21) is mapped to tests, or listed as unproven with a reason. |
+| `tests/test_usage_tabs.py` | ------------------------------------------------------------------ plan limits |
 | `tests/test_v04.py` | ------------------------------------------------------------------------------- a stand-in brain (OpenAI-compatible) |
 | `tests/test_v06.py` | 0.6.0: Mat the lead architect, projects from an existing folder, hide/delete projects, idle state. |
 | `tests/test_v07.py` | ------------------------------------------------------------------------------- models (items 8-10) |
@@ -178,6 +179,7 @@
 | `tests/ui_l73.py` | Browser test of REQ-28 (L73): the "Flash the taskbar until I answer" setting in Settings > General. |
 | `tests/ui_lite.py` | Browser test of AI Team Lite's screens: one simple layout (no Advanced switch), no expert tabs or controls, |
 | `tests/ui_scorecard.py` | a project not checked yet |
+| `tests/ui_usage_tabs.py` | Browser test of the Usage window in two tabs (CR-5, Overview tab): tabs, no scope switch, plan limits, |
 | `tests/ui_v04.py` | --- brains in Settings |
 | `tests/ui_v06.py` | --- existing folder |
 | `tests/ui_v07.py` | --- Lite: no model controls; Claude picks the model for each step |

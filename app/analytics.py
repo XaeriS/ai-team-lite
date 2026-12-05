@@ -131,11 +131,11 @@ def periods(rows: list[tuple[dict, int, float]], unit: str, today: date | None =
 
 
 # ---------------------------------------------------------------------------- live activity (L9)
-def activity(slug: str | None, now: float | None = None) -> dict:
+def activity(slug: str | None, now: float | None = None, rows: list[dict] | None = None) -> dict:
     """Tokens per minute for the last 60 minutes and per hour for the last 24 hours."""
     now = now or time.time()
     minutes, hours = [0] * 60, [0] * 24
-    for r in _rows(slug):
+    for r in (_rows(slug) if rows is None else rows):
         t = r.get("t") or 0
         age = now - t
         if age < 0 or age >= 86400:
@@ -236,3 +236,85 @@ def report(slug: str | None, unit: str = "week") -> dict:
         out["projects"] = [{"slug": k, "name": names.get(k, k), **_clean(v)}
                            for k, v in sorted(per.items(), key=lambda kv: -kv[1]["tokens"])]
     return out
+
+
+# ---------------------------------------------------------------------------- Usage window overview (CR-5)
+def _since(base: str, now: float) -> float:
+    """Start of the chosen time base: today for 'day', rolling 7/30/365 days for week/month/year, 0 for all."""
+    if base == "day":
+        return datetime.fromtimestamp(now).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    days = {"week": 7, "month": 30, "year": 365}.get(base)
+    return now - days * 86400 if days else 0.0
+
+
+def _weeks(rows: list[tuple[dict, int, float]]) -> list[dict]:
+    per: dict[float, int] = defaultdict(int)
+    for r, tok, _cost in rows:
+        if r.get("t"):
+            start = _period_start(datetime.fromtimestamp(r["t"]).date(), "week")
+            per[datetime(start.year, start.month, start.day).timestamp()] += tok
+    return [{"t": t, "tokens": per[t]} for t in sorted(per)]
+
+
+def _breakdown(rows, spans, key_of, extra) -> list[dict]:
+    """One row per key: tokens and cost from the usage rows, seconds running / waiting from the time spans."""
+    out: dict[str, dict] = {}
+
+    def line(k: str) -> dict:
+        if k not in out:
+            out[k] = {"name": k, **extra(k), "tokens": 0, "cost": 0.0, "seconds_running": 0.0, "seconds_waiting": 0.0}
+        return out[k]
+    for r, tok, cost in rows:
+        _add(line(key_of(r)), tok, cost)
+    for s in spans:
+        line(key_of(s))["seconds_waiting" if s.get("kind") == "wait" else "seconds_running"] += s["own"]
+    for v in out.values():
+        v["cost"] = round(v["cost"], 4)
+    return sorted(out.values(), key=lambda v: -v["tokens"])
+
+
+def _window_spans(slug: str | None, since: float) -> list[dict]:
+    """Time spans cut to the window (a span that began earlier counts for the part inside it). Each gets 'own' seconds:
+    a lead turn minus the worker and wait time inside it (as timeline.time_by_stage does), others their full length."""
+    cut = [{**s, "t0": max(s.get("t0", 0), since)} for s in timeline.rows(slug) if s.get("t1", 0) > since]
+    nested = [(s["t0"], s["t1"]) for s in cut if s.get("kind") in ("worker", "wait")]
+    for s in cut:
+        d = max(0.0, s["t1"] - s["t0"])
+        s["own"] = max(0.0, d - timeline._overlap(s["t0"], s["t1"], nested)) if s.get("kind") == "lead" else d
+    return cut
+
+
+def usage_overview(scope: str, base: str, now: float | None = None) -> dict:
+    """Everything the two-tab Usage window shows for scope 'all' or one project slug and a time base."""
+    if base not in UNITS:
+        raise ValueError(f"Unknown time base '{base}'. Use one of: {', '.join(UNITS)}.")
+    now = now or time.time()
+    slug = None if scope == "all" else scope
+    raw = _rows(slug)
+    every = [(r, *_priced(r)) for r in raw if r.get("who") != "total"]
+    every = [x for x in every if x[1] or x[2]]
+    since = _since(base, now)
+    rows = [x for x in every if (x[0].get("t") or 0) >= since]
+    spans = _window_spans(slug, since)
+    act = activity(slug, now, raw)
+    series = {"minutes": [{"t": now - (60 - i) * 60, "tokens": v} for i, v in enumerate(act["minutes"])],
+              "hours": [{"t": now - (24 - i) * 3600, "tokens": v} for i, v in enumerate(act["hours"])],
+              "weeks": _weeks(every)}
+    tot = _bucket()
+    for _r, tok, cost in rows:
+        _add(tot, tok, cost)
+    names = {p["slug"]: p["name"] for p in projects.list_projects()}
+    names[projects.SETUP_SLUG] = "Setup"
+    by_project = []
+    if not slug:
+        by_project = _breakdown(rows, spans, lambda r: r.get("project") or "?", lambda k: {"slug": k})
+        for v in by_project:
+            v["name"] = names.get(v["slug"], v["slug"])
+    by_phase = _breakdown(rows, spans, _stage, lambda k: {"stage": k})
+    for v in by_phase:
+        v["name"] = timeline.STAGE_LABELS.get(v["stage"], v["stage"])
+    return {"scope": scope, "base": base, "no_records": not every, "plan": usage.plan(), "series": series, "prices_checked": models.PRICES_CHECKED,
+            "totals": {"tokens": tot["tokens"], "cost": round(tot["cost"], 4),
+                       "seconds_running": sum(s["own"] for s in spans if s.get("kind") != "wait")},
+            "by_agent": _breakdown(rows, spans, lambda r: timeline.agent_group(r.get("who", "")), lambda k: {}),
+            "by_project": by_project, "by_phase": by_phase}

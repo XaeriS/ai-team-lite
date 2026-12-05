@@ -1,6 +1,6 @@
 # Quality of this version
 
-> Made by AI Team Lite on 2026-11-23 01:36 after iteration 27 (f25127a).
+> Made by AI Team Lite on 2026-12-02 08:24 after iteration 30 (8737cd1).
 
 **Good to go, with 2 points to look at.**
 
@@ -8,9 +8,9 @@
 |---|---|---|
 | Every requirement proven by a test | To look at | 21 of 30 built requirements proven by a test; not yet: REQ-4, REQ-11, REQ-14, REQ-19, REQ-23, REQ-24, REQ-25, REQ-26. |
 | Tests | OK | 28 tests passing, 0 failing; last full run passed. |
-| Code check | OK | 143 Python files checked: no issues; 5 long files. |
+| Code check | OK | 145 Python files checked: no issues; 5 long files. |
 | Packages the app uses | To look at | 1 of 9 packages has a fixed version; no known security problems in 5 packages. |
-| No secrets in the files | OK | No keys or passwords found in 258 files. |
+| No secrets in the files | OK | No keys or passwords found in 263 files. |
 | Review findings | OK | 0 open, 7 fixed, 3 accepted by you. |
 | Documents up to date | OK | STATUS.md (and the README, once the app runs) follow the latest work. |
 
@@ -29,7 +29,7 @@
 ## Code check
 
 - app/projects.py has 561 lines (easier to maintain when split, below 500)
-- app/sandbox.py has 510 lines (easier to maintain when split, below 500)
+- app/sandbox.py has 562 lines (easier to maintain when split, below 500)
 - tests/demo_server.py has 504 lines (easier to maintain when split, below 500)
 - tests/test_v100.py has 1577 lines (easier to maintain when split, below 500)
 - tests/test_v11.py has 595 lines (easier to maintain when split, below 500)

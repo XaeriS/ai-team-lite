@@ -313,3 +313,6 @@ button,nav,.pill,.state,.tabs,.stab,.who,.legend,.acts{user-select:none}
 .idea-reason{width:100%;box-sizing:border-box;margin-bottom:4px}
 @media (max-width:700px){.ideas thead{display:none}.ideas,.ideas tbody,.ideas tr,.ideas td{display:block;width:100%;box-sizing:border-box}
  .ideas td[data-l]::before{content:attr(data-l) ": ";color:var(--muted,#888);font-size:12px}}
+.useg[role=tablist]{margin:8px 0 4px}.useg[role=tablist] button{padding:6px 16px;font-size:13.5px}
+details.usebreak{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:10px 0;background:var(--panel2)}
+details.usebreak summary{cursor:pointer;font-weight:600;font-size:13.5px}details.usebreak[open] summary{margin-bottom:6px}

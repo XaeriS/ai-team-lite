@@ -356,6 +356,8 @@ def make_handler(app: App):
                     if slug:
                         data["state"] = app.engine.project_state(slug)
                     return self._json(data)
+                if path == "/api/usage":   # CR-5: the two-tab Usage window
+                    return routes_work.get_usage(self)
                 m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/activity", path)
                 if m:   # L9: the mini chart next to the working indicator
                     from . import analytics
