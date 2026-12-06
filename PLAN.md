@@ -1,19 +1,21 @@
 ## Goal
-Two changes you asked for: a Usage window with two tabs (Overview, By project), and a "Generate the installer" button next to Pause.
+Cut the tokens the team spends on re-reading and overhead, so more of your plan goes to useful output, and be able to prove it in the Usage window.
 
 ## What will be built
-1. **Usage: Overview tab.** A new data route built from the logs the app already keeps (nothing new is recorded). Plan limits, three graphs (60 minutes, 24 hours, weeks), the tokens / time running / cost table with a time base selector (starts on all time), and the collapsed breakdowns by agent, project and phase. Everything sorted by tokens, top first. "Time blocked by a limit" is left out, as you chose. The This project / All projects switch goes away.
-2. **Usage: By project tab.** A dropdown of projects and the same layout for the one you pick, without the by-project breakdown. A project with no records shows "No records yet".
-3. **Installer button.** In the project header next to Pause. Clickable only when all iterations are done and the project is pushed (checked locally, no network); otherwise greyed out with a tooltip saying what is missing. A click builds the installer on this PC with the existing packager (asks once before installing build tools) and copies the setup file into the new setting "Folder for installers" (default Downloads). It never overwrites a file: a second file gets " (2)". It is not used for AI Team Lite's own release.
+1. **Iteration A: measure, compact earlier, slim briefs.**
+   - Every run records its real figures from Claude's final result: output tokens, cache reads, and the tokens of helpers and thinking. The Usage window gets a "Cache reads" column and an "Output share" figure. Older records show "-" for the new figures, never a wrong 0.
+   - A new setting "Compact the conversation earlier (uses fewer tokens)", on by default, so long conversations are summarised after 200,000 tokens. It can be switched off in Settings > General.
+   - Fred's briefs to workers quote only the requirements, decisions and files that apply, and the Developer and Tester stop re-reading the whole requirements, architecture and plan files first.
+2. **Iteration B: limits per worker.** Low thinking effort for the Reviewer, Challenger, Scout and Diagrammer; an explicit tool list and a maximum number of turns per worker (60 for Developer and Tester, 30 for the others); nested helpers limited to one level. If the installed engine does not honour one of these, that part is dropped and I say so.
 
 ## How each is tested
-Tests first from the "When..., then..." checks of CR-5 and CR-6: sorting, time bases, empty project, collapsed breakdowns, greyed button and its tooltip, file naming, folder checks. Then the whole suite and screenshots of both Usage tabs and the button in both states, which you will receive.
+Tests first from the "When..., then..." checks of CR-7: a fake final result gives one row with the right fields; old rows still load and show "-"; the setting on and off changes what the engine receives; the prompts no longer contain the "read the full..." sentence; the worker definitions carry effort, tools and turn limits. Then the whole suite.
 
 ## What you will try at the end
-Open Usage, switch tabs, change the time base, open a breakdown, pick a project. Then look at the greyed installer button, and on a finished and pushed project click it and find the setup file in your folder.
+Run a real iteration, then open Usage > By phase: compare tokens per iteration and the output share with the iterations before. I will report the figures after the first real iteration.
 
 ## Risks
-Plan usage is high, so I will pause between iterations if a limit is near. This is screen work: no new version number until you ask for a release.
+Earlier compaction may make a long chat forget early details (the decisions stay in the documents). A low-effort Reviewer may miss subtle bugs; it is one line to change back. This is not released until you ask for a version.
 
 ## Iterations
 | # | Iteration | Requirements | Status |
@@ -95,3 +97,6 @@ Plan usage is high, so I will pause between iterations if a limit is near. This 
 |  | [x] Button next to Pause and its click (approval for build tools, chat lines) | app/ui/index.html, app/ui/js/side.js, app/ui/app.css, app/routes_work.py | |
 | 34 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | done (e386007) |
 |  | [x] Clean-up of the files changed for the Usage tabs and the installer button (no behaviour change) | app/analytics.py, app/packaging.py, app/routes_work.py, app/ui/js/usage.js, app/ui/js/installer.js | |
+| 35 | **Tokens A: measure, compact earlier, slim briefs** - Real per-run figures with cache reads and output share, the compaction setting, shorter worker briefs | REQ-14 | planned |
+| 36 | **Tokens B: limits per worker** - Low effort for four helpers, explicit tools, turn limits, helpers one level deep | REQ-14 | planned |
+| 37 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
