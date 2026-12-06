@@ -1,7 +1,8 @@
 > Written by Mat from the code. Sections "Overview" to "Hosting, build and release" describe version 1.6.2, which
 > already exists and is released: nothing in them is to be built. The sections marked "New work" are new:
 > REQ-22 (sandbox), REQ-28 (taskbar colours, CR-1), REQ-29 (drafts per project, CR-2), REQ-30 (improvement ideas, CR-3),
-> the 1.6.4 fix for the sandbox (CR-4), the Usage window in tabs (CR-5) and the installer button (CR-6).
+> the 1.6.4 fix for the sandbox (CR-4), the Usage window in tabs (CR-5), the installer button (CR-6) and
+> lower token use (CR-7).
 
 # Architecture: AI Team Lite
 
@@ -116,14 +117,29 @@ Chosen direction: **B. AppContainer** (built only after the owner's yes).
 - **Not for AI Team Lite's own release**: its official installer stays the GitHub-built one (release.yml); the button is for the projects built with the app.
 - **Tests**: unit tests of the state rules (not pushed, uncommitted change, iteration open, all good), of the file naming (no overwrite), and of the folder checks; a browser test of the greyed button with its tooltip; one Windows-only test that a fake build is copied to a temp "installers" folder.
 
+## New work: lower token use, more output (CR-7, change of REQ-14)
+Source: reports/TOKEN_SAVINGS.md (the Scout's research, with links). Checked in the installed Claude Agent SDK 0.2.165: AgentDefinition has tools, maxTurns, effort, model; ClaudeAgentOptions has effort, max_turns and env; ResultMessage has model_usage (per model: input, output, cache read, cache creation).
+- **Step A1, measure properly** (do this first, so the savings can be proven):
+  - session_messages.py: at the end of every run (ResultMessage), record one usage row from model_usage (per model: output, input, cache read, cache creation; helpers and thinking included) instead of adding up the per-message output figures, which the docs say are placeholders. One row per run keeps the log small.
+  - usage-log.jsonl rows get new optional fields cache_read and cache_write and a field src="result". Old rows keep working: usage.tokens(), est_cost() and analytics.usage_overview treat a missing field as "not recorded" (shown as "–"), never as 0, and old and new rows are never added twice for the same run.
+  - Usage window: a "Cache reads" column in the totals and the breakdowns, plus "Output share" (output tokens / all tokens) in the totals, so the before/after effect is visible.
+- **Step A2, compact earlier**: new setting "Compact the conversation earlier (uses fewer tokens)" in Settings > General, on by default. When on, auth.cli_env adds CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000 to the engine's environment; when off, nothing is added. Takes effect at the next start of a project's engine.
+- **Step A3, slim worker briefs**: prompts.py: the Developer and Tester instructions no longer say "read the full REQUIREMENTS, ARCHITECTURE and PLAN first"; they say "the brief quotes what applies; open a named section of a document only when the brief points to it". Fred's instructions say to quote the requirement text, decisions and file list that apply in every worker brief.
+- **Step B, per-worker limits** (second iteration): the worker definitions (AgentDefinition, where the app builds the agents) get:
+  - effort "low" for Reviewer, Challenger, Scout and Diagrammer (owner's choice, Reviewer included; tests still run either way);
+  - an explicit tools list per worker (read-only ones keep only reading tools; Developer and Tester keep what they use today, listed explicitly);
+  - maxTurns per worker (Developer and Tester 60, others 30), so a looping worker stops with a clear message instead of using the plan;
+  - nested helpers limited to one level and the SDK's built-in general helper switched off (CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1, CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1 in the engine environment), if the installed engine honours them; if a test shows it does not, that part is dropped and noted.
+- **Proof**: the Usage window "By phase" breakdown and the totals (output share, cache reads) for the first iterations after the change, compared with the iterations before (old rows show "–" for the new fields). Fred reports the figures after the next real iteration.
+- **Tests**: unit tests: a fake ResultMessage with model_usage gives one row with the right fields; old rows still load and show "–"; the setting on and off changes the engine environment; prompts no longer contain the "read the full" sentence; worker definitions carry effort, tools and maxTurns as listed.
+
 ## After approval
-Work order: traceability of existing tests (recording the proof for REQ-1 to REQ-22), then the sandbox build if the owner says yes, then the taskbar colours, the drafts and the ideas, each its own iteration. Then CR-4 as one iteration and the 1.6.4 release. Then CR-5 (Overview tab, then By project tab) and CR-6 (installer button). Plan usage is high: big steps wait for the owner's go.
+Work order: traceability of existing tests (recording the proof for REQ-1 to REQ-22), then the sandbox build if the owner says yes, then the taskbar colours, the drafts and the ideas, each its own iteration. Then CR-4 as one iteration and the 1.6.4 release. Then CR-5 (Overview tab, then By project tab) and CR-6 (installer button), released as 1.6.5. Then CR-7: iteration A (measure, compact earlier, slim briefs), then iteration B (per-worker limits). Plan usage is high: big steps wait for the owner's go.
 
 ## Decisions
 | Topic | Decision | Why |
 |---|---|---|
-| Usage data (CR-5) | From existing usage-log.jsonl and time-log.jsonl; no new recording; time blocked by limit left out | Owner's choice; nothing new to store |
-| Usage layout (CR-5) | Two tabs, one route GET /api/usage?scope&base built by analytics.py, breakdowns collapsed and sorted by tokens | Owner's layout |
-| Pushed check (CR-6) | Local Git only: no uncommitted tracked changes and last commit on the remote branch as of the last push | Fast, no network or token |
-| Installer folder (CR-6) | Setting 'Folder for installers' (default Downloads); only the .exe copied; never overwritten, ' (2)' added | Owner chose to keep both files |
-| Installer build (CR-6) | Existing packager on this PC; not for AI Team Lite's own release | Owner chose to build on this PC |
+| Token measurement (CR-7) | One usage row per run from ResultMessage.model_usage, with cache reads and output share; old rows show '–' | Per-message figures are placeholders; needed to prove savings |
+| Compaction (CR-7) | Setting on by default: CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000 | Owner's choice; the Scout's top saving |
+| Worker briefs (CR-7) | Fred quotes the applicable requirements, decisions and files; workers stop reading whole documents first | Avoids re-sending large documents every turn |
+| Per-worker limits (CR-7) | Effort low for Reviewer, Challenger, Scout, Diagrammer; explicit tools; maxTurns 60 (Developer, Tester) / 30 (others); helpers one level deep | Owner chose all four including the Reviewer; stops runaway loops |

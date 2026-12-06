@@ -104,3 +104,9 @@ Still to do (from WORKLIST-PRIVATE.md), in the owner's order:
   - When the build tools are missing, then I am asked once before anything is installed; when I say no, nothing is built.
   - When the chosen folder does not exist or cannot be written, then nothing is built and the message says why.
   - It does not replace the official installer of AI Team Lite itself, which GitHub builds.
+- **CR-7 (change of REQ-14, 2026-12-06): Reduce token use, more output.** Source: reports/TOKEN_SAVINGS.md.
+  - When a Claude run ends, then the app records its output tokens, cache-read tokens and the tokens of helpers and thinking (from the run's final result) per project, agent and phase, and the Usage window shows cache reads as an extra column; where a figure is not available it says "not recorded", never a wrong 0.
+  - When the setting "Compact the conversation earlier" is on (default), then Claude's engine starts with a 200,000-token compaction window; when it is off, nothing is passed.
+  - When Fred briefs a worker, then the brief quotes the requirements, decisions and files that apply to the task; the Developer and Tester prompts no longer tell workers to read the whole REQUIREMENTS, ARCHITECTURE and PLAN files first (they open a named section only when the brief points to it).
+  - Second step, after checking that the installed SDK supports it: effort "low" for Reviewer, Challenger, Scout and Diagrammer; an explicit tool list and a maximum number of turns per worker; nested helpers limited to one level.
+  - Success: for the same kind of work, the Usage window shows fewer total tokens per iteration and a larger share of output tokens than before.
