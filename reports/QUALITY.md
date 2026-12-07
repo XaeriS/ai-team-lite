@@ -1,6 +1,6 @@
 # Quality of this version
 
-> Made by AI Team Lite on 2026-12-05 12:55 after iteration 34 (e386007).
+> Made by AI Team Lite on 2026-12-06 20:34 after iteration 37 (cada2ec).
 
 **Good to go, with 2 points to look at.**
 
@@ -8,9 +8,9 @@
 |---|---|---|
 | Every requirement proven by a test | To look at | 21 of 25 built requirements proven by a test; not yet: REQ-4, REQ-11, REQ-14, REQ-19. |
 | Tests | OK | 28 tests passing, 0 failing; last full run passed. |
-| Code check | OK | 152 Python files checked: no issues; 6 long files. |
+| Code check | OK | 156 Python files checked: no issues; 6 long files. |
 | Packages the app uses | To look at | 1 of 9 packages has a fixed version; no known security problems in 5 packages. |
-| No secrets in the files | OK | No keys or passwords found in 278 files. |
+| No secrets in the files | OK | No keys or passwords found in 287 files. |
 | Review findings | OK | 0 open, 7 fixed, 3 accepted by you. |
 | Documents up to date | OK | STATUS.md (and the README, once the app runs) follow the latest work. |
 

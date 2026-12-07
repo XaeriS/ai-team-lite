@@ -2,6 +2,18 @@
 
 Each version is on the [Releases page](https://github.com/XaeriS/ai-team-lite/releases) with its installer.
 
+## 1.6.6 (2026-12-06)
+- **Lower token use, so more of your plan goes to output.** Each run now records its real figures from Claude's
+  final result (output, cache reads, helpers and thinking, only the increase since the last run). The Usage window
+  shows a Cache reads column and the Output share; older records show '-'. New setting Settings > General 'Compact
+  the conversation earlier' (on by default, after 200,000 tokens; takes effect the next time a project's team
+  starts). The Developer and Tester no longer re-read the whole requirements, architecture and plan files first:
+  Fred quotes what applies in each brief.
+- **Limits per worker.** The Reviewer, Challenger, Scout and Diagrammer think less (low effort). Every worker has a
+  turn limit (60 for the Developer and Tester, 30 for the others) and shows a plain message when it hits it. The
+  Developer and Tester have explicit tool lists and start no helpers of their own. If a worker cannot do something
+  it used to do, tell us.
+
 ## 1.6.5 (2026-12-05)
 - **Usage window in two tabs.** The Overview tab shows your plan limits, three graphs (last 60 minutes, last 24
   hours, all records by week), and totals with Today / 7 days / 30 days / 1 year / All time, starting on All time.

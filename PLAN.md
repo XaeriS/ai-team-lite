@@ -105,5 +105,5 @@ Earlier compaction may make a long chat forget early details (the decisions stay
 | 36 | **Tokens B: limits per worker** - Low effort for four helpers, explicit tools, turn limits, helpers one level deep | REQ-14 | done (1b2dcfe) |
 |  | [x] Worker definitions: effort low for Reviewer, Challenger, Scout, Diagrammer; explicit tools lists; maxTurns 60 (Developer, Tester) / 30 (others) | app/session.py, app/prompts.py, app/engine_const.py | |
 |  | [x] Helpers one level deep and built-in general helper off (engine environment), if the installed engine honours them | app/auth.py | |
-| 37 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | building |
-|  | [ ] Clean-up of the files changed for CR-7 (no behaviour change) | app/session.py, app/session_messages.py, app/usage.py, app/analytics.py, app/auth.py | |
+| 37 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | done (cada2ec) |
+|  | [x] Clean-up of the files changed for CR-7 (no behaviour change) | app/session.py, app/session_messages.py, app/usage.py, app/analytics.py, app/auth.py | |
