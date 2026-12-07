@@ -110,3 +110,9 @@ Still to do (from WORKLIST-PRIVATE.md), in the owner's order:
   - When Fred briefs a worker, then the brief quotes the requirements, decisions and files that apply to the task; the Developer and Tester prompts no longer tell workers to read the whole REQUIREMENTS, ARCHITECTURE and PLAN files first (they open a named section only when the brief points to it).
   - Second step, after checking that the installed SDK supports it: effort "low" for Reviewer, Challenger, Scout and Diagrammer; an explicit tool list and a maximum number of turns per worker; nested helpers limited to one level.
   - Success: for the same kind of work, the Usage window shows fewer total tokens per iteration and a larger share of output tokens than before.
+- **CR-8 (2026-12-06): Lighter memory.** Measured: app 268 MB, each Claude engine about 200 MB, the window (Edge WebView2) about 700 MB.
+  - When "keep running in the tray" is on and I close the window to the tray, then the window is destroyed to free its memory while the app, the team and the taskbar/tray colour keep running; when I reopen it from the tray or the taskbar, then the window is rebuilt within a few seconds and shows my open project, chat and unsent draft as before.
+  - When a chat is long, then the page holds only the latest messages (about 300) with a "Show earlier messages" button that loads older ones; nothing is deleted from the saved chat, and new messages and the live stream keep arriving as before.
+  - When "keep running in the tray" is off, then closing the window quits the app as today.
+  - Success: with the window in the tray the app's total memory (its process plus its window processes) drops by several hundred MB, and a project with a very long chat uses visibly less memory; measured before and after.
+  - Not included (owner said no): a queue for test runs across projects, stopping idle engines.

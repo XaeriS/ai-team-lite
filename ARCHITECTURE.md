@@ -1,8 +1,8 @@
 > Written by Mat from the code. Sections "Overview" to "Hosting, build and release" describe version 1.6.2, which
 > already exists and is released: nothing in them is to be built. The sections marked "New work" are new:
 > REQ-22 (sandbox), REQ-28 (taskbar colours, CR-1), REQ-29 (drafts per project, CR-2), REQ-30 (improvement ideas, CR-3),
-> the 1.6.4 fix for the sandbox (CR-4), the Usage window in tabs (CR-5), the installer button (CR-6) and
-> lower token use (CR-7).
+> the 1.6.4 fix for the sandbox (CR-4), the Usage window in tabs (CR-5), the installer button (CR-6),
+> lower token use (CR-7) and lighter memory (CR-8).
 
 # Architecture: AI Team Lite
 
@@ -120,7 +120,7 @@ Chosen direction: **B. AppContainer** (built only after the owner's yes).
 ## New work: lower token use, more output (CR-7, change of REQ-14)
 Source: reports/TOKEN_SAVINGS.md (the Scout's research, with links). Checked in the installed Claude Agent SDK 0.2.165: AgentDefinition has tools, maxTurns, effort, model; ClaudeAgentOptions has effort, max_turns and env; ResultMessage has model_usage (per model: input, output, cache read, cache creation).
 - **Step A1, measure properly** (do this first, so the savings can be proven):
-  - session_messages.py: at the end of every run (ResultMessage), record one usage row from model_usage (per model: output, input, cache read, cache creation; helpers and thinking included) instead of adding up the per-message output figures, which the docs say are placeholders. One row per run keeps the log small.
+  - session_messages.py: at the end of every run (ResultMessage), record usage rows from model_usage (one per model; helpers and thinking included) instead of adding up the per-message output figures, which the docs say are placeholders. The figures are cumulative for the engine process, so only the increase since the last result is recorded (reset when the client is recreated).
   - usage-log.jsonl rows get new optional fields cache_read and cache_write and a field src="result". Old rows keep working: usage.tokens(), est_cost() and analytics.usage_overview treat a missing field as "not recorded" (shown as "–"), never as 0, and old and new rows are never added twice for the same run.
   - Usage window: a "Cache reads" column in the totals and the breakdowns, plus "Output share" (output tokens / all tokens) in the totals, so the before/after effect is visible.
 - **Step A2, compact earlier**: new setting "Compact the conversation earlier (uses fewer tokens)" in Settings > General, on by default. When on, auth.cli_env adds CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000 to the engine's environment; when off, nothing is added. Takes effect at the next start of a project's engine.
@@ -131,15 +131,27 @@ Source: reports/TOKEN_SAVINGS.md (the Scout's research, with links). Checked in 
   - maxTurns per worker (Developer and Tester 60, others 30), so a looping worker stops with a clear message instead of using the plan;
   - nested helpers limited to one level and the SDK's built-in general helper switched off (CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1, CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1 in the engine environment), if the installed engine honours them; if a test shows it does not, that part is dropped and noted.
 - **Proof**: the Usage window "By phase" breakdown and the totals (output share, cache reads) for the first iterations after the change, compared with the iterations before (old rows show "–" for the new fields). Fred reports the figures after the next real iteration.
-- **Tests**: unit tests: a fake ResultMessage with model_usage gives one row with the right fields; old rows still load and show "–"; the setting on and off changes the engine environment; prompts no longer contain the "read the full" sentence; worker definitions carry effort, tools and maxTurns as listed.
+- **Tests**: unit tests: a fake ResultMessage with model_usage gives rows with the right fields; old rows still load and show "–"; the setting on and off changes the engine environment; prompts no longer contain the "read the full" sentence; worker definitions carry effort, tools and maxTurns as listed.
+
+## New work: lighter memory (CR-8)
+Measured on 2026-12-06 (23:37): the app's process 268 MB; each project's Claude engine about 200 MB; the window (Edge WebView2) about 700 MB over 25 processes, not all of them ours; test runs about 600 MB each while they run.
+- **Step 1, trial first (window in the tray)**: today, closing the window with "keep running in the tray" on only hides it (main.py on_closing -> window.hide()), so the WebView2 processes keep their memory. In pywebview, closing the last window ends webview.start (the GUI loop), so freeing the window means restarting that loop. Before building, a short trial on this PC proves the mechanism: in main.py, when the window is closed to the tray, destroy it and let webview.start return; the main thread then waits (server, engines and tray keep running in their threads) until the tray "Open" or a second start of the app asks for the window, then calls webview.create_window and webview.start again. The trial passes when the window opens, closes and reopens at least 5 times with the WebView2 processes gone in between, no crash, and the chat and SSE stream working after each reopen.
+- **If the trial fails** (owner's choice): today's hiding stays, nothing else in this part is built, and Fred reports what blocked it.
+- **If it passes**:
+  - Bridge.show(): when no window exists, it signals the main thread to rebuild it; Bridge.quit() works with or without a window.
+  - Taskbar badge and flashing (statusicon, taskbar_win) need the window handle: while the window is gone they are skipped, and the tray icon keeps its coloured dot and tooltip (the tray exists whenever this mode is on). When the window is rebuilt, the badge is set again from the current state.
+  - On reopen the page loads as at start: it reconnects the live stream with the last seen number, opens the last open project (already remembered) and its saved draft (saved on the server since REQ-29), so nothing typed is lost.
+  - When "keep running in the tray" is off, closing the window quits the app as today.
+- **Step 2, long chats stay light while working** (chat.js): opening a long chat already shows only its latest part with "Show earlier messages" (L59). New: while a project is open and messages keep arriving, when the page holds more than 300 messages the oldest are removed from the page (never from events.jsonl) and history_from is moved back, so "Show earlier messages" loads them again. Nothing is removed while the user is scrolled up reading older messages; grouping of worker activity and the reply to approval cards keep working (cards still waiting are never removed).
+- **Measuring**: a small helper script in tests (Windows-only) sums the working set of the app's process and all its child processes (msedgewebview2 included) for the same project: window open, then window in the tray after 30 seconds, then reopened; and the page's message count and the window's memory for a project with a very long chat before and after trimming. Fred reports the figures.
+- **Tests**: unit and browser tests: trimming keeps the latest 300, keeps waiting cards, keeps scroll position when reading older messages, "Show earlier messages" brings trimmed ones back; for the window: Bridge.show without a window asks for a rebuild, the badge is skipped without a window, settings off still quits; the trial itself is a Windows-only test run on this PC.
 
 ## After approval
-Work order: traceability of existing tests (recording the proof for REQ-1 to REQ-22), then the sandbox build if the owner says yes, then the taskbar colours, the drafts and the ideas, each its own iteration. Then CR-4 as one iteration and the 1.6.4 release. Then CR-5 (Overview tab, then By project tab) and CR-6 (installer button), released as 1.6.5. Then CR-7: iteration A (measure, compact earlier, slim briefs), then iteration B (per-worker limits). Plan usage is high: big steps wait for the owner's go.
+Work order: traceability of existing tests (recording the proof for REQ-1 to REQ-22), then the sandbox build if the owner says yes, then the taskbar colours, the drafts and the ideas, each its own iteration. Then CR-4 as one iteration and the 1.6.4 release. Then CR-5 (Overview tab, then By project tab) and CR-6 (installer button), released as 1.6.5. Then CR-7: iteration A (measure, compact earlier, slim briefs), then iteration B (per-worker limits), released as 1.6.6. Then CR-8: iteration 1 the window trial and, if it passes, the window in the tray; iteration 2 the long-chat trimming. Plan usage is high: big steps wait for the owner's go.
 
 ## Decisions
 | Topic | Decision | Why |
 |---|---|---|
-| Token measurement (CR-7) | One usage row per run from ResultMessage.model_usage, with cache reads and output share; old rows show '–' | Per-message figures are placeholders; needed to prove savings |
-| Compaction (CR-7) | Setting on by default: CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000 | Owner's choice; the Scout's top saving |
-| Worker briefs (CR-7) | Fred quotes the applicable requirements, decisions and files; workers stop reading whole documents first | Avoids re-sending large documents every turn |
-| Per-worker limits (CR-7) | Effort low for Reviewer, Challenger, Scout, Diagrammer; explicit tools; maxTurns 60 (Developer, Tester) / 30 (others); helpers one level deep | Owner chose all four including the Reviewer; stops runaway loops |
+| Window in the tray (CR-8) | Destroy the window and restart the window loop on reopen, only if a trial on this PC proves it; otherwise keep today's hiding and report | Frees the WebView2 memory; owner chose the safe fallback |
+| Taskbar while the window is gone (CR-8) | Badge and flashing skipped; tray icon keeps the coloured dot; badge set again on reopen | They need a window handle |
+| Long chats (CR-8) | At most 300 messages in the page while working; waiting cards and reading position never trimmed; saved history unchanged | Paging on open already exists (L59) |
