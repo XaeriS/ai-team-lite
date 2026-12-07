@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 53 file(s) in `reports`, `tests`
+**Tests:** 54 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -163,6 +163,7 @@
 | `tests/test_tokens_a.py` | ------------------------------------------------------------------ A1: one row per run from the final result |
 | `tests/test_tokens_b.py` | CR-7 step B (change of REQ-14): per-worker limits. |
 | `tests/test_traceability.py` | Traceability: every requirement (REQ-1..REQ-21) is mapped to tests, or listed as unproven with a reason. |
+| `tests/test_ui_cr8_trim.py` | Runs the browser check of the page trimming of long chats (tests/ui_cr8_trim.py, CR-8 |
 | `tests/test_ui_installer_button.py` | Runs the browser check of the "Generate the installer" button (tests/ui_installer_button.py) under pytest. |
 | `tests/test_ui_tokens_a.py` | Runs the browser check of the cache-reads column and the compact-earlier setting (tests/ui_tokens_a.py, CR-7 |
 | `tests/test_ui_usage_project_tab.py` | Runs the browser check of the Usage window's By project tab (tests/ui_usage_project_tab.py) under pytest. |
@@ -180,6 +181,7 @@
 | `tests/test_window_lifecycle.py` | ------------------------------------------------------------------ Bridge.show |
 | `tests/test_window_trial.py` | CR-8 step 1 trial (Windows only, real window): destroy the window, WebView2 processes go away, reopen 5 times. |
 | `tests/ui_checkpoints.py` | Browser test of L48: the "What changed" window of an iteration (plain words, requirement, files by kind, the lines |
+| `tests/ui_cr8_trim.py` | Browser test of CR-8: while live messages keep arriving, the page keeps at most 300 messages. |
 | `tests/ui_e2e.py` | 1. onboarding: API key |
 | `tests/ui_files_times.py` | Browser test: delete attachments before/after sending; send and reply times on messages. |
 | `tests/ui_installer_button.py` | state 1: an iteration is still open and nothing is pushed |

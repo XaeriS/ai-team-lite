@@ -83,6 +83,26 @@ function earlierButton() {
   };
   return b;
 }
+/* CR-8: a long live session keeps at most 300 messages on the page; older ones return with "Show earlier messages" */
+const MAX_ON_PAGE = 300;
+function trimChat() {
+  const box = $('msgs');
+  if (box.scrollHeight - box.scrollTop - box.clientHeight >= 240) return;   // scrolled up: remove nothing
+  const weight = n => n.matches('details.act') ? n.querySelectorAll('li').length : 1;
+  const nodes = [...box.children].filter(n => !n.matches('.earlier, .typing'));
+  let total = nodes.reduce((s, n) => s + weight(n), 0), removed = 0;
+  if (total <= MAX_ON_PAGE) return;
+  const fromBottom = box.scrollHeight - box.scrollTop;
+  for (const n of nodes) {
+    if (total <= MAX_ON_PAGE) break;
+    if (n.matches('.pending') || n.querySelector('.pending')) continue;     // waiting cards stay
+    const w = weight(n); n.remove(); total -= w; removed += w;
+  }
+  if (!removed) return;
+  items.splice(0, removed); view.history_from += removed;
+  if (!box.querySelector('.earlier')) box.prepend(earlierButton());
+  box.scrollTop = box.scrollHeight - fromBottom;
+}
 function maybeInterrupted() {
   const items = (S?.interrupted || []).filter(x => !dismissedInterrupt.has(x.slug));
   if (!items.length) return;
@@ -553,6 +573,7 @@ function onEvent(ev) {
   if (ev.type === 'screenshot' && tab === 'shots') renderSide();
   if (['setup_done', 'plan', 'iteration', 'handoff', 'architecture', 'release_wait'].includes(ev.type)) { loadState(); refreshDocs(); markSide(); }
   scrollDown(['approval', 'secret', 'folder', 'plan', 'choice', 'limit', 'signin', 'wentback', 'architecture', 'handoff', 'change', 'council', 'prior_art', 'challenge', 'ideas', 'stuck'].includes(ev.type));
+  trimChat();
 }
 async function refreshView() { if (!cur) return; try { view = await api('/api/projects/' + cur); renderHeader(); renderSide(); } catch (e) {} }
 async function refreshDocs() { await refreshView(); }
