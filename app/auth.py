@@ -35,7 +35,8 @@ def cli_env(mode: str) -> dict[str, str]:
     """Environment for Claude Code. In subscription mode any API key (even one set globally on the PC) is
     blanked so Claude Code uses the subscription sign-in."""
     env = {"PATH": paths.tool_path(), "CLAUDE_CONFIG_DIR": str(claude_config_dir()),
-           "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "PYTHONIOENCODING": "utf-8"}
+           "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "PYTHONIOENCODING": "utf-8",
+           "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1", "CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS": "1"}
     if settings.load().get("compact_earlier", True):
         env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] = "200000"
     if mode == "subscription":

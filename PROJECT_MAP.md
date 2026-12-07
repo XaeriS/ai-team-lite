@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 50 file(s) in `reports`, `tests`
+**Tests:** 51 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -54,7 +54,7 @@
 | `app/secrets_store.py` | API keys and tokens live in Windows Credential Manager (via keyring), never in plain files or prompts. |
 | `app/server.py` | ---------------------------------------------------------------- voice |
 | `app/server_common.py` |  |
-| `app/session.py` | L27: every worker (Diagrammer, Scout, Challenger...) is a worker; only the council's brains are brains |
+| `app/session.py` | One project's conversation with Claude: the team's state, approvals, a turn, background workers and the |
 | `app/session_approvals.py` | while this project waits for the user, its working slot goes to the next work in the master plan |
 | `app/session_background.py` |  |
 | `app/session_messages.py` | What Claude sends back, turned into what the user sees: messages, tool steps, workers, results, errors. |
@@ -161,6 +161,7 @@
 | `tests/test_sec_tests_cmd.py` | H-2: run_tests / commit_iteration run only a plain test runner (python -m pytest, pytest, npm test ...), and |
 | `tests/test_server.py` | projects cannot be created before setup is finished |
 | `tests/test_tokens_a.py` | ------------------------------------------------------------------ A1: one row per run from the final result |
+| `tests/test_tokens_b.py` | CR-7 step B (change of REQ-14): per-worker limits. |
 | `tests/test_traceability.py` | Traceability: every requirement (REQ-1..REQ-21) is mapped to tests, or listed as unproven with a reason. |
 | `tests/test_ui_installer_button.py` | Runs the browser check of the "Generate the installer" button (tests/ui_installer_button.py) under pytest. |
 | `tests/test_ui_tokens_a.py` | Runs the browser check of the cache-reads column and the compact-earlier setting (tests/ui_tokens_a.py, CR-7 |

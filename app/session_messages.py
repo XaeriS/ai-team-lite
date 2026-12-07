@@ -141,6 +141,12 @@ class MessagesMixin:
                         self.limit_hit = {"type": kind, "label": usage.LIMIT_LABELS[kind],
                                           "resets_at": (pl.get(kind) or {}).get("resets_at"), "detail": str(detail)[:300]}
                     return  # the limit card explains it (request F)
+                if msg.subtype == "error_max_turns":
+                    who = self.persona
+                    self.hub.publish(self.slug, {"type": "error", "text": f"{who} stopped after "
+                                                 f"{getattr(msg, 'num_turns', None) or 'many'} steps without finishing; "
+                                                 "Fred will split the task."})
+                    return
                 if self.user_stopped or "[ede_diagnostic]" in str(detail):
                     # L31: the engine's answer to an interruption (pause / stop / restart): not an error for the user
                     log.info("engine result after an interruption (%s): %s", self.slug, str(detail)[:300])

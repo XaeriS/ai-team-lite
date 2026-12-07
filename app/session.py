@@ -24,6 +24,18 @@ from .session_background import BackgroundMixin
 from .session_messages import MessagesMixin
 
 
+# Explicit tool lists (CR-7 step B). Generous on purpose: nothing a worker uses today may disappear.
+# Never Agent/Task: workers start no helpers of their own. record_red_tests and the planning tools are Fred's.
+WORK_TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell",
+              "BashOutput", "KillShell", "TodoWrite"]
+_BOOKKEEPING = ["mcp__aiteam__record_lesson", "mcp__aiteam__record_finding", "mcp__aiteam__close_finding",
+                "mcp__aiteam__clean_leftovers", "mcp__aiteam__run_tests"]
+DEV_MCP = _BOOKKEEPING + ["mcp__aiteam__complete_task", "mcp__aiteam__record_test_result",
+                          "mcp__aiteam__take_screenshot", "mcp__aiteam__show_image"]
+TEST_MCP = _BOOKKEEPING + ["mcp__aiteam__record_test_result", "mcp__aiteam__take_screenshot",
+                           "mcp__aiteam__show_image", "mcp__aiteam__complete_task"]
+
+
 class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
     def __init__(self, engine: "Engine", slug: str):
         self.engine = engine
@@ -153,25 +165,28 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
                 "developer": AgentDefinition(description="Builds and fixes the software from Fred's brief.",
                                              prompt=prompts.render(prompts.DEVELOPER, conventions=conv)
                                              + skills_mod.note_for("Developer", project, self.folder) + learned,
-                                             model=models.for_role("Developer")),
+                                             model=models.for_role("Developer"),
+                                             tools=WORK_TOOLS + DEV_MCP, maxTurns=60),
                 "tester": AgentDefinition(description="Writes and runs tests and takes screenshots as proof.",
                                           prompt=prompts.render(prompts.TESTER, conventions=conv)
                                           + skills_mod.note_for("Tester", project, self.folder) + learned,
-                                          model=models.for_role("Tester")),
+                                          model=models.for_role("Tester"),
+                                          tools=WORK_TOOLS + TEST_MCP, maxTurns=60),
                 "reviewer": AgentDefinition(description="Reviews the work against the requirements; read-only.",
                                             prompt=prompts.render(prompts.REVIEWER)
                                             + skills_mod.note_for("Reviewer", project, self.folder) + learned,
                                             model=models.for_role("Reviewer"),
                                             tools=["Read", "Glob", "Grep", "Write", "Bash", "PowerShell",
-                                                   "mcp__aiteam__run_tests"]),
+                                                   "mcp__aiteam__run_tests"], effort="low", maxTurns=30),
                 "challenger": AgentDefinition(  # item 79: independent devil's advocate, never saw the chat
                     description="Reads the problem and requirements cold and returns objections, contradictions, "
                                 "unconfirmed assumptions and vague points as JSON. Read-only.",
                     prompt=prompts.render(prompts.CHALLENGER), model=models.for_role("Reviewer"),
-                    tools=["Read", "Glob", "Grep"]),
+                    tools=["Read", "Glob", "Grep"], effort="low", maxTurns=30),
                 "scout": AgentDefinition(description="Searches the web for existing solutions (prior art).",
                                          prompt=prompts.render(prompts.SCOUT), model=models.for_role("Reviewer"),
-                                         tools=["Read", "Glob", "Grep", "Write", "WebSearch", "WebFetch"]),
+                                         tools=["Read", "Glob", "Grep", "Write", "WebSearch", "WebFetch"],
+                                         effort="low", maxTurns=30),
             }
             if tooling.archify_ready() and skills_mod.enabled().get("archify"):
                 agents["diagrammer"] = AgentDefinition(  # item 78: focused, validated "how it works" diagrams
@@ -179,7 +194,8 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
                     prompt=prompts.render(prompts.DIAGRAMMER, cmd=tooling.archify_cmd(),
                                           skill=str(tooling.archify_dir() / "SKILL.md")),
                     model=models.for_role("Tester"),
-                    tools=["Read", "Glob", "Grep", "Write", "Bash", "PowerShell", "mcp__aiteam__record_diagram"])
+                    tools=["Read", "Glob", "Grep", "Write", "Bash", "PowerShell", "mcp__aiteam__record_diagram"],
+                    effort="low", maxTurns=30)
         server, chosen = tools.build_server(self)
         self.tool_handlers = {t.name: t.handler for t in chosen}
         env = auth.cli_env(auth.mode())
