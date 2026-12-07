@@ -1,21 +1,21 @@
 ## Goal
-Cut the tokens the team spends on re-reading and overhead, so more of your plan goes to useful output, and be able to prove it in the Usage window.
+Use less memory: free the window while the app sits in the tray, and keep long chats light while you work. Measured before and after with the same project.
 
 ## What will be built
-1. **Iteration A: measure, compact earlier, slim briefs.**
-   - Every run records its real figures from Claude's final result: output tokens, cache reads, and the tokens of helpers and thinking. The Usage window gets a "Cache reads" column and an "Output share" figure. Older records show "-" for the new figures, never a wrong 0.
-   - A new setting "Compact the conversation earlier (uses fewer tokens)", on by default, so long conversations are summarised after 200,000 tokens. It can be switched off in Settings > General.
-   - Fred's briefs to workers quote only the requirements, decisions and files that apply, and the Developer and Tester stop re-reading the whole requirements, architecture and plan files first.
-2. **Iteration B: limits per worker.** Low thinking effort for the Reviewer, Challenger, Scout and Diagrammer; an explicit tool list and a maximum number of turns per worker (60 for Developer and Tester, 30 for the others); nested helpers limited to one level. If the installed engine does not honour one of these, that part is dropped and I say so.
+1. **Iteration 1: the window in the tray, trial first.**
+   - A short trial on this PC proves that the window can be destroyed and rebuilt (5 open/close cycles, the window processes gone in between, no crash, the chat and live updates working after each reopen).
+   - If it passes: closing the window to the tray frees it; reopening from the tray or the taskbar rebuilds it in a few seconds with your open project, chat and unsent draft. While the window is gone, the tray icon keeps the coloured dot, and the taskbar badge comes back on reopen. With "keep running in the tray" off, closing still quits.
+   - If it fails: today's hiding stays, nothing else in this part is built, and I tell you what blocked it.
+2. **Iteration 2: long chats stay light.** While a project is open and messages keep arriving, the page keeps at most 300 messages; older ones are removed from the page only (never from the saved chat) and come back with "Show earlier messages". Cards waiting for you are never removed, and nothing is removed while you scroll up reading.
 
 ## How each is tested
-Tests first from the "When..., then..." checks of CR-7: a fake final result gives one row with the right fields; old rows still load and show "-"; the setting on and off changes what the engine receives; the prompts no longer contain the "read the full..." sentence; the worker definitions carry effort, tools and turn limits. Then the whole suite.
+Tests first from the "When..., then..." checks of CR-8: trimming keeps the latest 300, keeps waiting cards and your reading position, and the button brings back the trimmed messages; for the window: showing it without a window asks for a rebuild, the badge is skipped without a window, the setting off still quits. A Windows-only measurement adds up the memory of the app and its window processes with the window open, in the tray and reopened, and for a very long chat before and after trimming.
 
 ## What you will try at the end
-Run a real iteration, then open Usage > By phase: compare tokens per iteration and the output share with the iterations before. I will report the figures after the first real iteration.
+Close the window to the tray, look at the memory in Task Manager, reopen it and check that your project, chat and draft are there. Open a very long chat and see that it stays light.
 
 ## Risks
-Earlier compaction may make a long chat forget early details (the decisions stay in the documents). A low-effort Reviewer may miss subtle bugs; it is one line to change back. This is not released until you ask for a version.
+Restarting the window can be fragile, which is why the trial comes first and the fallback is today's behaviour. The memory saving may be smaller than hoped; I report the measured figures either way. Plan usage is high, so I stop between iterations if a limit is near.
 
 ## Iterations
 | # | Iteration | Requirements | Status |
@@ -107,3 +107,6 @@ Earlier compaction may make a long chat forget early details (the decisions stay
 |  | [x] Helpers one level deep and built-in general helper off (engine environment), if the installed engine honours them | app/auth.py | |
 | 37 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | done (cada2ec) |
 |  | [x] Clean-up of the files changed for CR-7 (no behaviour change) | app/session.py, app/session_messages.py, app/usage.py, app/analytics.py, app/auth.py | |
+| 38 | **Window in the tray: trial, then free the window** - Prove destroy/rebuild of the window on this PC; if it works, free the window in the tray and rebuild it on reopen; otherwise keep hiding and report | REQ-1 | planned |
+| 39 | **Long chats stay light** - At most 300 messages in the page while working, older ones on request, waiting cards and reading position safe | REQ-1 | planned |
+| 40 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
