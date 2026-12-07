@@ -18,6 +18,12 @@ log = logging.getLogger(__name__)
 
 
 class MessagesMixin:
+    def flush_usage(self) -> None:
+        """Record the per-message figures of a run that ended without a result (stopped, failed) so nothing is lost."""
+        pending, self.unreported = self.unreported, []
+        for who, u, model in pending:
+            usage.record_tokens(self.slug, who, u, model=model, src="partial")
+
     def handle(self, msg: Any) -> None:
         if not isinstance(msg, RateLimitEvent):
             self.last_activity = time.time()
@@ -38,7 +44,8 @@ class MessagesMixin:
             mid = getattr(msg, "message_id", None)
             if msg.usage and mid not in self.counted:  # one model call may arrive as several messages
                 self.counted.add(mid)
-                usage.record_tokens(self.slug, worker or self.persona, msg.usage, model=getattr(msg, "model", "") or "")
+                # kept until the run's result: the result's own figures replace them (they are only placeholders)
+                self.unreported.append((worker or self.persona, msg.usage, getattr(msg, "model", "") or ""))
             lead = self.persona
             for block in msg.content:
                 if isinstance(block, TextBlock) and block.text.strip():
@@ -101,13 +108,20 @@ class MessagesMixin:
                                              f"{entry['label'].lower()} limit."})
             return
         if isinstance(msg, ResultMessage):
-            usage.record_tokens(self.slug, "total", None, msg.total_cost_usd or 0)
+            if getattr(msg, "model_usage", None):
+                self.unreported.clear()
+                usage.record_result(self.slug, self.persona, usage.model_deltas(self.seen_usage, msg.model_usage))
+            else:
+                self.flush_usage()
+            cost = usage.cost_delta(self.seen_cost, float(msg.total_cost_usd or 0))   # cumulative for the engine process
+            self.seen_cost = float(msg.total_cost_usd or 0)
+            usage.record_tokens(self.slug, "total", None, cost)
             changes = {}
             if msg.session_id:
                 changes["session_id"] = msg.session_id
-            if msg.total_cost_usd:
+            if cost:
                 p = projects.load(self.slug) or {}
-                changes["cost_usd"] = round(float(p.get("cost_usd") or 0) + float(msg.total_cost_usd), 4)
+                changes["cost_usd"] = round(float(p.get("cost_usd") or 0) + cost, 4)
                 self.hub.publish(self.slug, {"type": "cost", "usd": changes["cost_usd"], "transient": True})
             if changes:
                 projects.update(self.slug, **changes)

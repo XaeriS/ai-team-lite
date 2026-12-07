@@ -257,12 +257,14 @@ def _backfill(project: str, path: Path) -> None:
     path.write_text("".join(x + "\n" for x in lines), encoding="utf-8")
 
 
-def record_tokens(project: str, who: str, usage: dict | None, cost_usd: float = 0.0, model: str = "") -> None:
+def record_tokens(project: str, who: str, usage: dict | None, cost_usd: float = 0.0, model: str = "", src: str = "") -> None:
     usage = usage or {}
     row = {"t": time.time(), "day": date.today().isoformat(), "project": project, "who": who, "model": model,
            "in": int(usage.get("input_tokens") or 0), "out": int(usage.get("output_tokens") or 0),
            "cache_read": int(usage.get("cache_read_input_tokens") or 0),
            "cache_write": int(usage.get("cache_creation_input_tokens") or 0), "cost": float(cost_usd or 0)}
+    if src:
+        row["src"] = src   # "partial": a per-message placeholder of a run that ended without a result
     if not any((row["in"], row["out"], row["cache_read"], row["cache_write"], row["cost"])):
         return
     row.update(_stage(project, who))
@@ -271,6 +273,56 @@ def record_tokens(project: str, who: str, usage: dict | None, cost_usd: float = 
         if own is not None and not own.exists():
             _backfill(project, own)
         ledger.append(row, _log_file(), own)
+
+
+_FIELDS = {"in": ("inputTokens", "input_tokens"), "out": ("outputTokens", "output_tokens"),
+           "cache_read": ("cacheReadInputTokens", "cache_read_input_tokens"),
+           "cache_write": ("cacheCreationInputTokens", "cache_creation_input_tokens")}
+
+
+def _figures(m: dict) -> dict:
+    return {f: int(next((m[k] for k in keys if m.get(k) is not None), 0) or 0) for f, keys in _FIELDS.items()}
+
+
+def model_deltas(seen: dict, model_usage: dict) -> dict:
+    """The engine's per-model figures are cumulative for its process: return what is NEW since the last result.
+    `seen` (model -> figures) is updated. A figure that went down means a new process: that model counts in full."""
+    out = {}
+    for model, m in model_usage.items():
+        if not isinstance(m, dict):
+            continue
+        cur, prev = _figures(m), seen.get(model) or {}
+        if any(cur[f] < prev.get(f, 0) for f in cur):
+            prev = {}
+        out[model] = {f: cur[f] - prev.get(f, 0) for f in cur}
+        seen[model] = cur
+    return out
+
+
+def cost_delta(seen_cost: float, cost: float) -> float:
+    """Same for the cumulative total_cost_usd: only the increment (the whole figure after a restart)."""
+    return cost - seen_cost if cost >= seen_cost else cost
+
+
+def record_result(project: str, who: str, deltas: dict) -> None:
+    """One row per model for a run, from the new (delta) figures of the final result (helpers and thinking included)."""
+    rows = []
+    for model, m in deltas.items():
+        f = _figures(m) if not set(m) <= set(_FIELDS) else m
+        if any(f.values()):
+            rows.append({"t": time.time(), "day": date.today().isoformat(), "project": project, "who": who,
+                         "model": model, "in": f["in"], "out": f["out"], "cache_read": f["cache_read"],
+                         "cache_write": f["cache_write"], "cost": 0.0, "src": "result"})
+    if not rows:
+        return
+    extra = _stage(project, who)
+    with _lock:
+        own = _ledger(project, create=True)
+        if own is not None and not own.exists():
+            _backfill(project, own)
+        for row in rows:
+            row.update(extra)
+            ledger.append(row, _log_file(), own)
 
 
 def all_rows() -> list[dict]:
@@ -296,6 +348,12 @@ def row_model(r: dict) -> str:
 def tokens(r: dict) -> int:
     """Tokens of one row as the app counts them: input, output and cache writes (cache reads are nearly free)."""
     return r.get("in", 0) + r.get("out", 0) + r.get("cache_write", 0)
+
+
+def cache_read(r: dict) -> int | None:
+    """Cache reads of a row, or None when the row has no such field (old rows: not recorded, never 0)."""
+    v = r.get("cache_read")
+    return int(v) if v is not None else None
 
 
 def est_cost(r: dict) -> float:

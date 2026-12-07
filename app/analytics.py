@@ -53,11 +53,31 @@ def _add(b: dict, tok: int, cost: float) -> None:
     b["cost"] += cost
 
 
+def _figures(b: dict, r: dict, tok: int) -> None:
+    """Cache reads and output tokens of a row; a row without the field adds nothing (not recorded, not 0)."""
+    cr = usage.cache_read(r)
+    if cr is not None:
+        b["cache_read"] = (b.get("cache_read") or 0) + cr
+    # output_share counts the run results (src="result") and old rows; "partial" rows are per-message placeholders
+    if r.get("out") is not None and r.get("src") != "partial":
+        b["_out"] = b.get("_out", 0) + r["out"]
+        b["_tok"] = b.get("_tok", 0) + tok
+
+
+def _share(b: dict) -> dict:
+    """Replace the working sums by the shown figures: cache_read (None when none recorded), output_share (0..1)."""
+    out, tok = b.pop("_out", None), b.pop("_tok", 0)
+    b.setdefault("cache_read", None)
+    b["output_share"] = round(out / tok, 4) if out is not None and tok else None
+    return b
+
+
 def _total(items: list[tuple[dict, int, float]]) -> dict:
     tot = _bucket()
-    for _r, tok, cost in items:
+    for r, tok, cost in items:
         _add(tot, tok, cost)
-    return tot
+        _figures(tot, r, tok)
+    return _share(tot)
 
 
 def _clean(b: dict) -> dict:
@@ -269,11 +289,14 @@ def _breakdown(rows, spans, key_of, extra) -> list[dict]:
             out[k] = {"name": k, **extra(k), "tokens": 0, "cost": 0.0, "seconds_running": 0.0, "seconds_waiting": 0.0}
         return out[k]
     for r, tok, cost in rows:
-        _add(line(key_of(r)), tok, cost)
+        b = line(key_of(r))
+        _add(b, tok, cost)
+        _figures(b, r, tok)
     for s in spans:
         line(key_of(s))["seconds_waiting" if s.get("kind") == "wait" else "seconds_running"] += s["own"]
     for v in out.values():
         v["cost"] = round(v["cost"], 4)
+        _share(v)
     return sorted(out.values(), key=lambda v: -v["tokens"])
 
 
@@ -314,7 +337,8 @@ def usage_overview(scope: str, base: str, now: float | None = None) -> dict:
     for v in by_phase:
         v["name"] = timeline.STAGE_LABELS.get(v["stage"], v["stage"])
     return {"scope": scope, "base": base, "no_records": not every, "plan": usage.plan(), "series": series, "prices_checked": models.PRICES_CHECKED,
-            "totals": {"tokens": tot["tokens"], "cost": round(tot["cost"], 4),
+            "totals": {"tokens": tot["tokens"], "cost": round(tot["cost"], 4), "cache_read": tot["cache_read"],
+                       "output_share": tot["output_share"],
                        "seconds_running": sum(s["own"] for s in spans if s.get("kind") != "wait")},
             "by_agent": _breakdown(rows, spans, lambda r: timeline.agent_group(r.get("who", "")), lambda k: {}),
             "by_project": by_project, "by_phase": by_phase}

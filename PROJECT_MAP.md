@@ -3,14 +3,14 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 48 file(s) in `reports`, `tests`
+**Tests:** 50 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
 | `.github/workflows/release.yml` | data / settings file |
 | `.github/workflows/tests.yml` | data / settings file |
 | `app/__init__.py` | AI Team Lite: a desktop app where Fred (a Claude agent) turns your ideas into working software. |
-| `app/analytics.py` | Usage in plain words (L6, L9, L13, L14, L15). |
+| `app/analytics.py` | output_share counts the run results (src="result") and old rows; "partial" rows are per-message placeholders |
 | `app/auth.py` | How Fred connects to Claude: with an Anthropic API key, or with the user's own Claude subscription. |
 | `app/brains.py` | Free vs paid per model (best-effort, by name). Used for the badge on each model (item 40). |
 | `app/challenge.py` | L5: why each question matters, in plain words (what goes wrong when it is skipped) |
@@ -54,7 +54,7 @@
 | `app/secrets_store.py` | API keys and tokens live in Windows Credential Manager (via keyring), never in plain files or prompts. |
 | `app/server.py` | ---------------------------------------------------------------- voice |
 | `app/server_common.py` |  |
-| `app/session.py` | One project's conversation with Claude: the team's state, approvals, a turn, background workers and the |
+| `app/session.py` | L27: every worker (Diagrammer, Scout, Challenger...) is a worker; only the council's brains are brains |
 | `app/session_approvals.py` | while this project waits for the user, its working slot goes to the next work in the master plan |
 | `app/session_background.py` |  |
 | `app/session_messages.py` | What Claude sends back, turned into what the user sees: messages, tool steps, workers, results, errors. |
@@ -117,6 +117,7 @@
 | `reports/QUALITY.md` | Quality of this version |
 | `reports/SECURITY_REVIEW.md` | Security review of the whole codebase |
 | `reports/test_results.json` | data / settings file |
+| `reports/TOKEN_SAVINGS.md` | Token savings for AI Team Lite |
 | `requirements-dev.txt` |  |
 | `REQUIREMENTS.md` | the agreed requirements (REQ-n) |
 | `requirements.txt` | Python packages the app needs |
@@ -144,7 +145,7 @@
 | `tests/test_l72_ideas.py` | REQ-30 (L72, CR-3): improvement ideas after each iteration. Written BEFORE the code (app/ideas.py, |
 | `tests/test_l73_statusicon.py` | ------------------------------------------------------------------ colour |
 | `tests/test_lite.py` | AI Team Lite: a separate app from AI Team (own data, keys, sign-in, install, instance) with the expert features removed. |
-| `tests/test_release_164.py` | Release 1.6.4: version numbers agree and the changelog says the shell fix is in. |
+| `tests/test_release_version.py` | Release version check: the version numbers agree and the 1.6.4 changelog section is kept. |
 | `tests/test_sandbox.py` | REQ-22: the team's commands run inside a Windows AppContainer (the "sandbox"). Written BEFORE the code |
 | `tests/test_sandbox_engine.py` |  |
 | `tests/test_sandbox_setting.py` | REQ-22: the setting that turns the sandbox on or off. Written BEFORE the code. |
@@ -159,8 +160,10 @@
 | `tests/test_sec_state.py` | M-1: "the plan is approved" and the saved Launch command must not be believed just because a file inside the |
 | `tests/test_sec_tests_cmd.py` | H-2: run_tests / commit_iteration run only a plain test runner (python -m pytest, pytest, npm test ...), and |
 | `tests/test_server.py` | projects cannot be created before setup is finished |
+| `tests/test_tokens_a.py` | ------------------------------------------------------------------ A1: one row per run from the final result |
 | `tests/test_traceability.py` | Traceability: every requirement (REQ-1..REQ-21) is mapped to tests, or listed as unproven with a reason. |
 | `tests/test_ui_installer_button.py` | Runs the browser check of the "Generate the installer" button (tests/ui_installer_button.py) under pytest. |
+| `tests/test_ui_tokens_a.py` | Runs the browser check of the cache-reads column and the compact-earlier setting (tests/ui_tokens_a.py, CR-7 |
 | `tests/test_ui_usage_project_tab.py` | Runs the browser check of the Usage window's By project tab (tests/ui_usage_project_tab.py) under pytest. |
 | `tests/test_usage_tabs.py` | ------------------------------------------------------------------ plan limits |
 | `tests/test_v04.py` | ------------------------------------------------------------------------------- a stand-in brain (OpenAI-compatible) |
@@ -184,6 +187,7 @@
 | `tests/ui_l73.py` | Browser test of REQ-28 (L73): the "Flash the taskbar until I answer" setting in Settings > General. |
 | `tests/ui_lite.py` | Browser test of AI Team Lite's screens: one simple layout (no Advanced switch), no expert tabs or controls, |
 | `tests/ui_scorecard.py` | a project not checked yet |
+| `tests/ui_tokens_a.py` | Browser test (CR-7 step A): the Usage window shows a 'Cache reads' column in the totals and the breakdowns, |
 | `tests/ui_usage_project_tab.py` | Expense tracker: 1.5 M tokens (Developer first); Garden planner: 300 k (Tester first); Empty project: nothing |
 | `tests/ui_usage_tabs.py` | Browser test of the Usage window in two tabs (CR-5, Overview tab): tabs, no scope switch, plan limits, |
 | `tests/ui_v04.py` | --- brains in Settings |

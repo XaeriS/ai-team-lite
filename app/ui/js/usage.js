@@ -6,6 +6,8 @@ const pctBar = v => `<div class="bar"><i class="${v >= 90 ? 'max' : v >= 75 ? 'h
 const resetTxt = r => r ? 'resets ' + new Date(r * 1000).toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit'}) : '';
 const hm = t => new Date(t * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
 const pctTxt = v => v && v.percent != null ? `${Math.round(v.percent)}%` : v && v.status === 'rejected' ? 'limit reached' : 'OK';
+const cacheTxt = v => v == null ? '-' : Number(v).toLocaleString('en-US');
+const shareTxt = v => v == null ? '-' : Math.round(v * 100) + '%';
 const usd = v => v == null ? '–' : v < 0.01 && v > 0 ? '<$0.01' : '$' + Number(v).toFixed(2);
 function renderCost(p) {
   const c = $('cost'), est = p && p.estimate;
@@ -99,13 +101,13 @@ const UNIT_BUTTONS = [['day', 'Today'], ['week', '7 days'], ['month', '30 days']
 function totalsHtml(u) {
   const t = u.totals || {};
   return `<div class="usec"><h4>Totals</h4><div class="row" style="flex-wrap:wrap;gap:10px"><span class="hint">Summary by</span><div class="useg">${UNIT_BUTTONS.map(([k, l]) => `<button type="button" data-unit="${k}" class="${UQ.unit === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-    <table class="ut"><tr><th class="n">Tokens</th><th class="n">Time running</th><th class="n">${isSub() ? 'Would cost (estimate)' : 'Estimated cost'}</th></tr>
-    <tr><td class="n"><b>${fmtTok(t.tokens)}</b></td><td class="n"><b>${t.seconds_running ? took(t.seconds_running) : '–'}</b></td><td class="n"><b>${usd(t.cost)}</b></td></tr></table>
+    <table class="ut"><tr><th class="n">Tokens</th><th class="n">Cache reads</th><th class="n">Output share</th><th class="n">Time running</th><th class="n">${isSub() ? 'Would cost (estimate)' : 'Estimated cost'}</th></tr>
+    <tr><td class="n"><b>${fmtTok(t.tokens)}</b></td><td class="n"><b>${cacheTxt(t.cache_read)}</b></td><td class="n"><b>${shareTxt(t.output_share)}</b></td><td class="n"><b>${t.seconds_running ? took(t.seconds_running) : '–'}</b></td><td class="n"><b>${usd(t.cost)}</b></td></tr></table>
     <p class="hint" style="margin:6px 0 0">${costNote()}</p></div>`;
 }
 function breakHtml(key, title, rows) {
-  const body = rows.length ? `<table class="ut"><tr><th>${key[0].toUpperCase() + key.slice(1)}</th><th class="n">Tokens</th><th class="n">Estimated cost</th><th class="n">Time running</th><th class="n">Waiting on you</th></tr>
-    ${rows.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${fmtTok(x.tokens)}</td><td class="n">${usd(x.cost)}</td><td class="n">${x.seconds_running ? took(x.seconds_running) : '–'}</td><td class="n">${x.seconds_waiting ? took(x.seconds_waiting) : '–'}</td></tr>`).join('')}</table>` : '<p class="hint">Nothing in this period.</p>';
+  const body = rows.length ? `<table class="ut"><tr><th>${key[0].toUpperCase() + key.slice(1)}</th><th class="n">Tokens</th><th class="n">Cache reads</th><th class="n">Estimated cost</th><th class="n">Time running</th><th class="n">Waiting on you</th></tr>
+    ${rows.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${fmtTok(x.tokens)}</td><td class="n">${cacheTxt(x.cache_read)}</td><td class="n">${usd(x.cost)}</td><td class="n">${x.seconds_running ? took(x.seconds_running) : '–'}</td><td class="n">${x.seconds_waiting ? took(x.seconds_waiting) : '–'}</td></tr>`).join('')}</table>` : '<p class="hint">Nothing in this period.</p>';
   return `<details class="usebreak" data-sec="${key}"${UQ.open[key] ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
 }
 // One layout for both tabs: the Overview adds the by-project breakdown, the By project tab leaves it out.

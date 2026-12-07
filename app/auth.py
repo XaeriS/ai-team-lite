@@ -36,6 +36,8 @@ def cli_env(mode: str) -> dict[str, str]:
     blanked so Claude Code uses the subscription sign-in."""
     env = {"PATH": paths.tool_path(), "CLAUDE_CONFIG_DIR": str(claude_config_dir()),
            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "PYTHONIOENCODING": "utf-8"}
+    if settings.load().get("compact_earlier", True):
+        env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] = "200000"
     if mode == "subscription":
         env["ANTHROPIC_API_KEY"] = ""
         env["ANTHROPIC_AUTH_TOKEN"] = ""

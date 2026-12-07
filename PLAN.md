@@ -97,6 +97,10 @@ Earlier compaction may make a long chat forget early details (the decisions stay
 |  | [x] Button next to Pause and its click (approval for build tools, chat lines) | app/ui/index.html, app/ui/js/side.js, app/ui/app.css, app/routes_work.py | |
 | 34 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | done (e386007) |
 |  | [x] Clean-up of the files changed for the Usage tabs and the installer button (no behaviour change) | app/analytics.py, app/packaging.py, app/routes_work.py, app/ui/js/usage.js, app/ui/js/installer.js | |
-| 35 | **Tokens A: measure, compact earlier, slim briefs** - Real per-run figures with cache reads and output share, the compaction setting, shorter worker briefs | REQ-14 | planned |
+| 35 | **Tokens A: measure, compact earlier, slim briefs** - Real per-run figures with cache reads and output share, the compaction setting, shorter worker briefs | REQ-14 | building |
+|  | [ ] Record one usage row per run from the final result (output, cache read/write, helpers, thinking); old rows show '-' | app/session_messages.py, app/usage.py, app/analytics.py | |
+|  | [ ] Usage window: Cache reads column and Output share | app/analytics.py, app/ui/js/usage.js | |
+|  | [ ] Setting 'Compact the conversation earlier' adds CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000 | app/settings.py, app/auth.py, app/ui/index.html, app/ui/js/screens.js | |
+|  | [ ] Slim worker briefs: prompts stop saying 'read the full documents first'; Fred quotes what applies | app/prompts.py | |
 | 36 | **Tokens B: limits per worker** - Low effort for four helpers, explicit tools, turn limits, helpers one level deep | REQ-14 | planned |
 | 37 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |

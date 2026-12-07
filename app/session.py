@@ -35,6 +35,9 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
         self.agents: dict[str, str] = {}  # tool_use_id -> worker label
         self.tool_handlers: dict[str, Any] = {}
         self.counted: set = set()    # model calls already counted for usage
+        self.seen_usage: dict = {}   # last cumulative per-model figures of the engine process (see usage.model_deltas)
+        self.seen_cost = 0.0
+        self.unreported: list = []   # (who, usage, model) of this run's model calls, until its result arrives
         self.warned: set = set()     # plan limits already warned about
         self.lock = asyncio.Lock()
         self.last_text: dict[str, str] = {}   # who -> what they said since their last action
@@ -230,6 +233,7 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
             except Exception:
                 pass
         self.client = None
+        self.seen_usage, self.seen_cost = {}, 0.0   # a new engine process starts counting from 0
 
     async def turn(self, text: str, hidden: bool = False) -> None:
         await self.stop_listening()   # the turn reads the engine's messages itself from here on
@@ -307,6 +311,7 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
                 else:
                     self.hub.publish(self.slug, {"type": "error", "text": friendly_error(e)})
             finally:
+                self.flush_usage()
                 timeline.record(self.slug, "lead", self.persona, self.turn_started or time.time(), time.time())
                 self.turn_ended = time.time()
                 self.turn_started = None

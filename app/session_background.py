@@ -88,6 +88,16 @@ class BackgroundMixin:
                 pass
 
     async def _listen(self) -> None:
+        try:
+            await self._listen_loop()
+        except asyncio.CancelledError:
+            raise   # a turn takes over: its own result accounts for the run
+        except BaseException:
+            self.flush_usage()
+            raise
+        self.flush_usage()   # the listener ended: figures of a run without a result are written, not lost
+
+    async def _listen_loop(self) -> None:
         self_woke = False
         while True:
             if not self.background and not self.bg_reports and not self_woke:
