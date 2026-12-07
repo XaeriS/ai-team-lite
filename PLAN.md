@@ -102,7 +102,8 @@ Earlier compaction may make a long chat forget early details (the decisions stay
 |  | [x] Usage window: Cache reads column and Output share | app/analytics.py, app/ui/js/usage.js | |
 |  | [x] Setting 'Compact the conversation earlier' adds CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000 | app/settings.py, app/auth.py, app/ui/index.html, app/ui/js/screens.js | |
 |  | [x] Slim worker briefs: prompts stop saying 'read the full documents first'; Fred quotes what applies | app/prompts.py | |
-| 36 | **Tokens B: limits per worker** - Low effort for four helpers, explicit tools, turn limits, helpers one level deep | REQ-14 | building |
-|  | [ ] Worker definitions: effort low for Reviewer, Challenger, Scout, Diagrammer; explicit tools lists; maxTurns 60 (Developer, Tester) / 30 (others) | app/session.py, app/prompts.py, app/engine_const.py | |
-|  | [ ] Helpers one level deep and built-in general helper off (engine environment), if the installed engine honours them | app/auth.py | |
-| 37 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
+| 36 | **Tokens B: limits per worker** - Low effort for four helpers, explicit tools, turn limits, helpers one level deep | REQ-14 | done (1b2dcfe) |
+|  | [x] Worker definitions: effort low for Reviewer, Challenger, Scout, Diagrammer; explicit tools lists; maxTurns 60 (Developer, Tester) / 30 (others) | app/session.py, app/prompts.py, app/engine_const.py | |
+|  | [x] Helpers one level deep and built-in general helper off (engine environment), if the installed engine honours them | app/auth.py | |
+| 37 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | building |
+|  | [ ] Clean-up of the files changed for CR-7 (no behaviour change) | app/session.py, app/session_messages.py, app/usage.py, app/analytics.py, app/auth.py | |

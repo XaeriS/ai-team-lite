@@ -53,7 +53,7 @@ def _add(b: dict, tok: int, cost: float) -> None:
     b["cost"] += cost
 
 
-def _figures(b: dict, r: dict, tok: int) -> None:
+def _add_extra_figures(b: dict, r: dict, tok: int) -> None:
     """Cache reads and output tokens of a row; a row without the field adds nothing (not recorded, not 0)."""
     cr = usage.cache_read(r)
     if cr is not None:
@@ -76,7 +76,7 @@ def _total(items: list[tuple[dict, int, float]]) -> dict:
     tot = _bucket()
     for r, tok, cost in items:
         _add(tot, tok, cost)
-        _figures(tot, r, tok)
+        _add_extra_figures(tot, r, tok)
     return _share(tot)
 
 
@@ -291,7 +291,7 @@ def _breakdown(rows, spans, key_of, extra) -> list[dict]:
     for r, tok, cost in rows:
         b = line(key_of(r))
         _add(b, tok, cost)
-        _figures(b, r, tok)
+        _add_extra_figures(b, r, tok)
     for s in spans:
         line(key_of(s))["seconds_waiting" if s.get("kind") == "wait" else "seconds_running"] += s["own"]
     for v in out.values():

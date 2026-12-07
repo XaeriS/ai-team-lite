@@ -113,8 +113,9 @@ class MessagesMixin:
                 usage.record_result(self.slug, self.persona, usage.model_deltas(self.seen_usage, msg.model_usage))
             else:
                 self.flush_usage()
-            cost = usage.cost_delta(self.seen_cost, float(msg.total_cost_usd or 0))   # cumulative for the engine process
-            self.seen_cost = float(msg.total_cost_usd or 0)
+            total = float(msg.total_cost_usd or 0)   # cumulative for the engine process
+            cost = usage.cost_delta(self.seen_cost, total)
+            self.seen_cost = total
             usage.record_tokens(self.slug, "total", None, cost)
             changes = {}
             if msg.session_id:

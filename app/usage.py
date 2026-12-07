@@ -308,7 +308,7 @@ def record_result(project: str, who: str, deltas: dict) -> None:
     """One row per model for a run, from the new (delta) figures of the final result (helpers and thinking included)."""
     rows = []
     for model, m in deltas.items():
-        f = _figures(m) if not set(m) <= set(_FIELDS) else m
+        f = m   # model_deltas already gives the four fields
         if any(f.values()):
             rows.append({"t": time.time(), "day": date.today().isoformat(), "project": project, "who": who,
                          "model": model, "in": f["in"], "out": f["out"], "cache_read": f["cache_read"],
