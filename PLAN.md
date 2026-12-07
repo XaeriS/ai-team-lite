@@ -113,7 +113,7 @@ Restarting the window can be fragile, which is why the trial comes first and the
 | 39 | **Long chats stay light** - At most 300 messages in the page while working, older ones on request, waiting cards and reading position safe | REQ-1 | done (4cade7b) |
 |  | [x] Tests for CR-8 trimming (browser test, tests first) | tests/ui_cr8_trim.py | |
 |  | [x] Trim the page to the latest 300 messages with Show earlier messages | app/ui/js/chat.js | |
-| 40 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | building |
-|  | [ ] F-11: 2-second timeout on each 'show window' connection | app/main.py, tests/test_sec_instance_port.py | |
-|  | [ ] F-12: refuse Startup and Start Menu folders as installer folder | app/packaging.py, tests/test_sec_installer_folder.py | |
-|  | [ ] Whole-codebase clean-up, no behaviour change | app/ | |
+| 40 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | done (dd72034) |
+|  | [x] F-11: 2-second timeout on each 'show window' connection | app/main.py, tests/test_sec_instance_port.py | |
+|  | [x] F-12: refuse Startup and Start Menu folders as installer folder | app/packaging.py, tests/test_sec_installer_folder.py | |
+|  | [x] Whole-codebase clean-up, no behaviour change | app/ | |

@@ -2,6 +2,15 @@
 
 Each version is on the [Releases page](https://github.com/XaeriS/ai-team-lite/releases) with its installer.
 
+## 1.6.7 (2026-12-07)
+- **Less memory in the tray.** With "keep running in the tray" on, closing the window now frees it; "Open" in the tray
+  (or starting the app again) rebuilds it with your project, chat and draft. On the test PC about 458 MB open came
+  down to 144 MB.
+- **Long chats stay light.** While you work, the page keeps at most 300 messages. Older ones come back with "Show
+  earlier messages"; the saved chat is never cut. Cards waiting for you stay, and nothing is removed while you scroll up.
+- **Two small security fixes.** A silent connection to the "show window" port is dropped after 2 seconds, and the
+  installer folder can no longer be the Start Menu or Startup folder.
+
 ## 1.6.6 (2026-12-06)
 - **Lower token use, so more of your plan goes to output.** Each run now records its real figures from Claude's
   final result (output, cache reads, helpers and thinking, only the increase since the last run). The Usage window
