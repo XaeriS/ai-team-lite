@@ -110,7 +110,10 @@ Restarting the window can be fragile, which is why the trial comes first and the
 | 38 | **Window in the tray: trial, then free the window** - Prove destroy/rebuild of the window on this PC; if it works, free the window in the tray and rebuild it on reopen; otherwise keep hiding and report | REQ-1 | done (0e88a50) |
 |  | [x] Trial on this PC: destroy and recreate the window 5 times, check the window processes disappear and the page works after each reopen | tools/window_trial.py, tests/test_window_trial.py | |
 |  | [x] If the trial passes: free the window when closed to the tray and rebuild it on reopen (Bridge.show, main loop, taskbar badge skipped while gone) | app/main.py, app/statusicon.py, app/taskbar_win.py | |
-| 39 | **Long chats stay light** - At most 300 messages in the page while working, older ones on request, waiting cards and reading position safe | REQ-1 | building |
-|  | [ ] Tests for CR-8 trimming (browser test, tests first) | tests/ui_cr8_trim.py | |
-|  | [ ] Trim the page to the latest 300 messages with Show earlier messages | app/ui/js/chat.js | |
-| 40 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
+| 39 | **Long chats stay light** - At most 300 messages in the page while working, older ones on request, waiting cards and reading position safe | REQ-1 | done (4cade7b) |
+|  | [x] Tests for CR-8 trimming (browser test, tests first) | tests/ui_cr8_trim.py | |
+|  | [x] Trim the page to the latest 300 messages with Show earlier messages | app/ui/js/chat.js | |
+| 40 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | building |
+|  | [ ] F-11: 2-second timeout on each 'show window' connection | app/main.py, tests/test_sec_instance_port.py | |
+|  | [ ] F-12: refuse Startup and Start Menu folders as installer folder | app/packaging.py, tests/test_sec_installer_folder.py | |
+|  | [ ] Whole-codebase clean-up, no behaviour change | app/ | |

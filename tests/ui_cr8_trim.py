@@ -3,7 +3,7 @@ Older ones leave the PAGE only and come back with "Show earlier messages". Pendi
 nothing is removed while the user is scrolled up. Usage: python tests/ui_cr8_trim.py <screenshot folder>"""
 import json, os, subprocess, sys, tempfile
 from pathlib import Path
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import sync_playwright
 
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "ui-shots"); OUT.mkdir(parents=True, exist_ok=True)
 HERE = Path(__file__).resolve().parent

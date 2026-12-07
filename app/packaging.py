@@ -399,7 +399,11 @@ def _is_link(p: Path) -> bool:
 
 def _system_folders() -> list[Path]:
     keys = ("SystemRoot", "windir", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData")
-    return [Path(v).resolve() for k in keys if (v := os.environ.get(k))]
+    out = [Path(v).resolve() for k in keys if (v := os.environ.get(k))]
+    for k in ("APPDATA", "ProgramData"):   # Startup and Start Menu (user and common): programs there run at every sign-in
+        if v := os.environ.get(k):
+            out.append((Path(v) / "Microsoft" / "Windows" / "Start Menu").resolve())
+    return out
 
 
 def check_installer_folder(folder: str | Path) -> Path:

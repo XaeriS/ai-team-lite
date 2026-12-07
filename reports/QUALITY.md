@@ -1,18 +1,18 @@
 # Quality of this version
 
-> Made by AI Team Lite on 2026-12-06 20:34 after iteration 37 (cada2ec).
+> Made by AI Team Lite on 2026-12-07 07:19 after iteration 39 (4cade7b).
 
-**Good to go, with 2 points to look at.**
+**Good to go, with 3 points to look at.**
 
 | Check | Result | In short |
 |---|---|---|
 | Every requirement proven by a test | To look at | 21 of 25 built requirements proven by a test; not yet: REQ-4, REQ-11, REQ-14, REQ-19. |
-| Tests | OK | 28 tests passing, 0 failing; last full run passed. |
-| Code check | OK | 156 Python files checked: no issues; 6 long files. |
+| Tests | OK | 29 tests passing, 0 failing; last full run passed. |
+| Code check | OK | 163 Python files checked: no issues; 6 long files. |
 | Packages the app uses | To look at | 1 of 9 packages has a fixed version; no known security problems in 5 packages. |
-| No secrets in the files | OK | No keys or passwords found in 287 files. |
-| Review findings | OK | 0 open, 7 fixed, 3 accepted by you. |
-| Documents up to date | OK | STATUS.md (and the README, once the app runs) follow the latest work. |
+| No secrets in the files | OK | No keys or passwords found in 295 files. |
+| Review findings | OK | 0 open, 9 fixed, 3 accepted by you. |
+| Documents up to date | To look at | The documents do not follow the latest work yet. |
 
 ## Every requirement proven by a test
 
@@ -46,3 +46,7 @@
 - F-3 accepted by you: H-3: sandbox fails open (engine and its shell run unboxed when Git Bash won't start in AppContainer) (reason: User accepted for 1.6.3: engine shell stays unboxed (Git Bash does not start in the box); visible "Not protected" warning. Real fix needs a separate investigation.)
 - F-4 accepted by you: H-4: Read/Glob/Grep/WebFetch always allowed; secrets file, sign-in folder and API key reachable; screenshot_url takes file:/// and --flags (reason: User accepted for 1.6.3: Read/Glob/Grep/WebFetch/screenshots guarded; shell route and API key in engine environment remain, depend on boxing the shell (F-3).)
 - F-8 accepted by you: M-3: shell policy is a word list, easy to get around (reason: User accepted for 1.6.3: shell rules are a guide, the box is the real wall (see F-3).)
+
+## Documents up to date
+
+- STATUS.md was not updated in this iteration: bring it in line with what was just built (what works now, what is unfinished).

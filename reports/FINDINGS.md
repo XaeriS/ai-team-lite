@@ -14,3 +14,5 @@
 | F-8 | M-3: shell policy is a word list, easy to get around | medium | policy.py | accepted (User accepted for 1.6.3: shell rules are a guide, the box is the real wall (see F-3).) |
 | F-9 | M-4: engine and test/Launch containers share one writable temp folder (sitecustomize.py planting) | medium | sandbox.py | fixed (Phone card shows masked command; test_sec_phone_temp.py (fec8292)) |
 | F-10 | M-5: phone approval cards show no command or file | medium | Telegram bridge approval cards | fixed (Separate engine temp folder, py-site read-only; checked by tests only, not in a real container (fec8292)) |
+| F-11 | N-1: "show window" port has no read timeout; an idle connection blocks tray Open | low | app/main.py:327-337 (instance_listener) | fixed (2-second timeout per connection; test_sec_instance_port.py) |
+| F-12 | N-2: installer folder can be set to the Startup or Start Menu folder | low | app/packaging.py:405-430 (check_installer_folder) | fixed (Start Menu and Startup folders refused; test_sec_installer_folder.py) |

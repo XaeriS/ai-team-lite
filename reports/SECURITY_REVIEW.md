@@ -1,3 +1,40 @@
+# Security review: update of 2026-12-07 (changes since release 1.6.6)
+
+Mode: guidance mode of the security-audit skill, source reading only. Nothing was run and no code was changed. Read: the full diff after 53dcc19 (window in the tray and its rebuild in `app/main.py`, `app/statusicon.py`, `app/taskbar_win.py`, page trimming in `app/ui/js/chat.js`), plus the installer folder setting (`app/routes_setup.py`, `app/packaging.py`), the Usage window (`app/ui/js/usage.js`) and the single-instance socket. Items F-1..F-10 are not repeated. The older review further down (H-/M-/L- list from 2026-11-22) is kept as history; the user has since decided on it as F-1..F-10.
+
+Result: no high or medium findings. Two low findings, one note.
+
+## New findings
+
+### N-1 (low) The "show window" socket can be blocked by any local program
+File: `app/main.py:327-337` (`instance_listener`), `app/main.py:50-58`.
+What: the app listens on a fixed local port (127.0.0.1) so a second start can ask the first to show its window. `conn.recv(16)` has no timeout and the loop handles one connection at a time. Any program on this PC that connects and sends nothing blocks the loop. Then "Open" from a second start no longer works, and the user cannot bring back a window that was freed in the tray (the window is now destroyed in the tray, so this matters more than before). Nothing is leaked or run: the only message the listener accepts is `show`.
+Fix: call `conn.settimeout(2)` right after `accept()`, and catch `socket.timeout` (it is an OSError, so move the `try` inside the loop so the loop does not end).
+
+### N-2 (low) The installer folder can be an autostart folder
+File: `app/packaging.py:405-430` (`check_installer_folder`), `app/routes_setup.py:82-89`.
+What: the folder check refuses network paths, links, whole drives and Windows system folders, but accepts any writable folder, for example the user's Startup folder (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`). The copied file is the setup .exe built by the team from the project. Changing the setting needs the app token, so this is not a way in by itself. It becomes a persistence step only if something else already controls the setting or the user is tricked into picking that folder.
+Fix: also refuse folders under the Startup and Start Menu folders (add them to `_system_folders`), with a plain message.
+
+### N-3 (low) Note: the free-window rebuild keeps the token in the page address
+File: `app/main.py` (`new_window`, same `url` for every rebuilt window).
+What: each rebuilt window loads the same address with the token. This is the same exposure as L-2 of the older review (already decided); the rebuild adds no new exposure. No action beyond the L-2 fix.
+
+## Checked and fine
+
+- Window freed in the tray (`handle_closing`, `Bridge.show`, `Bridge.quit`): state flags are only set by the app itself; the rebuild uses the app's own URL. `quit()` still shows the busy-team warning path through `handle_closing`. No way for a web page or a project file to trigger a rebuild or a quit.
+- Tray and taskbar code (`statusicon.py`, `taskbar_win.py`): the window handle is checked before each call, so a missing window no longer raises; no new input from outside.
+- `trimChat` in `chat.js`: removes DOM nodes only, builds no HTML from message text, keeps waiting approval cards. No XSS and no loss of a pending approval.
+- Usage tab (`usage.js`): project names and labels go through `esc()`; the numbers are formatted as numbers. No XSS found. The `innerHTML` use for the meter only contains numbers and fixed text.
+- Installer folder: copy uses exclusive create (no overwrite), only a `.exe` source, folder resolved and write-tested. Path text from the setting is shown in plain-text error messages only.
+- Token limits: no new routes or secrets found in the diff.
+
+## Not covered
+
+Same gaps as the earlier review (`tools_delivery.py`, `tools_planning.py`, `tools_setup.py`, `engine*.py`, `scorecard.py`, `analytics.py`, the installer script) were not read again line by line. Nothing was run.
+
+---
+
 # Security review of the whole codebase
 
 Date: 2026-11-22. Mode: guidance mode of the bundled security-audit skill (source reading only, no code was run, no code was changed). Reviewed: the local server and its routes, the approval policy, the Windows sandbox (iteration 22), secrets, the phone (Telegram) bridge, GitHub and sharing code, the window's JavaScript, and the places that start programs or run git.

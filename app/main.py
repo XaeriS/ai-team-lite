@@ -57,6 +57,23 @@ def _single_instance() -> socket.socket | None:
         return None
 
 
+def instance_listener(lock: socket.socket, bridge) -> None:
+    """Another start of AI Team Lite asks this one to show itself (useful when it is hidden in the tray)."""
+    while True:
+        try:
+            conn, _ = lock.accept()
+        except OSError:
+            return
+        try:
+            with conn:
+                conn.settimeout(2)   # an idle client must not block the loop
+                if conn.recv(16) == b"show":
+                    bridge.show()
+                    conn.sendall(b"ok")
+        except OSError:   # includes timeout: close this connection, keep listening
+            continue
+
+
 def _ask_running_to_show() -> bool:
     """Starting AI Team Lite while it is already running (maybe hidden in the tray): ask that copy to show its window."""
     try:
@@ -324,18 +341,7 @@ def main(argv: list[str] | None = None) -> int:
 
             new_window()
 
-            def instance_listener():
-                """Another start of AI Team Lite asks this one to show itself (useful when it is hidden in the tray)."""
-                while True:
-                    try:
-                        conn, _ = lock.accept()
-                        with conn:
-                            if conn.recv(16) == b"show":
-                                bridge.show()
-                                conn.sendall(b"ok")
-                    except OSError:
-                        return
-            threading.Thread(target=instance_listener, name="instance", daemon=True).start()
+            threading.Thread(target=instance_listener, args=(lock, bridge), name="instance", daemon=True).start()
             if paths.IS_WINDOWS:
                 threading.Thread(target=_status_loop, args=(app, bridge, title, status_stop),
                                  name="status-icon", daemon=True).start()

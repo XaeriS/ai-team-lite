@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 54 file(s) in `reports`, `tests`
+**Tests:** 56 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -33,7 +33,7 @@
 | `app/languages.py` | How the team builds: Python with the bundled interpreter (AI Team Lite builds in Python only). |
 | `app/ledger.py` | Append-only JSON-lines logs shared by the token log (usage) and the time log (timeline). |
 | `app/lessons.py` | Lessons learned across projects (L23). |
-| `app/main.py` | Start AI Team Lite: a local server plus a desktop window (pywebview / Edge WebView2). |
+| `app/main.py` |  |
 | `app/models.py` | Claude models for the team, who uses which, and the price list used for cost estimates. |
 | `app/packaging.py` |  |
 | `app/paths.py` | Where things live: the install folder (read-only app files) and the data folder (your settings). |
@@ -115,7 +115,7 @@
 | `reports/L47-probe-results.json` | data / settings file |
 | `reports/L47-sandbox-options.md` | L47: keeping the team's commands in a box (REQ-22) |
 | `reports/QUALITY.md` | Quality of this version |
-| `reports/SECURITY_REVIEW.md` | Security review of the whole codebase |
+| `reports/SECURITY_REVIEW.md` | Security review: update of 2026-12-07 (changes since release 1.6.6) |
 | `reports/test_results.json` | data / settings file |
 | `reports/TOKEN_SAVINGS.md` | Token savings for AI Team Lite |
 | `requirements-dev.txt` |  |
@@ -153,6 +153,8 @@
 | `tests/test_scorecard.py` | the key itself never appears in what is saved or shown |
 | `tests/test_sec_diagram.py` | H-5: a diagram page (written by the AI) must not run with the app's own power: no access to the app token or |
 | `tests/test_sec_git.py` | M-2: the app's git calls must not run programs hidden in the project's .git, and a push must go only to the |
+| `tests/test_sec_installer_folder.py` | defines fake_env, test_startup_and_start_menu_refused, test_ordinary_folder_accepted |
+| `tests/test_sec_instance_port.py` | defines FakeBridge, test_idle_client_does_not_block_show_window |
 | `tests/test_sec_phone_temp.py` | M-5: a phone approval card shows what is being approved. M-4: Claude's engine and the test / Launch programs |
 | `tests/test_sec_read.py` | H-4: reading never asks, but it must not reach the app's secrets or the Claude sign-in; the web screenshot |
 | `tests/test_sec_sandbox_notice.py` | H-3: when the engine runs outside the sandbox, the app exposes a permanent, plain-language notice (not only a |
