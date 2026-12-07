@@ -160,21 +160,31 @@ class Bridge:
         self.window = None
         self.quitting = False
         self.tray = Tray(self)
+        self.rebuild_requested = threading.Event()  # CR-8: show() with no window: the main loop builds a new one
+        self.quit_requested = threading.Event()     # CR-8: quit() while no window exists: the main loop ends
+        self.free_window = True    # with "keep running in the tray": closing destroys the window (frees WebView2 memory)
+        self.destroying = False    # the window was destroyed to free memory and is on its way out
 
     def show(self) -> None:
-        if self.window:
+        if self.window and not self.destroying:
             try:
                 self.window.show()
                 self.window.restore()
             except Exception:  # noqa: BLE001
                 pass
+        else:
+            self.rebuild_requested.set()
 
     def quit(self) -> None:
         """Quit for real (from the tray). The usual "the team is still working" warning still applies."""
         self.quitting = True
-        self.show()
-        if self.window:
-            self.window.destroy()
+        self.quit_requested.set()
+        if self.window and not self.destroying:
+            self.show()
+            try:
+                self.window.destroy()
+            except Exception:  # noqa: BLE001
+                logging.exception("window destroy failed")
 
     def voice(self) -> bool:
         from app import winhelpers
@@ -188,6 +198,41 @@ class Bridge:
             return None
         result = self.window.create_file_dialog(webview.FOLDER_DIALOG, directory=start or str(Path.home()))
         return result[0] if result else None
+
+
+def handle_closing(bridge: "Bridge", app) -> bool:
+    """X button: with "keep running in the tray" on, free the window (CR-8; or only hide it when free_window is off);
+    otherwise warn before closing while agents are working (item 33). Returning False cancels the close."""
+    from app import settings as _settings
+    if not bridge.quitting and _settings.load().get("close_to_tray") and bridge.tray.ensure():
+        bridge.tray.notify_once()
+        if bridge.free_window:
+            bridge.destroying = True
+            return True   # let the close go through: window.destroy() inside this event crashes pywebview's GUI
+        bridge.window.hide()
+        return False
+    try:
+        from app import projects
+        busy = [p for p in projects.list_projects()
+                if app.engine.project_state(p["slug"], p) in ("working", "needs you", "waiting")]
+    except Exception:  # noqa: BLE001
+        busy = []
+    if not busy:
+        return True
+    names = ", ".join(p["name"] for p in busy[:5])
+    if paths.IS_WINDOWS:
+        import ctypes
+
+        # MB_OKCANCEL | MB_ICONWARNING; IDOK == 1
+        r = ctypes.windll.user32.MessageBoxW(
+            None, f"The team is still working on: {names}.\n\n"
+            "If you close now, the current step is interrupted (nothing already committed is lost, and "
+            "AI Team Lite will offer to resume it next time).\n\nClose anyway?",
+            paths.APP_NAME, 0x31)
+        if r != 1:
+            bridge.quitting = False  # the user chose to keep it open
+        return r == 1
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -266,8 +311,18 @@ def main(argv: list[str] | None = None) -> int:
             bridge = Bridge()
             app.bridge = bridge
             icon = paths.install_dir() / "app" / "ui" / "icon.ico"
-            bridge.window = webview.create_window(f"{paths.APP_NAME} {__version__}", url, width=1360, height=880, min_size=(480, 400), text_select=True,
-                                                  background_color="#14171c")
+            title = f"{paths.APP_NAME} {__version__}"
+
+            def new_window():
+                bridge.destroying = False
+                bridge.window = webview.create_window(f"{paths.APP_NAME} {__version__}", url, width=1360, height=880, min_size=(480, 400),
+                                                      text_select=True, background_color="#14171c")
+                try:
+                    bridge.window.events.closing += lambda: handle_closing(bridge, app)
+                except Exception:  # noqa: BLE001  (older pywebview)
+                    logging.info("closing event not available")
+
+            new_window()
 
             def instance_listener():
                 """Another start of AI Team Lite asks this one to show itself (useful when it is hidden in the tray)."""
@@ -282,54 +337,33 @@ def main(argv: list[str] | None = None) -> int:
                         return
             threading.Thread(target=instance_listener, name="instance", daemon=True).start()
             if paths.IS_WINDOWS:
-                threading.Thread(target=_status_loop, args=(app, bridge, f"{paths.APP_NAME} {__version__}", status_stop),
+                threading.Thread(target=_status_loop, args=(app, bridge, title, status_stop),
                                  name="status-icon", daemon=True).start()
 
-            def on_closing():
-                """X button: hide to the tray when that option is on (item 67); otherwise warn before closing while
-                agents are working (item 33). Returning False cancels the close."""
-                from app import settings as _settings
-                if not bridge.quitting and _settings.load().get("close_to_tray") and bridge.tray.ensure():
-                    bridge.window.hide()
-                    bridge.tray.notify_once()
-                    return False
+            while True:
                 try:
-                    busy = [p for p in __import__("app.projects", fromlist=["x"]).list_projects()
-                            if app.engine.project_state(p["slug"], p) in ("working", "needs you", "waiting")]
-                except Exception:  # noqa: BLE001
-                    busy = []
-                if not busy:
-                    return True
-                names = ", ".join(p["name"] for p in busy[:5])
-                if paths.IS_WINDOWS:
-                    import ctypes
+                    webview.start(gui="edgechromium" if paths.IS_WINDOWS else None, private_mode=False,
+                                  storage_path=str(paths.data_dir() / "webview"), icon=str(icon) if icon.exists() else None)
+                except Exception as e:  # noqa: BLE001  (e.g. Microsoft Edge WebView2 not installed)
+                    logging.exception("desktop window failed: %s", e)
+                    import webbrowser
 
-                    # MB_OKCANCEL | MB_ICONWARNING; IDOK == 1
-                    r = ctypes.windll.user32.MessageBoxW(
-                        None, f"The team is still working on: {names}.\n\n"
-                        "If you close now, the current step is interrupted (nothing already committed is lost, and "
-                        "AI Team Lite will offer to resume it next time).\n\nClose anyway?",
-                        paths.APP_NAME, 0x31)
-                    if r != 1:
-                        bridge.quitting = False  # the user chose to keep it open
-                    return r == 1
-                return True
-
-            try:
-                bridge.window.events.closing += on_closing
-            except Exception:  # noqa: BLE001  (older pywebview)
-                logging.info("closing event not available")
-            try:
-                webview.start(gui="edgechromium" if paths.IS_WINDOWS else None, private_mode=False,
-                              storage_path=str(paths.data_dir() / "webview"), icon=str(icon) if icon.exists() else None)
-            except Exception as e:  # noqa: BLE001  (e.g. Microsoft Edge WebView2 not installed)
-                logging.exception("desktop window failed: %s", e)
-                import webbrowser
-
-                app.bridge = None
-                webbrowser.open(url)
-                _message("AI Team Lite opened in your web browser because the app window could not start "
-                         "(Microsoft Edge WebView2 may be missing). Close this message to quit AI Team Lite.")
+                    app.bridge = None
+                    webbrowser.open(url)
+                    _message("AI Team Lite opened in your web browser because the app window could not start "
+                             "(Microsoft Edge WebView2 may be missing). Close this message to quit AI Team Lite.")
+                    break
+                bridge.window = None
+                if not bridge.destroying or bridge.quit_requested.is_set():
+                    break   # a normal close, or Quit: the app ends
+                # window freed in the tray (CR-8): wait for "Open" or a second start, then build a new one
+                while not (bridge.rebuild_requested.wait(1) or bridge.quit_requested.is_set()):
+                    pass
+                if bridge.quit_requested.is_set():
+                    break
+                bridge.rebuild_requested.clear()
+                logging.info("window rebuilt")
+                new_window()
     except KeyboardInterrupt:
         pass
     finally:

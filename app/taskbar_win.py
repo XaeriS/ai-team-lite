@@ -112,7 +112,9 @@ class WinTaskbar:
         return self._icons[colour]
 
     def set_overlay(self, colour: str, tooltip: str) -> int:
-        h = self._need_hwnd()
+        h = self.hwnd()
+        if not h:   # CR-8: the window is gone (closed to the tray): nothing to badge
+            return 0
         self._taskbar()
         hr = self._call(SET_OVERLAY_ICON, [wintypes.HWND, wintypes.HICON, wintypes.LPCWSTR], h, self._icon(colour),
                         tooltip)
@@ -121,7 +123,10 @@ class WinTaskbar:
 
     # ---------------------------------------------------------------- flash and tray
     def flash(self, on: bool) -> int:
-        info = FLASHWINFO(ctypes.sizeof(FLASHWINFO), self._need_hwnd(),
+        h = self.hwnd()
+        if not h:
+            return 0
+        info = FLASHWINFO(ctypes.sizeof(FLASHWINFO), h,
                           FLASHW_TRAY | FLASHW_TIMERNOFG if on else FLASHW_STOP, 0, 0)
         return _u32.FlashWindowEx(ctypes.byref(info))  # returns the previous flash state, not an error code
 

@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 51 file(s) in `reports`, `tests`
+**Tests:** 53 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -33,7 +33,7 @@
 | `app/languages.py` | How the team builds: Python with the bundled interpreter (AI Team Lite builds in Python only). |
 | `app/ledger.py` | Append-only JSON-lines logs shared by the token log (usage) and the time log (timeline). |
 | `app/lessons.py` | Lessons learned across projects (L23). |
-| `app/main.py` |  |
+| `app/main.py` | Start AI Team Lite: a local server plus a desktop window (pywebview / Edge WebView2). |
 | `app/models.py` | Claude models for the team, who uses which, and the price list used for cost estimates. |
 | `app/packaging.py` |  |
 | `app/paths.py` | Where things live: the install folder (read-only app files) and the data folder (your settings). |
@@ -177,6 +177,8 @@
 | `tests/test_v11.py` | ------------------------------------------------------------------ (54) Gemini list |
 | `tests/test_v14.py` |  |
 | `tests/test_voice_usage.py` | ------------------------------------------------------------------------------- end word |
+| `tests/test_window_lifecycle.py` | ------------------------------------------------------------------ Bridge.show |
+| `tests/test_window_trial.py` | CR-8 step 1 trial (Windows only, real window): destroy the window, WebView2 processes go away, reopen 5 times. |
 | `tests/ui_checkpoints.py` | Browser test of L48: the "What changed" window of an iteration (plain words, requirement, files by kind, the lines |
 | `tests/ui_e2e.py` | 1. onboarding: API key |
 | `tests/ui_files_times.py` | Browser test: delete attachments before/after sending; send and reply times on messages. |
@@ -207,4 +209,5 @@
 | `tests/ui_v162.py` | L60 |
 | `tests/ui_voice_usage.py` | Browser test of talking (simulated microphone), the usage meter/tracker and the voice settings. |
 | `tools/sandbox_probe.py` | ------------------------------------------------------------------ where the tools are (no side effects) |
+| `tools/window_trial.py` | CR-8 step 1 trial (Windows only): can the app's window be destroyed and rebuilt with webview.start called again? |
 | `WORKLIST-PRIVATE.md` | AI Team Lite: private work list (never published) |

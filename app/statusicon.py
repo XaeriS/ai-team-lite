@@ -65,6 +65,7 @@ class StatusIcon:
         self.window_in_front, self.flash_enabled = window_in_front, flash_enabled
         self.shown: dict[str, tuple] = {}   # "overlay" / "tray" -> (colour, tooltip) last applied
         self.flashing = False
+        self.last_hwnd = None
         self.warned: set[str] = set()  # kinds already logged: "overlay", "tray", "flash", "read"
 
     def reset(self) -> None:
@@ -86,6 +87,13 @@ class StatusIcon:
             self.warned.add(kind)
             log.warning("taskbar status icon (%s) unavailable; the normal icon stays", kind, exc_info=True)
 
+    def _hwnd(self):
+        try:
+            fn = getattr(self.platform, "hwnd", None)
+            return fn() if fn else True   # a platform without hwnd() always has its window
+        except Exception:  # noqa: BLE001
+            return None
+
     def update(self) -> None:
         if sys.platform != "win32":
             return
@@ -96,9 +104,17 @@ class StatusIcon:
             return self._warn_once("read")
         colour = colour_for(states)
         want = (colour, tooltip_for(states))
-        for kind in ("overlay", "tray"):
+        hwnd = self._hwnd()
+        if hwnd != self.last_hwnd:   # window gone or rebuilt (CR-8): the badge and flashing belong to the old one
+            self.last_hwnd = hwnd
+            self.shown.pop("overlay", None)
+            self.flashing = False
+        kinds = ("overlay", "tray") if hwnd else ("tray",)
+        for kind in kinds:
             if self.shown.get(kind) != want and self._call(kind, getattr(self.platform, "set_" + kind), *want):
                 self.shown[kind] = want
+        if not hwnd:
+            return
         decision = flash_decision(colour, front, enabled, self.flashing)
         if decision in ("start", "stop") and self._call("flash", self.platform.flash, decision == "start"):
             self.flashing = decision == "start"
