@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 59 file(s) in `reports`, `tests`
+**Tests:** 61 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -128,6 +128,7 @@
 | `tests/fakeclaude.py` | A stand-in for ClaudeSDKClient that plays scripted turns, including real calls into the app's |
 | `tests/fixtures_graph.html` | graphify - graphify-out/graph.html |
 | `tests/requirements_map.json` | data / settings file |
+| `tests/test_analytics_io_series.py` | CR-9 / REQ-14: the 'Output and cache reads' graph data. analytics.usage_overview(scope, base, now)["series"]["io"] is a |
 | `tests/test_auth_reset.py` | defines test_cli_env_modes, test_ready_per_mode, test_status_parses_cli, test_engine_uses_subscription_env, test_reset_erases_app_data_but_not_projects |
 | `tests/test_checkpoints.py` | undo: everything is back, including the work that had not been saved |
 | `tests/test_core.py` | defines decide, test_policy_reading_always_allowed, test_policy_docs_allowed_code_needs_plan, test_policy_shell, test_policy_special_tools, test_project_create_and_inside … |
@@ -172,6 +173,7 @@
 | `tests/test_ui_cr9_memory.py` | Runs the browser check of memory per project (tests/ui_cr9_memory.py, CR-9) under pytest. |
 | `tests/test_ui_installer_button.py` | Runs the browser check of the "Generate the installer" button (tests/ui_installer_button.py) under pytest. |
 | `tests/test_ui_tokens_a.py` | Runs the browser check of the cache-reads column and the compact-earlier setting (tests/ui_tokens_a.py, CR-7 |
+| `tests/test_ui_usage_io.py` | Runs the browser check of the 'Output and cache reads' graph (tests/ui_usage_io.py, CR-9 / REQ-14) under pytest. |
 | `tests/test_ui_usage_project_tab.py` | Runs the browser check of the Usage window's By project tab (tests/ui_usage_project_tab.py) under pytest. |
 | `tests/test_usage_tabs.py` | ------------------------------------------------------------------ plan limits |
 | `tests/test_v04.py` | ------------------------------------------------------------------------------- a stand-in brain (OpenAI-compatible) |
@@ -200,6 +202,7 @@
 | `tests/ui_lite.py` | Browser test of AI Team Lite's screens: one simple layout (no Advanced switch), no expert tabs or controls, |
 | `tests/ui_scorecard.py` | a project not checked yet |
 | `tests/ui_tokens_a.py` | Browser test (CR-7 step A): the Usage window shows a 'Cache reads' column in the totals and the breakdowns, |
+| `tests/ui_usage_io.py` | no records: empty-state hint |
 | `tests/ui_usage_project_tab.py` | Expense tracker: 1.5 M tokens (Developer first); Garden planner: 300 k (Tester first); Empty project: nothing |
 | `tests/ui_usage_tabs.py` | Browser test of the Usage window in two tabs (CR-5, Overview tab): tabs, no scope switch, plan limits, |
 | `tests/ui_v04.py` | --- brains in Settings |

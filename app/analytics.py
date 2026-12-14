@@ -7,6 +7,7 @@ providers' list prices, so the same figures can be shown for an API key ("cost")
 """
 from __future__ import annotations
 
+import bisect
 import time
 from collections import defaultdict
 from datetime import date, datetime, timedelta
@@ -280,6 +281,35 @@ def _weeks(rows: list[tuple[dict, int, float]]) -> list[dict]:
     return [{"t": t, "tokens": per[t]} for t in sorted(per)]
 
 
+def _io_series(rows: list[tuple[dict, int, float]], base: str, now: float, since: float) -> list[dict]:
+    """Output tokens and cache reads per bucket (hour / day / week by base); None, not 0, when a bucket has no figure."""
+    today = datetime.fromtimestamp(now).date()
+    first = min((r["t"] for r, _t, _c in rows if r.get("t")), default=now)
+    if base == "day":
+        mid = datetime(today.year, today.month, today.day)
+        starts = [(mid + timedelta(hours=h)).timestamp() for h in range(datetime.fromtimestamp(now).hour + 1)]
+    else:
+        unit = "day" if base in ("week", "month") else "week"
+        d = _period_start(datetime.fromtimestamp(since if base != "all" else first).date(), unit)
+        step = timedelta(days=1 if unit == "day" else 7)
+        starts = []
+        while d <= today:
+            starts.append(datetime(d.year, d.month, d.day).timestamp())
+            d += step
+    out: list = [None] * len(starts)
+    cache: list = [None] * len(starts)
+    for r, _tok, _cost in rows:
+        i = bisect.bisect_right(starts, r.get("t") or 0) - 1
+        if i < 0:
+            continue
+        if r.get("out") is not None and r.get("src") != "partial":
+            out[i] = (out[i] or 0) + r["out"]
+        cr = usage.cache_read(r)
+        if cr is not None:
+            cache[i] = (cache[i] or 0) + cr
+    return [{"t": t, "out": o, "cache_read": c} for t, o, c in zip(starts, out, cache)]
+
+
 def _breakdown(rows, spans, key_of, extra) -> list[dict]:
     """One row per key: tokens and cost from the usage rows, seconds running / waiting from the time spans."""
     out: dict[str, dict] = {}
@@ -325,7 +355,7 @@ def usage_overview(scope: str, base: str, now: float | None = None) -> dict:
     act = activity(slug, now, raw)
     series = {"minutes": [{"t": now - (60 - i) * 60, "tokens": v} for i, v in enumerate(act["minutes"])],
               "hours": [{"t": now - (24 - i) * 3600, "tokens": v} for i, v in enumerate(act["hours"])],
-              "weeks": _weeks(every)}
+              "weeks": _weeks(every), "io": _io_series(rows, base, now, since)}
     tot = _total(rows)
     names = _project_names()
     by_project = []

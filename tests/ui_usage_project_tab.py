@@ -62,8 +62,8 @@ try:
         check("dropdown defaults to the open project", "Garden planner" in chosen, repr(chosen))
         txt = body.inner_text()
         check("placeholder 'coming next' is gone", "coming next" not in txt.lower())
-        check("plan limits shown", body.locator("[data-plan]").count() >= 2)
-        check("three graphs", body.locator("svg[role=img]").count() == 3, str(body.locator("svg[role=img]").count()))
+        check("plan limits are not shown (they stay in Overview, CR-9)", body.locator("[data-plan]").count() == 0)
+        check("three graphs (the new one is an empty hint without records)", body.locator("svg[role=img]").count() == 3, str(body.locator("svg[role=img]").count()))
         on = body.locator("[data-unit].on")
         check("time base starts on All time", on.count() == 1 and safe(lambda: on.inner_text().strip()) == "All time")
         for u in ("Today", "7 days", "30 days", "1 year", "All time"):

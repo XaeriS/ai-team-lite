@@ -97,6 +97,31 @@ function graphsHtml(s) {
     ${one('Tokens per hour, last 24 hours', s.hours || [], hm, p => hm(p.t))}
     ${one('Tokens per week, all records', s.weeks || [], day, p => 'Week of ' + day(p.t))}</div>`;
 }
+/* Output and cache reads (CR-9): two lines over the chosen time base; a bucket without a figure is a gap (no marker, line breaks). */
+function ioHtml(u) {
+  const pts = (u.series || {}).io || [], head = '<h4>Output and cache reads</h4>';
+  if (u.no_records || !pts.some(p => p.out || p.cache_read)) return `<div class="usec" data-graph="io">${head}<p class="hint" style="margin:0">No records in this period.</p></div>`;
+  const W = 600, H = 120, L = 6, T = 8, B = 8, n = pts.length;
+  const max = Math.max(1, ...pts.map(p => Math.max(p.out || 0, p.cache_read || 0)));
+  const x = i => L + (n > 1 ? (W - 2 * L) * i / (n - 1) : (W - 2 * L) / 2), y = v => T + (H - T - B) * (1 - v / max);
+  const when = t => new Date(t * 1000).toLocaleString([], u.base === 'day' ? {hour: 'numeric', minute: '2-digit'} : {day: 'numeric', month: 'short', year: 'numeric'});
+  const series = [['out', 'out', 'Output', 'var(--accent)'], ['cache', 'cache_read', 'Cache reads', 'var(--matline)']].map(([id, key, name, col]) => {
+    let d = '', pen = false, dots = '';
+    pts.forEach((p, i) => {
+      const v = p[key];
+      if (!v) { pen = false; return; }   // no figure (or 0): a gap, never a marker
+      d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)} `; pen = true;
+      dots += `<circle data-series="${id}" data-v="${v}" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="4" fill="${col}" data-tip="${esc(`${name}, ${when(p.t)}: ${fmtTok(v)} tokens`)}"/>`;
+    });
+    return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2"/>${dots}`;
+  }).join('');
+  const legend = `<div class="row" style="gap:14px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--accent);margin-right:5px"></i>Output</span>
+    <span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--matline);margin-right:5px"></i>Cache reads</span>
+    <span class="hint">Output share of all tokens: <b>${shareTxt((u.totals || {}).output_share)}</b> · highest point ${fmtTok(max)}</span></div>`;
+  const ends = n > 1 ? `<div class="hint" style="display:flex;justify-content:space-between;font-size:11px"><span>${esc(when(pts[0].t))}</span><span>${esc(when(pts[n - 1].t))}</span></div>` : '';
+  return `<div class="usec" data-graph="io">${head}<div class="chartbox"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Output and cache reads over time">
+    <line x1="0" x2="${W}" y1="${H - B}" y2="${H - B}" stroke="var(--line)"/>${series}</svg>${ends}</div>${legend}</div>`;
+}
 const UNIT_BUTTONS = [['day', 'Today'], ['week', '7 days'], ['month', '30 days'], ['year', '1 year'], ['all', 'All time']];
 function totalsHtml(u) {
   const t = u.totals || {};
@@ -148,8 +173,9 @@ memTimers(false); loadMem();
 function overviewHtml(u, perProject) {
   const mem = `<div class="usec" id="memBox">${memHtml()}</div>`;
   const breaks = breakHtml('agent', 'By agent', u.by_agent || []) + (perProject ? '' : breakHtml('project', 'By project', u.by_project || [])) + breakHtml('phase', 'By phase', u.by_phase || []);
-  if (u.no_records) return planHtml(u.plan) + mem + '<div class="usec"><p class="hint" style="margin:0">No records yet. Tokens and time appear here once the team starts working.</p></div>' + totalsHtml(u) + breaks;
-  return planHtml(u.plan) + mem + graphsHtml(u.series || {}) + totalsHtml(u) + breaks;
+  const plan = UQ.tab === 'project' ? '' : planHtml(u.plan);
+  if (u.no_records) return plan + mem + '<div class="usec"><p class="hint" style="margin:0">No records yet. Tokens and time appear here once the team starts working.</p></div>' + ioHtml(u) + totalsHtml(u) + breaks;
+  return plan + mem + graphsHtml(u.series || {}) + ioHtml(u) + totalsHtml(u) + breaks;
 }
 function projectPickHtml() {
   const list = (S?.projects || []).filter(p => !p.hidden || p.slug === UQ.scope);

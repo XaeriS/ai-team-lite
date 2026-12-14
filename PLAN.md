@@ -130,11 +130,13 @@ Open Usage and see the memory by project while two projects work at once; look a
 |  | [x] F-11: 2-second timeout on each 'show window' connection | app/main.py, tests/test_sec_instance_port.py | |
 |  | [x] F-12: refuse Startup and Start Menu folders as installer folder | app/packaging.py, tests/test_sec_installer_folder.py | |
 |  | [x] Whole-codebase clean-up, no behaviour change | app/ | |
-| 41 | **Memory per project (CR-9)** - Usage Overview table, By project section and header warning show which project uses memory, read-only from the Windows process tree | CR-9, REQ-14 | building |
-|  | [ ] Process reader and linking rules (app/procmem.py) | app/procmem.py, tests/test_procmem.py | |
-|  | [ ] Record engine and test-run process ids per project | app/winhelpers.py, app/testrun.py, app/session.py | |
-|  | [ ] Background snapshot and GET /api/memory, memory_mb in project state | app/server.py, app/routes_work.py, app/procmem.py | |
-|  | [ ] Window: Overview table, By project section, header line above 1 GB | app/ui/js/usage.js, app/ui/js/chat.js, app/ui/index.html, app/ui/app.css, tests/ui_cr9_memory.py | |
-| 42 | **Usage: output vs cache graph, no plan limits in By project** - New Output and cache reads graph; plan limits removed from the By project tab | CR-9, REQ-14 | planned |
+| 41 | **Memory per project (CR-9)** - Usage Overview table, By project section and header warning show which project uses memory, read-only from the Windows process tree | CR-9, REQ-14 | done (5d2dea9) |
+|  | [x] Process reader and linking rules (app/procmem.py) | app/procmem.py, tests/test_procmem.py | |
+|  | [x] Record engine and test-run process ids per project | app/winhelpers.py, app/testrun.py, app/session.py | |
+|  | [x] Background snapshot and GET /api/memory, memory_mb in project state | app/server.py, app/routes_work.py, app/procmem.py | |
+|  | [x] Window: Overview table, By project section, header line above 1 GB | app/ui/js/usage.js, app/ui/js/chat.js, app/ui/index.html, app/ui/app.css, tests/ui_cr9_memory.py | |
+| 42 | **Usage: output vs cache graph, no plan limits in By project** - New Output and cache reads graph; plan limits removed from the By project tab | CR-9, REQ-14 | building |
+|  | [ ] Backend: series 'io' (output and cache reads per bucket) in usage_overview | app/analytics.py | |
+|  | [ ] Usage window: Output and cache reads graph, plan limits removed from By project | app/ui/js/usage.js, app/ui/app.css | |
 | 43 | **Package updates: exact versions and Dependabot** - Exact versions in both requirement files and weekly tested update proposals on GitHub | CR-9, REQ-21 | planned |
 | 44 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
