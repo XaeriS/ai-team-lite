@@ -12,7 +12,7 @@ import time
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import (__version__, auth, brains, challenge, checkpoints, engine as engine_mod, features, iterations, journal,
-               paths, projects, routes_projects, routes_setup, routes_work, sandbox, scorecard, secrets_store, settings,
+               paths, procmem, projects, routes_projects, routes_setup, routes_work, sandbox, scorecard, secrets_store, settings,
                skills as skills_mod, spelling, telegram, tooling, tools, tracking, updates, usage, voice)
 from .engine import Engine
 from .events import EventHub
@@ -26,6 +26,7 @@ class App:
         self.hub = hub or EventHub(projects.history_file)
         self.engine = engine or Engine(self.hub)
         self.token = secrets.token_urlsafe(24)
+        self.memory = procmem.Cache()   # CR-9: last memory snapshot, in memory only
         self.tickets: dict[str, tuple] = {}   # F-5: single-use keys for ONE diagram view: key -> (expiry, slug, id, which)
         self.tickets_lock = threading.Lock()
         self.bridge = None  # set by main.py when running in the desktop window
@@ -83,6 +84,8 @@ class App:
 
     def state(self) -> dict:
         s = settings.load()
+        last = self.memory.last()   # CR-9: from the last snapshot (None until the first one)
+        memory = {r["slug"]: r["total_mb"] for r in last["projects"]} if last else {}
         return {
             "version": __version__,
             "has_api_key": auth.ready(),   # "Fred can think" (API key or subscription)
@@ -106,7 +109,8 @@ class App:
                           "state": self.engine.project_state(p["slug"], p), "hidden": bool(p.get("hidden")),
                           "existing": bool(p.get("existing_folder")),
                           "launch": engine_mod.launch_info(p["slug"], p),
-                          "priority": p.get("priority", "normal"), "progress": iterations.progress(p["slug"])}
+                          "priority": p.get("priority", "normal"), "progress": iterations.progress(p["slug"]),
+                          "memory_mb": memory.get(p["slug"])}
                          for p in projects.list_projects()],
             "max_parallel": int(s.get("max_parallel") or 2),
             "brains_count": len([b for b in s.get("brains") or [] if b.get("enabled")]),
@@ -359,6 +363,8 @@ def make_handler(app: App):
                     if slug:
                         data["state"] = app.engine.project_state(slug)
                     return self._json(data)
+                if path == "/api/memory":   # CR-9
+                    return routes_work.get_memory(self, app)
                 if path == "/api/usage":   # CR-5: the two-tab Usage window
                     return routes_work.get_usage(self)
                 m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/activity", path)
@@ -473,5 +479,6 @@ def serve(app: App, port: int = 0) -> tuple[ThreadingHTTPServer, str]:
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
     httpd.daemon_threads = True
     threading.Thread(target=httpd.serve_forever, name="http", daemon=True).start()
+    threading.Thread(target=app.memory.loop, name="memory", daemon=True).start()   # CR-9: a snapshot every 60 s
     url = f"http://127.0.0.1:{httpd.server_address[1]}/?token={app.token}"
     return httpd, url

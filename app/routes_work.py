@@ -374,6 +374,15 @@ def post_answers(self, app, path: str, body: dict):
     return NO_ROUTE
 
 
+def get_memory(self, app):
+    """GET /api/memory (CR-9): memory of the app and of each project; a snapshot younger than 10 s is reused."""
+    from . import projects
+    data = app.memory.get(10.0)
+    names = {p["slug"]: p["name"] for p in projects.list_projects()}
+    rows = [{**r, "name": names.get(r["slug"], r["slug"])} for r in data["projects"]]
+    return self._json({**data, "projects": rows})
+
+
 def get_usage(self):
     """GET /api/usage?scope=all|<slug>&base=day|week|month|year|all (CR-5)."""
     from . import analytics

@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 56 file(s) in `reports`, `tests`
+**Tests:** 59 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -38,6 +38,7 @@
 | `app/packaging.py` |  |
 | `app/paths.py` | Where things live: the install folder (read-only app files) and the data folder (your settings). |
 | `app/policy.py` | helpers that only read, search the web or draw diagrams: they may start before a plan is approved |
+| `app/procmem.py` | CR-9: how much memory the app and each project use (read-only, Windows, ctypes, no extra package). |
 | `app/projectmap.py` | PROJECT_MAP.md: a short, automatically maintained index of the project's files (L20). |
 | `app/projects.py` | ---------------------------------------------------------------------------- existing folders |
 | `app/prompts.py` | # How you talk |
@@ -78,7 +79,7 @@
 | `app/statusicon.py` | REQ-28: one colour for the taskbar / tray icon from the states of all projects. |
 | `app/taskbar_win.py` | ---------------------------------------------------------------- window |
 | `app/telegram.py` | ---------------------------------------------------------------------------- what a card looks like on the phone |
-| `app/testrun.py` | L32: out of sight, on a desktop the user never sees; the normal way if Windows does not allow it |
+| `app/testrun.py` | Running a project's tests for the team (L21, L22). |
 | `app/timeline.py` | ---------------------------------------------------------------------------- recording |
 | `app/tooling.py` | Programs the team may need on the PC: Ollama (local brains for the council) and Archify (diagrams). |
 | `app/tools.py` | Tools that Fred and the workers can call besides the built-in ones (files, shell, web). |
@@ -106,7 +107,7 @@
 | `app/upkeep.py` | ---------------------------------------------------------------------------- L41: documents follow the code |
 | `app/usage.py` | a real figure from Claude's usage command is fresher than a status report without a percentage, but the |
 | `app/voice.py` | Hands-free talking: AI Team Lite listens through the microphone, turns speech into text on this PC |
-| `app/winhelpers.py` | ---------------------------------------------------------------------------- voice typing |
+| `app/winhelpers.py` | Windows helpers: voice typing, screenshots, launching programs. Each has a fallback for other systems |
 | `ARCHITECTURE.md` | how it is built (approved decisions) |
 | `CHANGELOG.md` | What changed |
 | `PLAN.md` | the plan and its iterations |
@@ -145,6 +146,8 @@
 | `tests/test_l72_ideas.py` | REQ-30 (L72, CR-3): improvement ideas after each iteration. Written BEFORE the code (app/ideas.py, |
 | `tests/test_l73_statusicon.py` | ------------------------------------------------------------------ colour |
 | `tests/test_lite.py` | AI Team Lite: a separate app from AI Team (own data, keys, sign-in, install, instance) with the expert features removed. |
+| `tests/test_procmem.py` | CR-9 (memory per project): app/procmem.py. |
+| `tests/test_procmem_route.py` | CR-9: GET /api/memory. Interface the tests expect: the route answers |
 | `tests/test_release_version.py` | Release version check: the version numbers agree and the 1.6.4 changelog section is kept. |
 | `tests/test_sandbox.py` | REQ-22: the team's commands run inside a Windows AppContainer (the "sandbox"). Written BEFORE the code |
 | `tests/test_sandbox_engine.py` |  |
@@ -166,6 +169,7 @@
 | `tests/test_tokens_b.py` | CR-7 step B (change of REQ-14): per-worker limits. |
 | `tests/test_traceability.py` | Traceability: every requirement (REQ-1..REQ-21) is mapped to tests, or listed as unproven with a reason. |
 | `tests/test_ui_cr8_trim.py` | Runs the browser check of the page trimming of long chats (tests/ui_cr8_trim.py, CR-8 |
+| `tests/test_ui_cr9_memory.py` | Runs the browser check of memory per project (tests/ui_cr9_memory.py, CR-9) under pytest. |
 | `tests/test_ui_installer_button.py` | Runs the browser check of the "Generate the installer" button (tests/ui_installer_button.py) under pytest. |
 | `tests/test_ui_tokens_a.py` | Runs the browser check of the cache-reads column and the compact-earlier setting (tests/ui_tokens_a.py, CR-7 |
 | `tests/test_ui_usage_project_tab.py` | Runs the browser check of the Usage window's By project tab (tests/ui_usage_project_tab.py) under pytest. |
@@ -184,6 +188,7 @@
 | `tests/test_window_trial.py` | CR-8 step 1 trial (Windows only, real window): destroy the window, WebView2 processes go away, reopen 5 times. |
 | `tests/ui_checkpoints.py` | Browser test of L48: the "What changed" window of an iteration (plain words, requirement, files by kind, the lines |
 | `tests/ui_cr8_trim.py` | Browser test of CR-8: while live messages keep arriving, the page keeps at most 300 messages. |
+| `tests/ui_cr9_memory.py` | header line above 1 GB |
 | `tests/ui_e2e.py` | 1. onboarding: API key |
 | `tests/ui_files_times.py` | Browser test: delete attachments before/after sending; send and reply times on messages. |
 | `tests/ui_installer_button.py` | state 1: an iteration is still open and nothing is pushed |

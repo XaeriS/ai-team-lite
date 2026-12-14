@@ -54,7 +54,11 @@ def hide_engine_console(force: bool = False) -> bool:
             # REQ-22: the engine of a project runs inside that project's sandbox (unchanged if it cannot)
             from . import sandbox
             args = (await anyio.to_thread.run_sync(sandbox.engine_command, args[0], kwargs["cwd"]), *args[1:])
-        return await original(*args, **kwargs)
+        proc = await original(*args, **kwargs)
+        if kwargs.get("cwd"):
+            from . import procmem   # CR-9: memory per project
+            procmem.register_folder(kwargs["cwd"], getattr(proc, "pid", 0), "engine")
+        return proc
 
     open_process.hides_console = True
     anyio.open_process = open_process
@@ -146,6 +150,8 @@ def run_on_hidden_desktop(command: str, cwd: Path, env: dict, timeout: int) -> t
         if job:
             kernel32.AssignProcessToJobObject(job, pi.hProcess)
         kernel32.ResumeThread(pi.hThread)
+        from . import procmem   # CR-9
+        procmem.register_folder(cwd, pi.dwProcessId, "tests")
         if kernel32.WaitForSingleObject(pi.hProcess, int(timeout * 1000)) == 0x102:   # WAIT_TIMEOUT
             kernel32.TerminateJobObject(job, 1) if job else kernel32.TerminateProcess(pi.hProcess, 1)
             code = -1
@@ -154,6 +160,8 @@ def run_on_hidden_desktop(command: str, cwd: Path, env: dict, timeout: int) -> t
             kernel32.GetExitCodeProcess(pi.hProcess, ctypes.byref(exit_code))
             code = int(exit_code.value)
     finally:
+        if pi.dwProcessId:
+            procmem.forget(pi.dwProcessId)
         for h in (pi.hThread, pi.hProcess, job):
             if h:
                 kernel32.CloseHandle(h)
@@ -345,7 +353,7 @@ def screenshot_command(command: str, cwd: Path, out: Path, wait_seconds: float =
 
 
 # ---------------------------------------------------------------------------- launching
-def _start_app(command: str, cwd: Path):
+def _start_app_unregistered(command: str, cwd: Path):
     """REQ-22: the project's app starts inside the project's sandbox when it is on; the normal way when it is off
     or the sandbox cannot be set up (then the approval cards say so). Returns (process, boxed)."""
     from . import sandbox
@@ -362,6 +370,13 @@ def _start_app(command: str, cwd: Path):
 def launch(command: str, cwd: Path) -> int:
     """Start the user's app in its own window and leave it running."""
     return _start_app(command, cwd)[0].pid
+
+
+def _start_app(command: str, cwd: Path):
+    proc, boxed = _start_app_unregistered(command, cwd)
+    from . import procmem   # CR-9: counted as the project's "tests / launched app" memory; forgotten when it has ended
+    procmem.register_folder(cwd, proc.pid, "tests")
+    return proc, boxed
 
 
 def launch_checked(command: str, cwd: Path, wait: float = 2.0) -> int:

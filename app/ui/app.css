@@ -226,6 +226,8 @@ button,nav,.pill,.state,.tabs,.stab,.who,.legend,.acts{user-select:none}
 
 /* L45 */
 .pricewarn{color:var(--warn)}
+.memwarn{order:11;flex-basis:100%;font-size:12px;color:var(--warn);white-space:nowrap}.memwarn[hidden]{display:none}
+@media(max-width:700px){.memwarn{display:none}}
 
 /* ------------------------------------------------------------------ L39: half and quarter of the screen */
 #navBtn,#navShade{display:none}

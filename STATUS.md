@@ -7,6 +7,8 @@ A Windows desktop app where Fred, an AI team lead, helps non-developers turn a b
 prototype: problem first, requirements, architecture, plan, iterations built test-first, a real installer at the end.
 Public repo: github.com/XaeriS/ai-team-lite (MIT). Version 1.6.7 (file protection added: test runs and "Launch the project" run in a Windows AppContainer; the engine's own shell commands still run outside it, and the approval card says so).
 
+Iteration 41 (CR-9, not yet released): memory per project. app/procmem.py links each process AI Team Lite started (engine, test and launch runs) to a project; Usage > Overview and By project show "Memory now", and the project header warns above 1 GB. Still to do: iterations 42 (output vs cache graph, no plan limits in By project) and 43 (exact package versions, Dependabot).
+
 ## Technologies
 Python (about 12,000 lines in app/), Claude Agent SDK 0.2.165, pywebview (Edge WebView2) window, local Python
 server with a token and server-sent events, plain HTML/CSS/JS screens, keyring, faster-whisper (voice),

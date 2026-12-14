@@ -14,7 +14,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import paths, sandbox, settings, winhelpers
+from . import paths, procmem, sandbox, settings, winhelpers
 
 LOG_DIR = Path("reports") / "test-logs"
 KEEP_LOGS = 20
@@ -37,12 +37,17 @@ def run(command: str, cwd: Path, timeout: int = 300) -> tuple[bool, str]:
         if hidden is not None:
             code, output = hidden
             return (False, output + f"\nTests timed out after {timeout} s.") if code == -1 else (code == 0, output)
-    try:
-        r = subprocess.run(command, cwd=str(cwd), shell=True, capture_output=True, text=True, timeout=timeout,
-                           env=env, creationflags=NO_WINDOW, encoding="utf-8", errors="replace")
-        return r.returncode == 0, (r.stdout or "") + (r.stderr or "")
-    except subprocess.TimeoutExpired:
-        return False, f"Tests timed out after {timeout} s."
+    with subprocess.Popen(command, cwd=str(cwd), shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          env=env, creationflags=NO_WINDOW, encoding="utf-8", errors="replace") as p:
+        procmem.register_folder(cwd, p.pid, "tests")
+        try:
+            out, err = p.communicate(timeout=timeout)
+            return p.returncode == 0, (out or "") + (err or "")
+        except subprocess.TimeoutExpired:
+            p.kill()
+            return False, f"Tests timed out after {timeout} s."
+        finally:
+            procmem.forget(p.pid)
 
 
 def _run_boxed(command: str, cwd: Path, env: dict, timeout: int, hidden_desktop: bool) -> tuple[bool, str]:
@@ -55,12 +60,15 @@ def _run_boxed(command: str, cwd: Path, env: dict, timeout: int, hidden_desktop:
         sandbox.note_unprotected(cwd, str(e))
         return False, ("The tests were not run: the safe box (sandbox) could not be started, and the sandbox is on. "
                        "Fix the sandbox or turn it off in the settings.")
+    procmem.register_folder(cwd, getattr(proc, "pid", 0), "tests")
     try:
         out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         proc.kill()
         out, err = proc.communicate()
         return False, (out or "") + (err or "") + f"\nTests timed out after {timeout} s."
+    finally:
+        procmem.forget(getattr(proc, "pid", 0))
     return proc.returncode == 0, (out or "") + (err or "")
 
 

@@ -10,7 +10,7 @@ const cacheTxt = v => v == null ? '-' : Number(v).toLocaleString('en-US');
 const shareTxt = v => v == null ? '-' : Math.round(v * 100) + '%';
 const usd = v => v == null ? '–' : v < 0.01 && v > 0 ? '<$0.01' : '$' + Number(v).toFixed(2);
 function renderCost(p) {
-  const c = $('cost'), est = p && p.estimate;
+  const c = $('cost'), est = p && p.estimate; renderMemHead();
   if (S?.auth_mode === 'subscription') {
     const pu = S.plan_usage || {}, five = pu.five_hour, week = pu.seven_day;
     const plan = five || week ? [five && `Session ${pctTxt(five)}`, week && `Week ${pctTxt(week)}`].filter(Boolean).join(' · ') : 'Using your Claude subscription';
@@ -111,10 +111,45 @@ function breakHtml(key, title, rows) {
   return `<details class="usebreak" data-sec="${key}"${UQ.open[key] ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
 }
 // One layout for both tabs: the Overview adds the by-project breakdown, the By project tab leaves it out.
+/* Memory now (CR-9): GET /api/memory, shown in Usage (Overview table, By project section) and as a header warning above 1 GB. */
+let MEM = null, MEM_FAIL = false, memTimer = null;
+const memTxt = mb => mb == null ? '–' : mb < 1024 ? `${Math.round(mb)} MB` : `${(mb / 1024).toFixed(1)} GB`;
+const MEM_GROUPS = [['engine_mb', 'Claude engine', 'engine'], ['tests_mb', 'Tests and launch', 'tests'], ['other_mb', 'Other', 'other']];
+function memHtml() {
+  if (!MEM) return `<h4>Memory now${UQ.tab === 'project' ? '' : ' by project'}</h4><p class="hint" style="margin:0">${MEM_FAIL ? '–' : 'Reading…'}</p>`;
+  if (UQ.tab === 'project') {
+    const p = (MEM.projects || []).find(x => x.slug === UQ.scope);
+    if (!p) return '<h4>Memory now</h4><p class="hint" style="margin:0">–</p>';
+    return `<h4>Memory now</h4><table class="ut"><tr><th class="n">Total</th>${MEM_GROUPS.map(g => `<th class="n">${g[1]}</th>`).join('')}</tr>
+      <tr><td class="n"><b>${memTxt(p.total_mb)}</b></td>${MEM_GROUPS.map(g => `<td class="n">${memTxt(p[g[0]])}</td>`).join('')}</tr></table>`;
+  }
+  const rows = (MEM.projects || []).map(p => `<tr><td>${esc(p.name)}</td><td class="n"><b>${memTxt(p.total_mb)}</b></td>${MEM_GROUPS.map(g => `<td class="n">${memTxt(p[g[0]])}</td>`).join('')}</tr>`).join('');
+  return `<h4>Memory now by project</h4><table class="ut"><tr><th>Project</th><th class="n">Total</th>${MEM_GROUPS.map(g => `<th class="n">${g[1]}</th>`).join('')}</tr>${rows}
+    <tr><td>AI Team Lite itself</td><td class="n"><b>${memTxt(MEM.app_mb)}</b></td><td class="n"></td><td class="n"></td><td class="n"></td></tr>
+    <tr><td><b>All together</b></td><td class="n"><b>${memTxt(MEM.total_mb)}</b></td><td class="n"></td><td class="n"></td><td class="n"></td></tr></table>`;
+}
+function renderMemHead() {
+  const w = $('memWarn'); if (!w) return;
+  const p = MEM && (MEM.projects || []).find(x => x.slug === cur);
+  if (!p || !(p.total_mb > 1024)) { w.hidden = true; w.textContent = ''; return; }
+  const big = MEM_GROUPS.reduce((a, g) => p[g[0]] > p[a[0]] ? g : a, MEM_GROUPS[0]);
+  w.textContent = `Memory ${memTxt(p.total_mb)} (${big[2]} ${memTxt(p[big[0]])})`; w.hidden = false;
+}
+async function loadMem() {
+  try { MEM = await api('/api/memory'); MEM_FAIL = false; } catch (e) { MEM = null; MEM_FAIL = true; }
+  renderMemHead();
+  const box = $('memBox'); if (box && $('useDlg').open) box.innerHTML = memHtml();
+}
+function memTimers(on) {
+  clearInterval(memTimer); memTimer = setInterval(loadMem, on ? 15000 : 60000);
+}
+$('useDlg').addEventListener('close', () => memTimers(false));
+memTimers(false); loadMem();
 function overviewHtml(u, perProject) {
+  const mem = `<div class="usec" id="memBox">${memHtml()}</div>`;
   const breaks = breakHtml('agent', 'By agent', u.by_agent || []) + (perProject ? '' : breakHtml('project', 'By project', u.by_project || [])) + breakHtml('phase', 'By phase', u.by_phase || []);
-  if (u.no_records) return planHtml(u.plan) + '<div class="usec"><p class="hint" style="margin:0">No records yet. Tokens and time appear here once the team starts working.</p></div>' + totalsHtml(u) + breaks;
-  return planHtml(u.plan) + graphsHtml(u.series || {}) + totalsHtml(u) + breaks;
+  if (u.no_records) return planHtml(u.plan) + mem + '<div class="usec"><p class="hint" style="margin:0">No records yet. Tokens and time appear here once the team starts working.</p></div>' + totalsHtml(u) + breaks;
+  return planHtml(u.plan) + mem + graphsHtml(u.series || {}) + totalsHtml(u) + breaks;
 }
 function projectPickHtml() {
   const list = (S?.projects || []).filter(p => !p.hidden || p.slug === UQ.scope);
@@ -146,7 +181,7 @@ async function openUsage() {
   const scope = UQ.tab === 'project' && UQ.scope ? encodeURIComponent(UQ.scope) : 'all';
   USE = await api(`/api/usage?scope=${scope}&base=${UQ.unit}`);
   if (UQ.tab === 'project' && !UQ.scope) USE = {...USE, no_records: true, by_agent: [], by_phase: []};   // no project to show
-  renderUsage(); if (!$('useDlg').open) $('useDlg').showModal();
+  renderUsage(); if (!$('useDlg').open) { $('useDlg').showModal(); memTimers(true); loadMem(); }
 }
 $('useRefresh').onclick = () => refreshUsage(true);
 $('usageMeter').onclick = () => { UQ.tab = 'overview'; UQ.scope = null; openUsage(); };
