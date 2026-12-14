@@ -116,3 +116,9 @@ Still to do (from WORKLIST-PRIVATE.md), in the owner's order:
   - When "keep running in the tray" is off, then closing the window quits the app as today.
   - Success: with the window in the tray the app's total memory (its process plus its window processes) drops by several hundred MB, and a project with a very long chat uses visibly less memory; measured before and after.
   - Not included (owner said no): a queue for test runs across projects, stopping idle engines.
+- **CR-9 (2026-12-14): Memory per project.** Task Manager lumps every process AI Team Lite starts under one name. On 2026-12-14 four test workers of the image-dimensionning project held about 6.4 GB and nothing in the app showed which project it was.
+  - When I open Usage > By project, then each project has a Memory column: its total now, split into its Claude engine, its test and launch processes, and other processes it started.
+  - When a project's processes use more than 1 GB, then its header shows a short line ("image-dimensionning: 6.4 GB, tests 6.0 GB") so I see which project causes it.
+  - When two projects work in parallel, then each shows its own memory and the total matches the app's total in Task Manager within a small margin.
+  - When a process cannot be linked to a project, then it is counted under "AI Team Lite itself" and nothing is hidden.
+  - Read-only: nothing is stopped. Optional later step, not included now: a button to stop a project's heavy processes with an approval card.

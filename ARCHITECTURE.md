@@ -2,7 +2,7 @@
 > already exists and is released: nothing in them is to be built. The sections marked "New work" are new:
 > REQ-22 (sandbox), REQ-28 (taskbar colours, CR-1), REQ-29 (drafts per project, CR-2), REQ-30 (improvement ideas, CR-3),
 > the 1.6.4 fix for the sandbox (CR-4), the Usage window in tabs (CR-5), the installer button (CR-6),
-> lower token use (CR-7) and lighter memory (CR-8).
+> lower token use (CR-7), lighter memory (CR-8), and memory per project with the Usage and package changes (CR-9).
 
 # Architecture: AI Team Lite
 
@@ -113,7 +113,7 @@ Chosen direction: **B. AppContainer** (built only after the owner's yes).
   - only the finished setup .exe is copied there, nothing else; the build itself happens in the project's own delivery/ folder;
   - the folder must exist and be writable; otherwise nothing is copied and the message says why;
   - the name is <App>-Setup-<version>.exe; if a file with that name exists, the new one gets " (2)", " (3)"... before ".exe": nothing is ever overwritten;
-  - the path is resolved first (no links leading elsewhere) and must be a normal folder, not a drive root or a Windows system folder.
+  - the path is resolved first (no links leading elsewhere) and must be a normal folder, not a drive root, a Windows system folder, or the Start Menu or Startup folder (F-12).
 - **Not for AI Team Lite's own release**: its official installer stays the GitHub-built one (release.yml); the button is for the projects built with the app.
 - **Tests**: unit tests of the state rules (not pushed, uncommitted change, iteration open, all good), of the file naming (no overwrite), and of the folder checks; a browser test of the greyed button with its tooltip; one Windows-only test that a fake build is copied to a temp "installers" folder.
 
@@ -146,12 +146,51 @@ Measured on 2026-12-06 (23:37): the app's process 268 MB; each project's Claude 
 - **Measuring**: a small helper script in tests (Windows-only) sums the working set of the app's process and all its child processes (msedgewebview2 included) for the same project: window open, then window in the tray after 30 seconds, then reopened; and the page's message count and the window's memory for a project with a very long chat before and after trimming. Fred reports the figures.
 - **Tests**: unit and browser tests: trimming keeps the latest 300, keeps waiting cards, keeps scroll position when reading older messages, "Show earlier messages" brings trimmed ones back; for the window: Bridge.show without a window asks for a rebuild, the badge is skipped without a window, settings off still quits; the trial itself is a Windows-only test run on this PC.
 
+## New work: memory per project, Usage changes and package updates (CR-9)
+Why: on 2026-12-14 four test workers of the image-dimensionning project held about 6.4 GB; Task Manager showed them all under "AI Team Lite" (it groups every child process under the app), and nothing in the app said which project it was. Measured the same day: the app's process about 200 MB, each Claude engine 140-220 MB, the window about 180 MB.
+
+### 1. Memory per project
+- **Reading the processes** (new module app/procmem.py, Windows only, ctypes, no new package):
+  - one snapshot of all processes with CreateToolhelp32Snapshot (process id, parent id, exe name), the same Windows call family already used by winhelpers._descendants;
+  - for each process under the app's own process tree: its memory as Task Manager shows it by default (private working set, read with QueryWorkingSetEx-free figures from GetProcessMemoryInfo PrivateUsage / PROCESS_MEMORY_COUNTERS_EX2 when available, else WorkingSetSize), and its command line (read through NtQueryInformationProcess ProcessCommandLineInformation) only when needed for linking;
+  - processes that cannot be opened (access denied, already gone) are skipped quietly and counted as "not readable".
+- **Linking a process to a project** (first rule that matches wins):
+  1. it is, or descends from, the Claude engine of a project's session (the engine's process id is known to the session when it starts it: hide_engine_console already sees it);
+  2. it is, or descends from, a test run or "Launch the project" started by the app for a project (testrun.py and winhelpers.launch record the pid with the project slug);
+  3. its command line contains the project's folder path (case-insensitive, full folder path, so "proj" never matches "proj-2");
+  4. anything else under the app's tree counts as "AI Team Lite itself" (the app, the window and its WebView2 processes, voice, the tray).
+  Nothing is hidden: the sum of all groups equals the app's tree total.
+- **Groups per project**: "Claude engine" (claude.exe and its own children such as the shell), "Tests and launch" (rule 2 and test runners found by rule 3), "Other" (the rest linked to that project).
+- **Refresh**: a background thread in the server takes one snapshot every 60 seconds (light: one pass, well under a second) and keeps the last result in memory; while the Usage window is open, the page asks every 15 seconds and a fresh snapshot is taken if the last one is older than 10 seconds. Nothing is written to disk; no history of memory is kept.
+- **Read-only**: the module never stops, suspends or changes a process.
+- **Server**: GET /api/memory (routes_work.py, token-protected like the other routes) returns {at, total_mb, app_mb, unreadable, projects: [{slug, name, total_mb, engine_mb, tests_mb, other_mb}]}. The project list in the state (S) gets a memory_mb figure per project from the last snapshot.
+- **Window**:
+  - Usage > By project: a "Memory now" section at the top for the chosen project: total, then the three groups; and in Usage > Overview a small table "Memory now by project" (project, total, engine, tests and launch, other, plus a line "AI Team Lite itself").
+  - Project header: when that project's processes pass 1 GB, a short line next to the cost, e.g. "Memory 6.4 GB (tests 6.0 GB)", in the warning colour; it disappears under 1 GB. Threshold fixed at 1 GB (not a setting).
+- **Tests**: unit tests of the linking rules with a fake process table (engine child, test-run child, folder in the command line, "proj" vs "proj-2", unlinked goes to the app, sum equals total, unreadable process); a Windows-only test that starts a child Python using about 300 MB from a temp project folder and finds it under that project; a browser test of the Overview table, the By project section and the header line above and below 1 GB, with screenshots.
+
+### 2. Usage window: graph of output vs cache reads, and no plan limits in By project
+- **Graph**: analytics.py adds out (output tokens) and cache_read to every point of the existing series (only rows recorded from run results since 1.6.6; older points have no value and are left empty, not 0). usage.js draws one more SVG graph, "Output and cache reads", following the "Summary by" buttons, with two lines on a logarithmic-free double scale: cache reads on the left scale, output on the right scale, and the output share (%) as a thin third line with its own small scale label. No new chart library.
+- **By project tab**: planHtml (the 5-hour and weekly plan limits) is no longer shown there; it stays in the Overview tab and in the header meter. The route keeps sending plan for the Overview only (scope=all).
+- **Tests**: unit test that the series carries out and cache_read and leaves old points empty; browser test that By project has no "Plan limits" section and Overview still has it, and that the new graph shows with records and shows "No records yet" without.
+
+### 3. Package updates
+- **Exact versions**: requirements.txt and requirements-dev.txt list every package with == (the versions installed and tested today, read from the .venv). The quality check's "fixed version" point is then met.
+- **Dependabot**: a new file .github/dependabot.yml: ecosystem pip (requirements.txt and requirements-dev.txt) and github-actions, weekly, at most 5 open proposals, security updates as they come. Each proposal runs tests.yml on GitHub automatically. Fred proposes accepting the ones whose tests pass, one at a time, as part of the next iteration; the owner approves the merge (it is a GitHub change).
+- **Kept**: the osv.dev check of the quality scorecard before each version stays as the safety net.
+- **Note**: release.yml builds the installer with uv from requirements.txt, so exact versions also make each installer reproducible. pywebview, faster-whisper, sounddevice and pystray are not in the .venv used for tests; their exact versions are read from the bundled Python of the installed app.
+- **Tests**: a unit test that every line of both requirement files has an exact version; a test that dependabot.yml parses and lists both ecosystems.
+
 ## After approval
-Work order: traceability of existing tests (recording the proof for REQ-1 to REQ-22), then the sandbox build if the owner says yes, then the taskbar colours, the drafts and the ideas, each its own iteration. Then CR-4 as one iteration and the 1.6.4 release. Then CR-5 (Overview tab, then By project tab) and CR-6 (installer button), released as 1.6.5. Then CR-7: iteration A (measure, compact earlier, slim briefs), then iteration B (per-worker limits), released as 1.6.6. Then CR-8: iteration 1 the window trial and, if it passes, the window in the tray; iteration 2 the long-chat trimming. Plan usage is high: big steps wait for the owner's go.
+Work order: traceability of existing tests (recording the proof for REQ-1 to REQ-22), then the sandbox build if the owner says yes, then the taskbar colours, the drafts and the ideas, each its own iteration. Then CR-4 as one iteration and the 1.6.4 release. Then CR-5 (Overview tab, then By project tab) and CR-6 (installer button), released as 1.6.5. Then CR-7: iteration A (measure, compact earlier, slim briefs), then iteration B (per-worker limits), released as 1.6.6. Then CR-8: iteration 1 the window trial and, if it passes, the window in the tray; iteration 2 the long-chat trimming (released as 1.6.7). Then CR-9: iteration 1 memory per project (procmem, route, Overview table, By project section, header line); iteration 2 the Usage changes (graph, plan limits out of By project) and the package updates (exact versions, Dependabot); then the clean-up, released as 1.6.8.
 
 ## Decisions
 | Topic | Decision | Why |
 |---|---|---|
-| Window in the tray (CR-8) | Destroy the window and restart the window loop on reopen, only if a trial on this PC proves it; otherwise keep today's hiding and report | Frees the WebView2 memory; owner chose the safe fallback |
-| Taskbar while the window is gone (CR-8) | Badge and flashing skipped; tray icon keeps the coloured dot; badge set again on reopen | They need a window handle |
-| Long chats (CR-8) | At most 300 messages in the page while working; waiting cards and reading position never trimmed; saved history unchanged | Paging on open already exists (L59) |
+| Reading memory | Windows calls through ctypes (app/procmem.py), no new package | Nothing new to ship or keep updated; owner agreed |
+| Memory figure | Private working set, like Task Manager's default Memory column | Numbers match what the owner sees |
+| Linking processes to projects | Known engine and test-run process trees first, then the project folder in the command line; the rest is 'AI Team Lite itself' | Reliable and nothing hidden |
+| Refresh | Every 60 s in the background, every 15 s while Usage is open; nothing saved to disk | Light; header warning works while working (owner agreed) |
+| Header warning | Shown when a project's processes pass 1 GB | Matches the case that started CR-9 |
+| Usage window | New 'Output and cache reads' graph; plan limits removed from By project, kept in Overview | Owner's requests |
+| Packages | Exact versions in requirements files; Dependabot weekly; osv.dev check kept | Reproducible installers and automatic, tested update proposals |
