@@ -1,21 +1,34 @@
 ## Goal
-Use less memory: free the window while the app sits in the tray, and keep long chats light while you work. Measured before and after with the same project.
+Show which project uses the memory, add the output-vs-cache graph and remove the meaningless plan limits from By project, and keep the packages fixed and updated safely. Released as 1.6.8 (next number in the 1.Y.Z pattern).
 
 ## What will be built
-1. **Iteration 1: the window in the tray, trial first.**
-   - A short trial on this PC proves that the window can be destroyed and rebuilt (5 open/close cycles, the window processes gone in between, no crash, the chat and live updates working after each reopen).
-   - If it passes: closing the window to the tray frees it; reopening from the tray or the taskbar rebuilds it in a few seconds with your open project, chat and unsent draft. While the window is gone, the tray icon keeps the coloured dot, and the taskbar badge comes back on reopen. With "keep running in the tray" off, closing still quits.
-   - If it fails: today's hiding stays, nothing else in this part is built, and I tell you what blocked it.
-2. **Iteration 2: long chats stay light.** While a project is open and messages keep arriving, the page keeps at most 300 messages; older ones are removed from the page only (never from the saved chat) and come back with "Show earlier messages". Cards waiting for you are never removed, and nothing is removed while you scroll up reading.
+1. **Iteration 1: memory per project (CR-9).**
+   - A new read-only module reads the processes AI Team Lite started and links each one to a project (its Claude engine, its test and launch runs, or its folder in the command line). Anything unlinked counts as "AI Team Lite itself", so the sum always matches the app's total.
+   - Usage > Overview gets a "Memory now by project" table; Usage > By project gets a "Memory now" section; the project header shows a warning line such as "Memory 6.4 GB (tests 6.0 GB)" when a project passes 1 GB.
+   - Refresh every 60 seconds in the background, every 15 seconds while Usage is open. Nothing is stopped and nothing is saved to disk.
+2. **Iteration 2: Usage changes.**
+   - New graph "Output and cache reads" (two lines plus the output share in %), following the Today / 7 days / 30 days / 1 year / All time buttons. Points before 1.6.6 have no output figure and stay empty, not zero.
+   - The plan limits bars are removed from By project; they stay in Overview and in the header meter.
+3. **Iteration 3: package updates.**
+   - Exact versions for every package in both requirement files.
+   - Dependabot turned on (weekly, pip and GitHub Actions, at most 5 open proposals), each proposal tested automatically on GitHub. You approve every merge.
+4. The app adds the final Clean-up iteration; then the security test, the quality check, and the 1.6.8 release through the GitHub pipeline (no generic installer tool).
 
 ## How each is tested
-Tests first from the "When..., then..." checks of CR-8: trimming keeps the latest 300, keeps waiting cards and your reading position, and the button brings back the trimmed messages; for the window: showing it without a window asks for a rebuild, the badge is skipped without a window, the setting off still quits. A Windows-only measurement adds up the memory of the app and its window processes with the window open, in the tray and reopened, and for a very long chat before and after trimming.
+Tests first, from the "When..., then..." checks.
+- **Iteration 1:** unit tests of the linking rules with a fake process table (engine child, test-run child, folder in the command line, "proj" vs "proj-2", unlinked goes to the app, sum equals total); one Windows-only test starting a real child Python that uses about 300 MB from a temp project folder and finding it under that project; a browser test of the table, the section and the header line above and below 1 GB, with screenshots.
+- **Iteration 2:** unit test that the series carries output and cache reads and leaves old points empty; browser test that By project has no plan limits, Overview still has them, and the graph shows with and without records, with screenshots.
+- **Iteration 3:** every line of both requirement files has an exact version; dependabot.yml is valid and lists both ecosystems.
+- Every iteration: the whole suite (about 4 minutes) before the commit.
 
 ## What you will try at the end
-Close the window to the tray, look at the memory in Task Manager, reopen it and check that your project, chat and draft are there. Open a very long chat and see that it stays light.
+Open Usage and see the memory by project while two projects work at once; look at the output vs cache graph; check By project has no plan bars; see Dependabot's first proposals on GitHub after the push.
 
-## Risks
-Restarting the window can be fragile, which is why the trial comes first and the fallback is today's behaviour. The memory saving may be smaller than hoped; I report the measured figures either way. Plan usage is high, so I stop between iterations if a limit is near.
+## Risks and assumptions
+- Windows may refuse to let the app read some processes (they are counted as "not readable", never hidden).
+- Exact versions of pywebview, faster-whisper, sounddevice and pystray are not in the test environment; I read them from the installed app and note any I can't confirm.
+- The package change adds a few update proposals a month to review.
+- The plan usage was high last week; the reset has passed.
 
 ## Iterations
 | # | Iteration | Requirements | Status |
@@ -117,3 +130,7 @@ Restarting the window can be fragile, which is why the trial comes first and the
 |  | [x] F-11: 2-second timeout on each 'show window' connection | app/main.py, tests/test_sec_instance_port.py | |
 |  | [x] F-12: refuse Startup and Start Menu folders as installer folder | app/packaging.py, tests/test_sec_installer_folder.py | |
 |  | [x] Whole-codebase clean-up, no behaviour change | app/ | |
+| 41 | **Memory per project (CR-9)** - Usage Overview table, By project section and header warning show which project uses memory, read-only from the Windows process tree | CR-9, REQ-14 | planned |
+| 42 | **Usage: output vs cache graph, no plan limits in By project** - New Output and cache reads graph; plan limits removed from the By project tab | CR-9, REQ-14 | planned |
+| 43 | **Package updates: exact versions and Dependabot** - Exact versions in both requirement files and weekly tested update proposals on GitHub | CR-9, REQ-21 | planned |
+| 44 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
