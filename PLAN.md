@@ -2,31 +2,25 @@
 Make sure a test run, however it ends, never leaves pytest workers behind, and remove the reasons agents worked around the test tool. Released with the rest of 1.6.8.
 
 ## What will be built
-1. **Iteration 43 (already built, commit pending):** exact package versions and Dependabot. Its tests pass on their own. The full run showed 8 failures and 5 errors that all pass when re-run alone (browser tests losing their connection while the PC was busy). I will commit it first, with a plain test command, before CR-10 starts.
-2. **Iteration 44: every test run in a "box" and a longer limit.**
-   - The sandbox path and the fallback path of the test runner go into a Windows job object (like the hidden desktop path already does), so Windows stops every process of the run when it ends or times out. Last resort: taskkill of the whole tree.
+1. **Iteration 43 (already built, commit pending):** exact package versions and Dependabot. Its 3 tests pass. The full run showed 8 failures and 5 errors, and all of them pass when re-run alone (browser tests losing their connection while the PC was busy). I commit it first.
+2. **Iteration 44: every test run in a job object, longer limit.**
+   - The sandbox path and the fallback path of the test runner go into a Windows job object (as the hidden desktop path already does). Windows then stops every process of the run when it ends or times out. Last resort: taskkill of the whole tree.
    - New setting "Time limit for a full test run", default 20 minutes; short runs while building keep 300 s. The timeout message tells the agent not to run tests from a shell.
 3. **Iteration 45: sweep and guard.**
-   - Leftover sweep at app start and after each test run: stops only a worker that has the pytest-worker signature, runs from a project .venv or the bundled Python, and whose parent process is gone. Logged and shown in Usage ("Stopped 4 leftover test workers (30 GB)").
-   - The shell guard refuses pytest / unittest commands from agents and points to run_tests; prompts for Fred, Developer and Tester say tests run only through the tool. The old lesson about running the suite in the background is withdrawn.
+   - Leftover sweep at app start and after each test run. It stops only a worker that has the pytest-worker signature, runs from a project .venv or the bundled Python, and whose parent process is gone. Logged and shown in Usage.
+   - The shell guard refuses pytest / unittest commands from agents and points to run_tests; the prompts say tests run only through the tool.
 4. **Iteration 46: clean-up before the version** (added by the app).
 
-Not included: finding why one image-dimensionning worker grows to several GB. That is work in that project, with its own brief.
+Not included: why one image-dimensionning worker grows to several GB (own brief, in that project).
 
 ## How each iteration is tested
-- Tests are written first from the requirement checks and must fail before the build.
-- Unit tests: setting default and use (1200 s for scope "all", 300 s for "affected"), sweep rules with a fake process table (parent alive is kept, unknown Python is kept, access denied is logged once), shell guard (refuses `pytest`, `python -m pytest -n 4`; allows `pip install pytest`).
-- Windows test: a fake test command starts a grandchild Python with the worker signature and sleeps; with a 5 s limit, afterwards no process from it is left, on the fallback and sandbox paths, and after a normal finish.
-- I run the full suite only through the test tool (never from a shell) and report any flaky browser test honestly.
-- Screenshot: the Usage line after a sweep, and the new setting.
+Tests are written first and must fail before the build. Unit tests: setting and limits, sweep rules with a fake process table, shell guard. Windows test: a fake test command starts a grandchild worker and sleeps; after a 5 s timeout and after a normal finish, nothing is left, on the fallback and sandbox paths. Tests run only through the test tool. Screenshots: the new setting and the Usage line after a sweep.
 
 ## What you will try at the end
-Run a full suite with a short limit and check in Task Manager that nothing stays behind; start a fake leftover worker, restart the app and see it stopped and logged.
+Run a full suite with a short limit and check in Task Manager that nothing stays behind; start a fake leftover worker, restart the app, and see it stopped and logged.
 
 ## Risks / assumptions
-- Putting an already started sandbox process into a job leaves a few milliseconds; the after-run sweep covers it.
-- The sweep never touches a worker whose parent is still alive.
-- The full suite takes about 4 minutes; the 20-minute limit is plenty.
+A few milliseconds pass before an already started sandbox process is in its job; the after-run sweep covers that. The sweep never touches a worker whose parent is alive.
 
 ## Iterations
 | # | Iteration | Requirements | Status |
@@ -137,6 +131,6 @@ Run a full suite with a short limit and check in Task Manager that nothing stays
 |  | [x] Backend: series 'io' (output and cache reads per bucket) in usage_overview | app/analytics.py | |
 |  | [x] Usage window: Output and cache reads graph, plan limits removed from By project | app/ui/js/usage.js, app/ui/app.css | |
 | 43 | **43. Package updates: exact versions and Dependabot (commit pending)** - Exact versions in both requirement files and Dependabot weekly; commit the finished work. | CR-9 | planned |
-| 44 | **44. Test runs in a job object, 20-minute limit (CR-10)** - Every test run path is stopped completely by Windows when it ends or times out; full-suite time limit setting with default 20 minutes. | CR-10 | planned |
+| 44 | **44. Test runs in a job object, 20-minute limit (CR-10)** - Every test run path is stopped completely by Windows when it ends or times out; full-suite time limit setting, default 20 minutes. | CR-10 | planned |
 | 45 | **45. Leftover sweep and test-tool-only rule (CR-10)** - Stop leftover pytest workers at start and after each run, log them, refuse test commands in agents' shells, update prompts. | CR-10 | planned |
 | 46 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
