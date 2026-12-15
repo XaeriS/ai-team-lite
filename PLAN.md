@@ -1,34 +1,32 @@
 ## Goal
-Show which project uses the memory, add the output-vs-cache graph and remove the meaningless plan limits from By project, and keep the packages fixed and updated safely. Released as 1.6.8 (next number in the 1.Y.Z pattern).
+Make sure a test run, however it ends, never leaves pytest workers behind, and remove the reasons agents worked around the test tool. Released with the rest of 1.6.8.
 
 ## What will be built
-1. **Iteration 1: memory per project (CR-9).**
-   - A new read-only module reads the processes AI Team Lite started and links each one to a project (its Claude engine, its test and launch runs, or its folder in the command line). Anything unlinked counts as "AI Team Lite itself", so the sum always matches the app's total.
-   - Usage > Overview gets a "Memory now by project" table; Usage > By project gets a "Memory now" section; the project header shows a warning line such as "Memory 6.4 GB (tests 6.0 GB)" when a project passes 1 GB.
-   - Refresh every 60 seconds in the background, every 15 seconds while Usage is open. Nothing is stopped and nothing is saved to disk.
-2. **Iteration 2: Usage changes.**
-   - New graph "Output and cache reads" (two lines plus the output share in %), following the Today / 7 days / 30 days / 1 year / All time buttons. Points before 1.6.6 have no output figure and stay empty, not zero.
-   - The plan limits bars are removed from By project; they stay in Overview and in the header meter.
-3. **Iteration 3: package updates.**
-   - Exact versions for every package in both requirement files.
-   - Dependabot turned on (weekly, pip and GitHub Actions, at most 5 open proposals), each proposal tested automatically on GitHub. You approve every merge.
-4. The app adds the final Clean-up iteration; then the security test, the quality check, and the 1.6.8 release through the GitHub pipeline (no generic installer tool).
+1. **Iteration 43 (already built, commit pending):** exact package versions and Dependabot. Its tests pass on their own. The full run showed 8 failures and 5 errors that all pass when re-run alone (browser tests losing their connection while the PC was busy). I will commit it first, with a plain test command, before CR-10 starts.
+2. **Iteration 44: every test run in a "box" and a longer limit.**
+   - The sandbox path and the fallback path of the test runner go into a Windows job object (like the hidden desktop path already does), so Windows stops every process of the run when it ends or times out. Last resort: taskkill of the whole tree.
+   - New setting "Time limit for a full test run", default 20 minutes; short runs while building keep 300 s. The timeout message tells the agent not to run tests from a shell.
+3. **Iteration 45: sweep and guard.**
+   - Leftover sweep at app start and after each test run: stops only a worker that has the pytest-worker signature, runs from a project .venv or the bundled Python, and whose parent process is gone. Logged and shown in Usage ("Stopped 4 leftover test workers (30 GB)").
+   - The shell guard refuses pytest / unittest commands from agents and points to run_tests; prompts for Fred, Developer and Tester say tests run only through the tool. The old lesson about running the suite in the background is withdrawn.
+4. **Iteration 46: clean-up before the version** (added by the app).
 
-## How each is tested
-Tests first, from the "When..., then..." checks.
-- **Iteration 1:** unit tests of the linking rules with a fake process table (engine child, test-run child, folder in the command line, "proj" vs "proj-2", unlinked goes to the app, sum equals total); one Windows-only test starting a real child Python that uses about 300 MB from a temp project folder and finding it under that project; a browser test of the table, the section and the header line above and below 1 GB, with screenshots.
-- **Iteration 2:** unit test that the series carries output and cache reads and leaves old points empty; browser test that By project has no plan limits, Overview still has them, and the graph shows with and without records, with screenshots.
-- **Iteration 3:** every line of both requirement files has an exact version; dependabot.yml is valid and lists both ecosystems.
-- Every iteration: the whole suite (about 4 minutes) before the commit.
+Not included: finding why one image-dimensionning worker grows to several GB. That is work in that project, with its own brief.
+
+## How each iteration is tested
+- Tests are written first from the requirement checks and must fail before the build.
+- Unit tests: setting default and use (1200 s for scope "all", 300 s for "affected"), sweep rules with a fake process table (parent alive is kept, unknown Python is kept, access denied is logged once), shell guard (refuses `pytest`, `python -m pytest -n 4`; allows `pip install pytest`).
+- Windows test: a fake test command starts a grandchild Python with the worker signature and sleeps; with a 5 s limit, afterwards no process from it is left, on the fallback and sandbox paths, and after a normal finish.
+- I run the full suite only through the test tool (never from a shell) and report any flaky browser test honestly.
+- Screenshot: the Usage line after a sweep, and the new setting.
 
 ## What you will try at the end
-Open Usage and see the memory by project while two projects work at once; look at the output vs cache graph; check By project has no plan bars; see Dependabot's first proposals on GitHub after the push.
+Run a full suite with a short limit and check in Task Manager that nothing stays behind; start a fake leftover worker, restart the app and see it stopped and logged.
 
-## Risks and assumptions
-- Windows may refuse to let the app read some processes (they are counted as "not readable", never hidden).
-- Exact versions of pywebview, faster-whisper, sounddevice and pystray are not in the test environment; I read them from the installed app and note any I can't confirm.
-- The package change adds a few update proposals a month to review.
-- The plan usage was high last week; the reset has passed.
+## Risks / assumptions
+- Putting an already started sandbox process into a job leaves a few milliseconds; the after-run sweep covers it.
+- The sweep never touches a worker whose parent is still alive.
+- The full suite takes about 4 minutes; the 20-minute limit is plenty.
 
 ## Iterations
 | # | Iteration | Requirements | Status |
@@ -138,8 +136,7 @@ Open Usage and see the memory by project while two projects work at once; look a
 | 42 | **Usage: output vs cache graph, no plan limits in By project** - New Output and cache reads graph; plan limits removed from the By project tab | CR-9, REQ-14 | done (416cffa) |
 |  | [x] Backend: series 'io' (output and cache reads per bucket) in usage_overview | app/analytics.py | |
 |  | [x] Usage window: Output and cache reads graph, plan limits removed from By project | app/ui/js/usage.js, app/ui/app.css | |
-| 43 | **Package updates: exact versions and Dependabot** - Exact versions in both requirement files and weekly tested update proposals on GitHub | CR-9, REQ-21 | building |
-|  | [ ] Test: every requirement line has an exact version, dependabot.yml valid | tests/test_package_pins.py | |
-|  | [ ] Pin exact versions in both requirement files | requirements.txt, requirements-dev.txt | |
-|  | [ ] Add Dependabot config (weekly, pip + GitHub Actions, max 5) | .github/dependabot.yml | |
-| 44 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
+| 43 | **43. Package updates: exact versions and Dependabot (commit pending)** - Exact versions in both requirement files and Dependabot weekly; commit the finished work. | CR-9 | planned |
+| 44 | **44. Test runs in a job object, 20-minute limit (CR-10)** - Every test run path is stopped completely by Windows when it ends or times out; full-suite time limit setting with default 20 minutes. | CR-10 | planned |
+| 45 | **45. Leftover sweep and test-tool-only rule (CR-10)** - Stop leftover pytest workers at start and after each run, log them, refuse test commands in agents' shells, update prompts. | CR-10 | planned |
+| 46 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
