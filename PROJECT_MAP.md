@@ -3,10 +3,11 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 61 file(s) in `reports`, `tests`
+**Tests:** 62 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
+| `.github/dependabot.yml` | data / settings file |
 | `.github/workflows/release.yml` | data / settings file |
 | `.github/workflows/tests.yml` | data / settings file |
 | `app/__init__.py` | AI Team Lite: a desktop app where Fred (a Claude agent) turns your ideas into working software. |
@@ -147,6 +148,7 @@
 | `tests/test_l72_ideas.py` | REQ-30 (L72, CR-3): improvement ideas after each iteration. Written BEFORE the code (app/ideas.py, |
 | `tests/test_l73_statusicon.py` | ------------------------------------------------------------------ colour |
 | `tests/test_lite.py` | AI Team Lite: a separate app from AI Team (own data, keys, sign-in, install, instance) with the expert features removed. |
+| `tests/test_package_pins.py` | Dependency pins and Dependabot setup (requirements files, .github/dependabot.yml). |
 | `tests/test_procmem.py` | CR-9 (memory per project): app/procmem.py. |
 | `tests/test_procmem_route.py` | CR-9: GET /api/memory. Interface the tests expect: the route answers |
 | `tests/test_release_version.py` | Release version check: the version numbers agree and the 1.6.4 changelog section is kept. |

@@ -1,9 +1,9 @@
 claude-agent-sdk==0.2.165
-pywebview>=6.2,<7
-keyring>=25
-pillow>=11
-faster-whisper>=1.2,<2
-sounddevice>=0.5
-pystray>=0.19.5
-pyspellchecker>=0.8,<1
-pyflakes>=3.2,<5
+pywebview==6.2.1
+keyring==25.7.0
+pillow==13.0.0
+faster-whisper==1.2.1
+sounddevice==0.5.6
+pystray==0.19.5
+pyspellchecker==0.9.1
+pyflakes==4.1.0
