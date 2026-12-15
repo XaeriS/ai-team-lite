@@ -135,8 +135,11 @@ Open Usage and see the memory by project while two projects work at once; look a
 |  | [x] Record engine and test-run process ids per project | app/winhelpers.py, app/testrun.py, app/session.py | |
 |  | [x] Background snapshot and GET /api/memory, memory_mb in project state | app/server.py, app/routes_work.py, app/procmem.py | |
 |  | [x] Window: Overview table, By project section, header line above 1 GB | app/ui/js/usage.js, app/ui/js/chat.js, app/ui/index.html, app/ui/app.css, tests/ui_cr9_memory.py | |
-| 42 | **Usage: output vs cache graph, no plan limits in By project** - New Output and cache reads graph; plan limits removed from the By project tab | CR-9, REQ-14 | building |
-|  | [ ] Backend: series 'io' (output and cache reads per bucket) in usage_overview | app/analytics.py | |
-|  | [ ] Usage window: Output and cache reads graph, plan limits removed from By project | app/ui/js/usage.js, app/ui/app.css | |
-| 43 | **Package updates: exact versions and Dependabot** - Exact versions in both requirement files and weekly tested update proposals on GitHub | CR-9, REQ-21 | planned |
+| 42 | **Usage: output vs cache graph, no plan limits in By project** - New Output and cache reads graph; plan limits removed from the By project tab | CR-9, REQ-14 | done (416cffa) |
+|  | [x] Backend: series 'io' (output and cache reads per bucket) in usage_overview | app/analytics.py | |
+|  | [x] Usage window: Output and cache reads graph, plan limits removed from By project | app/ui/js/usage.js, app/ui/app.css | |
+| 43 | **Package updates: exact versions and Dependabot** - Exact versions in both requirement files and weekly tested update proposals on GitHub | CR-9, REQ-21 | building |
+|  | [ ] Test: every requirement line has an exact version, dependabot.yml valid | tests/test_package_pins.py | |
+|  | [ ] Pin exact versions in both requirement files | requirements.txt, requirements-dev.txt | |
+|  | [ ] Add Dependabot config (weekly, pip + GitHub Actions, max 5) | .github/dependabot.yml | |
 | 44 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |

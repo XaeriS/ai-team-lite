@@ -2,7 +2,8 @@
 > already exists and is released: nothing in them is to be built. The sections marked "New work" are new:
 > REQ-22 (sandbox), REQ-28 (taskbar colours, CR-1), REQ-29 (drafts per project, CR-2), REQ-30 (improvement ideas, CR-3),
 > the 1.6.4 fix for the sandbox (CR-4), the Usage window in tabs (CR-5), the installer button (CR-6),
-> lower token use (CR-7), lighter memory (CR-8), and memory per project with the Usage and package changes (CR-9).
+> lower token use (CR-7), lighter memory (CR-8), memory per project with the Usage and package changes (CR-9),
+> and no orphaned test workers (CR-10).
 
 # Architecture: AI Team Lite
 
@@ -181,16 +182,53 @@ Why: on 2026-12-14 four test workers of the image-dimensionning project held abo
 - **Note**: release.yml builds the installer with uv from requirements.txt, so exact versions also make each installer reproducible. pywebview, faster-whisper, sounddevice and pystray are not in the .venv used for tests; their exact versions are read from the bundled Python of the installed app.
 - **Tests**: a unit test that every line of both requirement files has an exact version; a test that dependabot.yml parses and lists both ecosystems.
 
+## New work: no orphaned test workers (CR-10)
+Why: on 2026-12-14 four orphaned pytest-xdist workers of the image-dimensionning project held about 30 GB (PC at 93-99% memory). Full-suite runs had timed out at 300 s; an agent then started the suite from its own shell, outside the test tool, and nothing stopped the workers afterwards.
+
+Checked in the code: testrun.run has three paths.
+- Hidden desktop (winhelpers.run_on_hidden_desktop): already in a job object with KILL_ON_JOB_CLOSE, so every process it started dies when the run ends. Kept.
+- Sandbox (_run_boxed, sandbox.start_process): no job object; on a timeout proc.kill() stops only the first process. **Gap.**
+- Fallback (subprocess.Popen with shell=True): on a timeout p.kill() stops only cmd.exe. **Gap.**
+
+### 1. Every test run in a job object
+- A small helper in winhelpers.py, `job_for(proc)`, takes the existing job-object code out of run_on_hidden_desktop (CreateJobObject, KILL_ON_JOB_CLOSE, AssignProcessToJobObject) so all three paths use it.
+- Sandbox and fallback paths: the process starts suspended (CREATE_SUSPENDED), is put in the job, then resumed, so no child can start before the job holds it. Where suspending is not possible (the sandbox's own start call), the process goes into the job right after it starts. It has no time to start pytest workers before then.
+- Every path ends the same way, whether the run passed, failed, timed out or raised an error: the job handle is closed in a `finally`, and Windows stops every process left in the job. On a timeout the job is also stopped first (TerminateJobObject), so the output read can finish.
+- If a job cannot be created (very rare), the run falls back to `taskkill /T /F /PID <pid>` on timeout and in `finally`, and this is logged.
+
+### 2. Time limit
+- New setting "Time limit for a full test run" (settings.py, Settings > General, in minutes), default **20 minutes** (1200 s). Used by commit_iteration and run_tests with scope="all". Short runs while building (scope="affected") keep 300 s. One setting only (owner's choice).
+- When a run hits the limit, the result says so in plain words and tells the agent: "Do not run the tests from a shell. Split the suite with run_tests on fewer files, or ask Fred."
+
+### 3. Clean-up sweep for leftover workers
+- New function procmem.sweep_orphans() (procmem.py already reads processes, their parent and their command line with ctypes). A python.exe is stopped only when **all three** match (owner's choice A):
+  1. its command line contains the xdist/execnet worker signature `import sys;exec(eval(sys.stdin.readline()))`;
+  2. its program is AI Team Lite's bundled Python or a Python inside a project folder's .venv (projects known to the app);
+  3. its parent process is gone (or its parent is itself a leftover from rule 1-2, so the whole stray chain goes together).
+  A worker whose run is still going (parent alive) is never touched, whoever started it.
+- When: once at app start (in the background, after the server is up) and after every test run.
+- Logged: each stop goes to the app log (pid, program, memory, project). Usage > Overview shows a short line under "Memory now by project" after a sweep that stopped something, e.g. "Stopped 4 leftover test workers (30 GB) at 22:10".
+- Stopping uses TerminateProcess on that process only. Windows' "access denied" is skipped and logged, never retried in a loop.
+
+### 4. Tests run only through the test tool
+- Prompts (prompts.py): Fred's, the Developer's and the Tester's instructions say tests run only with run_tests / commit_iteration, never from a shell or in the background, even after a timeout.
+- Guard (shellcheck.py): a shell command from an agent that starts pytest or `python -m pytest`/`unittest` (any Python, with or without -n) is refused with a message pointing to run_tests. Exception: pip, venv set-up and other commands that only mention pytest as a package name. A test checks both.
+- The earlier team lesson "run the full suite in the background from Bash" is withdrawn and replaced by this rule.
+
+### 5. Not in AI Team Lite
+- Why one image-dimensionning worker grows to several GB (PIL images, matplotlib figures, windows not closed) is work in that project, with its own brief. Not built here.
+
+### Tests
+- Unit: the setting (default 1200 s, used for scope "all" and commit, 300 s for "affected"); the sweep rules with a fake process table (signature + known Python + parent gone = stopped; parent alive = kept; unknown Python = kept; access denied = logged, not retried); shellcheck refuses `pytest`, `python -m pytest -n 4`, `.venv\Scripts\python -m pytest` and allows `pip install pytest`; prompts contain the rule.
+- Windows-only: a fake test command starts a child that starts a grandchild Python with the worker signature and sleeps; with a 5 s limit, after the run returns no process from it is left, on the fallback path and on the sandbox path (when available). Same check for a normal finish.
+
 ## After approval
-Work order: traceability of existing tests (recording the proof for REQ-1 to REQ-22), then the sandbox build if the owner says yes, then the taskbar colours, the drafts and the ideas, each its own iteration. Then CR-4 as one iteration and the 1.6.4 release. Then CR-5 (Overview tab, then By project tab) and CR-6 (installer button), released as 1.6.5. Then CR-7: iteration A (measure, compact earlier, slim briefs), then iteration B (per-worker limits), released as 1.6.6. Then CR-8: iteration 1 the window trial and, if it passes, the window in the tray; iteration 2 the long-chat trimming (released as 1.6.7). Then CR-9: iteration 1 memory per project (procmem, route, Overview table, By project section, header line); iteration 2 the Usage changes (graph, plan limits out of By project) and the package updates (exact versions, Dependabot); then the clean-up, released as 1.6.8.
+Work order: traceability of existing tests (recording the proof for REQ-1 to REQ-22), then the sandbox build if the owner says yes, then the taskbar colours, the drafts and the ideas, each its own iteration. Then CR-4 as one iteration and the 1.6.4 release. Then CR-5 (Overview tab, then By project tab) and CR-6 (installer button), released as 1.6.5. Then CR-7: iteration A (measure, compact earlier, slim briefs), then iteration B (per-worker limits), released as 1.6.6. Then CR-8: iteration 1 the window trial and, if it passes, the window in the tray; iteration 2 the long-chat trimming (released as 1.6.7). Then CR-9: iteration 1 memory per project (procmem, route, Overview table, By project section, header line); iteration 2 the Usage changes (graph, plan limits out of By project) and the package updates (exact versions, Dependabot); then CR-10 as one iteration (job object on every test path, time limit setting, sweep, shell guard and prompts); then the clean-up, released as 1.6.8.
 
 ## Decisions
 | Topic | Decision | Why |
 |---|---|---|
-| Reading memory | Windows calls through ctypes (app/procmem.py), no new package | Nothing new to ship or keep updated; owner agreed |
-| Memory figure | Private working set, like Task Manager's default Memory column | Numbers match what the owner sees |
-| Linking processes to projects | Known engine and test-run process trees first, then the project folder in the command line; the rest is 'AI Team Lite itself' | Reliable and nothing hidden |
-| Refresh | Every 60 s in the background, every 15 s while Usage is open; nothing saved to disk | Light; header warning works while working (owner agreed) |
-| Header warning | Shown when a project's processes pass 1 GB | Matches the case that started CR-9 |
-| Usage window | New 'Output and cache reads' graph; plan limits removed from By project, kept in Overview | Owner's requests |
-| Packages | Exact versions in requirements files; Dependabot weekly; osv.dev check kept | Reproducible installers and automatic, tested update proposals |
+| Stopping test processes | Every test run path (hidden desktop, sandbox, fallback) runs in a Windows job object that is killed when the run ends; taskkill /T as last resort | A timeout or crash can never leave pytest workers behind; the sandbox and fallback paths had this gap |
+| Full-suite time limit | One setting, default 20 minutes; short runs while building keep 300 s | Owner's choice; removes the reason to work around the test tool |
+| Leftover sweep | At app start and after each test run; stops only processes with the worker signature, a known project or bundled Python, and a dead parent; logged and shown in Usage | Frees stray memory without touching a run that is still going (owner's choice A) |
+| Tests from a shell | Refused by the shell guard (pytest / python -m pytest) and forbidden in the prompts; pip install pytest still allowed | The 2026-12-14 leak came from a test run started outside the tool |

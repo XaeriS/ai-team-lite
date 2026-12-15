@@ -122,3 +122,10 @@ Still to do (from WORKLIST-PRIVATE.md), in the owner's order:
   - When two projects work in parallel, then each shows its own memory and the total matches the app's total in Task Manager within a small margin.
   - When a process cannot be linked to a project, then it is counted under "AI Team Lite itself" and nothing is hidden.
   - Read-only: nothing is stopped. Optional later step, not included now: a button to stop a project's heavy processes with an approval card.
+- **CR-10 (2026-12-14): No orphaned test workers.** On 2026-12-14 four orphaned pytest-xdist workers (about 30 GB) from full-suite runs filled the PC's memory (93-99%, Chrome could not open tabs). Cause: full-suite runs timed out at 300 s, then an agent started the tests from its own shell, outside the test tool's process box; the fallback path in app/testrun.py also kills only cmd.exe on a timeout.
+  - When the team runs tests, then it does so only through the test tool; briefs to workers say so, and a timeout is never worked around with a background run from a shell.
+  - When the full suite is run, then the default time limit is 900 s and the limit is a setting.
+  - When a test run times out, ends or is abandoned, then no process it started (pytest and its workers) is left running, on every path of the test tool.
+  - When AI Team Lite starts and after every test run, then it looks for leftover pytest workers (command line contains the xdist bootstrap, program is a project .venv Python or the bundled Python), stops them and writes what it stopped to the log.
+  - Success: after a full run, passed, failed or timed out, no worker is left.
+  - Separate, not part of AI Team Lite: finding why one worker of image-dimensionning grows to several GB (own brief in that project).
