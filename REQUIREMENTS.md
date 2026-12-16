@@ -129,3 +129,8 @@ Still to do (from WORKLIST-PRIVATE.md), in the owner's order:
   - When AI Team Lite starts and after every test run, then it looks for leftover pytest workers (command line contains the xdist bootstrap, program is a project .venv Python or the bundled Python), stops them and writes what it stopped to the log.
   - Success: after a full run, passed, failed or timed out, no worker is left.
   - Separate, not part of AI Team Lite: finding why one worker of image-dimensionning grows to several GB (own brief in that project).
+- **CR-11 (2026-12-16, approved): Status always matches the real work.** Bug seen on Emberpane: the header says "Idle" while the Team panel shows Fred "working". Causes found: the status is recomputed only when an event reaches the window (no regular refresh); the Team panel refreshes on its own every 5 minutes; the server reports "working" only while a turn or background worker runs, so gaps between turns and tool-started test runs show "Idle"; nothing re-reads the state after the stream reconnects.
+  - When a project plans, builds, tests or reviews, then its status says so: Working (planning), Working (developing), Working (testing), Working (reviewing).
+  - When the team waits for my answer or approval, then the status is "Idle (waiting for your input)"; when all work of a version is done, "Completed"; Paused and Usage limit stay.
+  - When the window is open, then the status of every project is re-read every 10-15 seconds, and at once after the connection to the app was lost and came back.
+  - When I look at the sidebar, the header and the Team panel, then they show the same state (one source), never "Idle" next to a working role.

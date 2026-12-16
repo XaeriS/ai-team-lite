@@ -1,26 +1,22 @@
 ## Goal
-Make sure a test run, however it ends, never leaves pytest workers behind, and remove the reasons agents worked around the test tool. Released with the rest of 1.6.8.
+Two things for 1.6.8: test runs never leave workers behind (CR-10), and the status of every project always matches the real work (CR-11, new bug).
 
 ## What will be built
-1. **Iteration 43 (already built, commit pending):** exact package versions and Dependabot. Its 3 tests pass. The full run showed 8 failures and 5 errors, and all of them pass when re-run alone (browser tests losing their connection while the PC was busy). I commit it first.
-2. **Iteration 44: every test run in a job object, longer limit.**
-   - The sandbox path and the fallback path of the test runner go into a Windows job object (as the hidden desktop path already does). Windows then stops every process of the run when it ends or times out. Last resort: taskkill of the whole tree.
-   - New setting "Time limit for a full test run", default 20 minutes; short runs while building keep 300 s. The timeout message tells the agent not to run tests from a shell.
-3. **Iteration 45: sweep and guard.**
-   - Leftover sweep at app start and after each test run. It stops only a worker that has the pytest-worker signature, runs from a project .venv or the bundled Python, and whose parent process is gone. Logged and shown in Usage.
-   - The shell guard refuses pytest / unittest commands from agents and points to run_tests; the prompts say tests run only through the tool.
-4. **Iteration 46: clean-up before the version** (added by the app).
+1. **Iteration 44 (code built and committed as 82ab0c1; closing it):** every test run in a job object, 20-minute limit for full runs. Its last full run showed one failure at about 74% and then hit the old 300 s limit, because the running app still has the old code. I run the full suite once outside the app limit, find that failing test, fix it if it is real, then commit_iteration.
+2. **Iteration 45: sweep and guard (CR-10).** Leftover-worker sweep at start and after each test run; the shell guard refuses pytest/unittest commands and points to run_tests.
+3. **Iteration 46: status that matches the real work (CR-11).**
+   - Server: one function gives the detailed state from what really runs: Working (planning / developing / testing / reviewing), Idle (waiting for your input), Paused, Usage limit, Completed. Test runs started by tools count as "testing" even between turns.
+   - Window: all projects re-read every 10-15 s while open, and at once after the connection comes back. Sidebar, header and Team panel read the same value, so "Idle" can no longer sit next to a working Fred.
+4. **Iteration 47: clean-up before the version** (added by the app).
 
-Not included: why one image-dimensionning worker grows to several GB (own brief, in that project).
-
-## How each iteration is tested
-Tests are written first and must fail before the build. Unit tests: setting and limits, sweep rules with a fake process table, shell guard. Windows test: a fake test command starts a grandchild worker and sleeps; after a 5 s timeout and after a normal finish, nothing is left, on the fallback and sandbox paths. Tests run only through the test tool. Screenshots: the new setting and the Usage line after a sweep.
+## How each is tested
+Tests first from the requirement checks. For CR-11: state function tests for each case (including the gap between turns and a test run in progress), a test that the window poll and the reconnect re-read the state, and screenshots of sidebar, header and Team panel showing the same state.
 
 ## What you will try at the end
-Run a full suite with a short limit and check in Task Manager that nothing stays behind; start a fake leftover worker, restart the app, and see it stopped and logged.
+Start a project, watch the status change between planning, developing and testing; close the connection (restart the app) and see the status correct itself within seconds.
 
-## Risks / assumptions
-A few milliseconds pass before an already started sandbox process is in its job; the after-run sweep covers that. The sweep never touches a worker whose parent is alive.
+## Risks
+A 10-15 s poll adds a small constant load; it reads only memory, no files. Status wording changes touch labels used by tests and the taskbar colour (CR-1); those tests are updated, colours stay.
 
 ## Iterations
 | # | Iteration | Requirements | Status |
@@ -133,9 +129,7 @@ A few milliseconds pass before an already started sandbox process is in its job;
 | 43 | **43. Package updates: exact versions and Dependabot (commit pending)** - Exact versions in both requirement files and Dependabot weekly; commit the finished work. | CR-9 | done (b7f4511) |
 |  | [x] Exact versions in both requirement files | requirements.txt, requirements-dev.txt | |
 |  | [x] Dependabot weekly for pip and GitHub Actions | .github/dependabot.yml | |
-| 44 | **44. Test runs in a job object, 20-minute limit (CR-10)** - Every test run path is stopped completely by Windows when it ends or times out; full-suite time limit setting, default 20 minutes. | CR-10 | building |
-|  | [ ] Job object helper in winhelpers, used by the fallback and sandbox test paths | app/winhelpers.py, app/testrun.py | |
-|  | [ ] Setting 'Time limit for a full test run' (default 20 min) used for scope all and commit | app/settings.py, app/routes_setup.py, app/iterations.py, app/tools_building.py, app/ui/index.html, app/ui/js/screens.js | |
-|  | [ ] Timeout message tells the agent not to run tests from a shell | app/testrun.py | |
-| 45 | **45. Leftover sweep and test-tool-only rule (CR-10)** - Stop leftover pytest workers at start and after each run, log them, refuse test commands in agents' shells, update prompts. | CR-10 | planned |
-| 46 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
+| 44 | **44. Test runs in a job object, 20-minute limit (CR-10)** - Close it: full suite green, then commit | CR-10 | planned |
+| 45 | **45. Leftover sweep and test-tool-only rule (CR-10)** - Sweep leftover pytest workers, refuse tests from shells | CR-10 | planned |
+| 46 | **46. Status matches the real work (CR-11)** - Detailed states, regular refresh of all projects, one source for header, sidebar and Team panel | CR-11 | planned |
+| 47 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
