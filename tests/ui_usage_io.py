@@ -27,8 +27,8 @@ def write_rows(slug):
     def r(t, **kw):
         return {"t": t, "day": date.fromtimestamp(t).isoformat(), "project": slug, "who": "Developer", "model": "claude-sonnet-5-5",
                 "in": 2000, "cache_write": 0, "cost": 0, "phase": "execute", "stage": "build", **kw}
-    rows.append(r(now - 5 * 86400))                                  # before 1.6.6: no out, no cache_read
-    rows.append(r(now - 2 * 86400, out=400, cache_read=8000))
+    rows.append(r(now - 20 * 86400))                                 # before 1.6.6: no out, no cache_read (days chosen so "All time" weeks never merge)
+    rows.append(r(now - 14 * 86400, out=400, cache_read=8000))
     rows.append(r(now - 60, out=600, cache_read=12000))
     with open(tmp / "d" / "usage-log.jsonl", "a", encoding="utf-8") as f:
         f.write("".join(json.dumps(x) + "\n" for x in rows))
