@@ -68,6 +68,58 @@ def hide_engine_console(force: bool = False) -> bool:
 TEST_DESKTOP = "AITeamLiteTests"
 
 
+class KillJob:
+    """CR-10: a Windows job object that ends every process it holds when it is killed or closed, so a test run never
+    leaves workers behind. Without Windows (or when Windows refuses) it does nothing and kill() falls back to taskkill."""
+
+    def __init__(self, pid: int):
+        self.pid, self.job = pid, None
+        if not paths.IS_WINDOWS or not pid:
+            return
+        from ctypes import wintypes as wt
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.CreateJobObjectW.restype = wt.HANDLE
+        k.OpenProcess.restype = wt.HANDLE
+        k.AssignProcessToJobObject.argtypes = [wt.HANDLE, wt.HANDLE]
+
+        class Basic(ctypes.Structure):
+            _fields_ = [("a", ctypes.c_int64), ("b", ctypes.c_int64), ("LimitFlags", wt.DWORD),
+                        ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("e", wt.DWORD), ("f", ctypes.c_size_t),
+                        ("g", wt.DWORD), ("h", wt.DWORD)]
+
+        class Extended(ctypes.Structure):
+            _fields_ = [("Basic", Basic), ("io", ctypes.c_uint64 * 6), ("p", ctypes.c_size_t * 4)]
+
+        job = k.CreateJobObjectW(None, None)
+        if not job:
+            return
+        info = Extended()
+        info.Basic.LimitFlags = 0x2000   # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        k.SetInformationJobObject(wt.HANDLE(job), 9, ctypes.byref(info), ctypes.sizeof(info))
+        proc = k.OpenProcess(0x0100 | 0x0001, False, pid)   # SET_QUOTA | TERMINATE
+        ok = bool(proc) and k.AssignProcessToJobObject(wt.HANDLE(job), wt.HANDLE(proc))
+        if proc:
+            k.CloseHandle(wt.HANDLE(proc))
+        if ok:
+            self.job = job
+        else:
+            k.CloseHandle(wt.HANDLE(job))
+
+    def kill(self) -> None:
+        """End the whole run: the job, then (last resort) the process tree."""
+        if self.job:
+            ctypes.WinDLL("kernel32").TerminateJobObject(ctypes.c_void_p(self.job), 1)
+        if paths.IS_WINDOWS and self.pid:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(self.pid)], capture_output=True,
+                           creationflags=NO_WINDOW)
+
+    def close(self) -> None:
+        """Closing the job ends anything the run left behind."""
+        if self.job:
+            ctypes.WinDLL("kernel32").CloseHandle(ctypes.c_void_p(self.job))
+            self.job = None
+
+
 def run_on_hidden_desktop(command: str, cwd: Path, env: dict, timeout: int) -> tuple[int, str] | None:
     """L32: run a test command on a second Windows desktop that is never shown, so the windows a test opens (the
     prototype's own screens, console boxes) appear there instead of over the user's work. Returns (exit code, output)

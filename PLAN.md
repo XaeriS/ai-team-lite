@@ -130,9 +130,12 @@ A few milliseconds pass before an already started sandbox process is in its job;
 | 42 | **Usage: output vs cache graph, no plan limits in By project** - New Output and cache reads graph; plan limits removed from the By project tab | CR-9, REQ-14 | done (416cffa) |
 |  | [x] Backend: series 'io' (output and cache reads per bucket) in usage_overview | app/analytics.py | |
 |  | [x] Usage window: Output and cache reads graph, plan limits removed from By project | app/ui/js/usage.js, app/ui/app.css | |
-| 43 | **43. Package updates: exact versions and Dependabot (commit pending)** - Exact versions in both requirement files and Dependabot weekly; commit the finished work. | CR-9 | building |
-|  | [ ] Exact versions in both requirement files | requirements.txt, requirements-dev.txt | |
-|  | [ ] Dependabot weekly for pip and GitHub Actions | .github/dependabot.yml | |
-| 44 | **44. Test runs in a job object, 20-minute limit (CR-10)** - Every test run path is stopped completely by Windows when it ends or times out; full-suite time limit setting, default 20 minutes. | CR-10 | planned |
+| 43 | **43. Package updates: exact versions and Dependabot (commit pending)** - Exact versions in both requirement files and Dependabot weekly; commit the finished work. | CR-9 | done (b7f4511) |
+|  | [x] Exact versions in both requirement files | requirements.txt, requirements-dev.txt | |
+|  | [x] Dependabot weekly for pip and GitHub Actions | .github/dependabot.yml | |
+| 44 | **44. Test runs in a job object, 20-minute limit (CR-10)** - Every test run path is stopped completely by Windows when it ends or times out; full-suite time limit setting, default 20 minutes. | CR-10 | building |
+|  | [ ] Job object helper in winhelpers, used by the fallback and sandbox test paths | app/winhelpers.py, app/testrun.py | |
+|  | [ ] Setting 'Time limit for a full test run' (default 20 min) used for scope all and commit | app/settings.py, app/routes_setup.py, app/iterations.py, app/tools_building.py, app/ui/index.html, app/ui/js/screens.js | |
+|  | [ ] Timeout message tells the agent not to run tests from a shell | app/testrun.py | |
 | 45 | **45. Leftover sweep and test-tool-only rule (CR-10)** - Stop leftover pytest workers at start and after each run, log them, refuse test commands in agents' shells, update prompts. | CR-10 | planned |
 | 46 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |

@@ -71,6 +71,11 @@ def post_settings(self, app, path: str, body: dict):
             changes["approval_mode"] = body["approval_mode"]
         if isinstance(body.get("max_parallel"), int) and 1 <= body["max_parallel"] <= 5:
             changes["max_parallel"] = body["max_parallel"]
+        if "full_test_timeout_min" in body:   # CR-10
+            v = body["full_test_timeout_min"]
+            if isinstance(v, bool) or not isinstance(v, int) or not 5 <= v <= 240:
+                return self._error(400, "The time limit must be a whole number of minutes between 5 and 240.")
+            changes["full_test_timeout_min"] = v
         for k in ("iteration_pause", "pipeline_auto", "close_to_tray", "scorecard_online", "flash_taskbar",
                   "sandbox_enabled", "compact_earlier"):
             if isinstance(body.get(k), bool):

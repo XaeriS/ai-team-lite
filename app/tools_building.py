@@ -91,10 +91,12 @@ def make(session: "Session") -> dict:
         if not policy.is_test_command(cmd) or policy._abs_paths_outside(cmd, [str(folder), str(paths.bundled_python().parent)]):
             return text("test_command is missing or not allowed (it must only run the project's tests).", True)
         note = "all tests"
-        if str(args.get("scope") or "affected").lower() != "all":
+        scope_all = str(args.get("scope") or "affected").lower() == "all"
+        if not scope_all:
             cur = iterations.current(slug)
             cmd, note = await session.run_blocking(testrun.affected, folder, cmd, (cur or {}).get("started"))
-        ok, summary = await session.run_blocking(iterations.run_tests, cmd, folder, 300,
+        ok, summary = await session.run_blocking(iterations.run_tests, cmd, folder,
+                                                 testrun.full_timeout() if scope_all else testrun.SHORT_TIMEOUT,
                                                  "affected" if note != "all tests" else "all")
         return text(f"Ran {note}.\n{summary}", not ok)
 

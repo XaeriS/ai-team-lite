@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 62 file(s) in `reports`, `tests`
+**Tests:** 64 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -80,11 +80,11 @@
 | `app/statusicon.py` | REQ-28: one colour for the taskbar / tray icon from the states of all projects. |
 | `app/taskbar_win.py` | ---------------------------------------------------------------- window |
 | `app/telegram.py` | ---------------------------------------------------------------------------- what a card looks like on the phone |
-| `app/testrun.py` | Running a project's tests for the team (L21, L22). |
+| `app/testrun.py` | L32: out of sight, on a desktop the user never sees; the normal way if Windows does not allow it |
 | `app/timeline.py` | ---------------------------------------------------------------------------- recording |
 | `app/tooling.py` | Programs the team may need on the PC: Ollama (local brains for the council) and Archify (diagrams). |
 | `app/tools.py` | Tools that Fred and the workers can call besides the built-in ones (files, shell, web). |
-| `app/tools_building.py` | Tools for building and proving it: iterations, tasks, tests, commits, screenshots, launching, diagrams, reviews, clean-up, lessons. |
+| `app/tools_building.py` |  |
 | `app/tools_common.py` | Small helpers and texts shared by the team's tools: answers, test results, diagrams, decisions (L46). |
 | `app/tools_delivery.py` | Tools for delivering a finished project (L52b-d): a real Windows installer, automatic tests on GitHub, and a |
 | `app/tools_planning.py` |  |
@@ -108,7 +108,7 @@
 | `app/upkeep.py` | ---------------------------------------------------------------------------- L41: documents follow the code |
 | `app/usage.py` | a real figure from Claude's usage command is fresher than a status report without a percentage, but the |
 | `app/voice.py` | Hands-free talking: AI Team Lite listens through the microphone, turns speech into text on this PC |
-| `app/winhelpers.py` | Windows helpers: voice typing, screenshots, launching programs. Each has a fallback for other systems |
+| `app/winhelpers.py` | ---------------------------------------------------------------------------- voice typing |
 | `ARCHITECTURE.md` | how it is built (approved decisions) |
 | `CHANGELOG.md` | What changed |
 | `PLAN.md` | the plan and its iterations |
@@ -133,6 +133,8 @@
 | `tests/test_auth_reset.py` | defines test_cli_env_modes, test_ready_per_mode, test_status_parses_cli, test_engine_uses_subscription_env, test_reset_erases_app_data_but_not_projects |
 | `tests/test_checkpoints.py` | undo: everything is back, including the work that had not been saved |
 | `tests/test_core.py` | defines decide, test_policy_reading_always_allowed, test_policy_docs_allowed_code_needs_plan, test_policy_shell, test_policy_special_tools, test_project_create_and_inside … |
+| `tests/test_cr10_jobs.py` | CR-10: no test process (pytest, its workers, grandchildren) is left running after a test run times out or ends, |
+| `tests/test_cr10_limit.py` | CR-10: the full-suite time limit is a setting (default 20 minutes), short runs keep 300 s, the timeout message |
 | `tests/test_installer_button.py` | ---------------------------------------------------------------- the state rules |
 | `tests/test_iterations.py` | replanning keeps the finished iteration and numbers continue |
 | `tests/test_l47_probe.py` | ---- saved results of the real run on this PC ---- |

@@ -175,6 +175,8 @@
     <label class="hint">Projects allowed to work at the same time</label>
     <select id="setPar" style="margin:4px 0 4px"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
     <p class="hint">Extra projects wait in the Pipeline, highest priority first.</p>
+    <label class="hint" for="setTestMin">Time limit for a full test run, in minutes (5 to 240)</label>
+    <input type="number" id="setTestMin" min="5" max="240" step="1" style="width:90px;margin:4px 0 10px">
     <div style="margin:10px 0 2px"><label><input type="checkbox" id="setSpell"> Point out possible typos in my messages to Fred, in:</label>
       <div id="setSpellLangs" class="row" style="flex-wrap:wrap;gap:4px 14px;margin:4px 0 0 24px"></div></div>
     <div style="margin:10px 0 2px"><label><input type="checkbox" id="setScoreOnline"> Check the packages each project uses for known security problems</label>

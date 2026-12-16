@@ -371,7 +371,7 @@ $('hideBtn').onclick = async () => { const h = view.project.hidden; if (await pr
 $('removeBtn').onclick = async () => { if (!confirm('Remove this project from AI Team Lite? Your folder and files are kept.')) return; const r = await projAction('delete', {mode: 'remove'}); if (r) { $('projDlg').close(); alertBox(r.message, true); await loadState(); open(null); } };
 $('delBtn').onclick = async () => { const r = await projAction('delete', {mode: 'all', confirm: $('delConfirm').value.trim()}); if (r) { $('projDlg').close(); alertBox(r.message, true); await loadState(); open(null); } };
 $('settingsBtn').onclick = () => {
-  $('setMode').value = S.settings.approval_mode; $('setPar').value = String(S.max_parallel || 2); $('setIterPause').checked = !!S.settings.iteration_pause;
+  $('setMode').value = S.settings.approval_mode; $('setPar').value = String(S.max_parallel || 2); $('setTestMin').value = S.settings.full_test_timeout_min || 20; $('setIterPause').checked = !!S.settings.iteration_pause;
   $('setPipeAuto').checked = S.settings.pipeline_auto !== false; $('setTray').checked = !!S.settings.close_to_tray;
   $('setFlash').checked = S.settings.flash_taskbar !== false;   // REQ-28
   $('setCompact').checked = S.settings.compact_earlier !== false;
@@ -391,7 +391,7 @@ $('pickInstallerDir').onclick = async () => { try { const r = await api('/api/pi
 $('setCancel').onclick = () => { $('setDlg').close(); renderSide(); };
 $('setSave').onclick = async e => {
   e.preventDefault();
-  const body = {approval_mode: $('setMode').value, max_parallel: parseInt($('setPar').value), iteration_pause: $('setIterPause').checked,
+  const body = {approval_mode: $('setMode').value, max_parallel: parseInt($('setPar').value), full_test_timeout_min: parseInt($('setTestMin').value), iteration_pause: $('setIterPause').checked,
     pipeline_auto: $('setPipeAuto').checked, close_to_tray: $('setTray').checked, flash_taskbar: $('setFlash').checked, sandbox_enabled: $('setSandbox').checked, compact_earlier: $('setCompact').checked, user_name: $('setName').value.trim(), installer_dir: $('setInstallerDir').value.trim(),
     scorecard_online: $('setScoreOnline').checked,
     spell_check: $('setSpell').checked, spell_languages: [...$('setSpellLangs').querySelectorAll('input:checked')].map(x => x.value)};

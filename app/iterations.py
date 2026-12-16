@@ -286,7 +286,7 @@ def commit(slug: str, n: int, summary: str, test_command: str, light_cleanup: st
         raise ValueError("The plan is not approved yet: nothing is run or committed before that.")
     if not policy.is_test_command(cmd) or policy._abs_paths_outside(cmd, [str(folder), str(paths.bundled_python().parent)]):
         raise ValueError("test_command is missing or not allowed (it must only run the project's tests).")
-    ok, output = run_tests(cmd, folder, label=f"iteration-{n}-before-commit")
+    ok, output = run_tests(cmd, folder, testrun.full_timeout(), f"iteration-{n}-before-commit")
     it["last_test"] = {"ok": ok, "time": time.time()}
     if not ok:
         _save(slug, its)

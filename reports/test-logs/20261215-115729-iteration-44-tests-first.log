@@ -1,0 +1,141 @@
+$ .venv\Scripts\python -m pytest -q tests/test_cr10_jobs.py tests/test_cr10_limit.py
+
+.F.FFFF.FFF                                                              [100%]
+================================== FAILURES ===================================
+______________ test_fallback_normal_finish_leaves_no_grandchild _______________
+
+tmp_path = WindowsPath('C:/Users/Fred/AppData/Local/Temp/pytest-of-Fred/pytest-3022/test_fallback_normal_finish_le0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002CD77893680>
+
+    def test_fallback_normal_finish_leaves_no_grandchild(tmp_path, monkeypatch):
+        _fallback(monkeypatch)
+>       ok, _ = _check(tmp_path, "exit", 30)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_cr10_jobs.py:97: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+tmp_path = WindowsPath('C:/Users/Fred/AppData/Local/Temp/pytest-of-Fred/pytest-3022/test_fallback_normal_finish_le0')
+mode = 'exit', timeout = 30
+
+    def _check(tmp_path, mode, timeout):
+        cmd, pidfile = _command(tmp_path, mode)
+        ok, out = testrun.run(cmd, tmp_path, timeout=timeout)
+        pid = int(pidfile.read_text())
+        try:
+>           assert _gone_within(pid), "a grandchild process is still running after the test run"
+E           AssertionError: a grandchild process is still running after the test run
+E           assert False
+E            +  where False = _gone_within(5068)
+
+tests\test_cr10_jobs.py:83: AssertionError
+_______________ test_sandbox_normal_finish_leaves_no_grandchild _______________
+
+tmp_path = WindowsPath('C:/Users/Fred/AppData/Local/Temp/pytest-of-Fred/pytest-3022/test_sandbox_normal_finish_lea0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002CD79E05EB0>
+
+    def test_sandbox_normal_finish_leaves_no_grandchild(tmp_path, monkeypatch):
+        _boxed(monkeypatch)
+>       ok, _ = _check(tmp_path, "exit", 30)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_cr10_jobs.py:109: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+tmp_path = WindowsPath('C:/Users/Fred/AppData/Local/Temp/pytest-of-Fred/pytest-3022/test_sandbox_normal_finish_lea0')
+mode = 'exit', timeout = 30
+
+    def _check(tmp_path, mode, timeout):
+        cmd, pidfile = _command(tmp_path, mode)
+        ok, out = testrun.run(cmd, tmp_path, timeout=timeout)
+        pid = int(pidfile.read_text())
+        try:
+>           assert _gone_within(pid), "a grandchild process is still running after the test run"
+E           AssertionError: a grandchild process is still running after the test run
+E           assert False
+E            +  where False = _gone_within(13388)
+
+tests\test_cr10_jobs.py:83: AssertionError
+_____________ test_default_is_20_minutes_and_short_runs_keep_300 ______________
+
+    def test_default_is_20_minutes_and_short_runs_keep_300():
+>       assert settings.load()["full_test_timeout_min"] == 20
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'full_test_timeout_min'
+
+tests\test_cr10_limit.py:17: KeyError
+______________ test_full_timeout_follows_setting_and_is_clamped _______________
+
+    def test_full_timeout_follows_setting_and_is_clamped():
+        settings.save({"full_test_timeout_min": 30})
+>       assert testrun.full_timeout() == 1800
+               ^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'app.testrun' has no attribute 'full_timeout'
+
+tests\test_cr10_limit.py:24: AttributeError
+________________ test_run_tests_scope_all_uses_the_full_limit _________________
+
+env = <class 'test_cr10_limit.E'>
+
+    def test_run_tests_scope_all_uses_the_full_limit(env):
+        env.call("run_tests", {"test_command": "python -m pytest -q", "scope": "all"})
+>       assert env.seen == [7 * 60]
+E       assert [300] == [420]
+E         
+E         At index 0 diff: 300 != 420
+E         Use -v to get more diff
+
+tests\test_cr10_limit.py:56: AssertionError
+__________________ test_commit_iteration_uses_the_full_limit __________________
+
+env = <class 'test_cr10_limit.E'>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002CD778B86E0>
+
+    def test_commit_iteration_uses_the_full_limit(env, monkeypatch):
+        got = []
+        monkeypatch.setattr(iterations, "run_tests", lambda cmd, cwd, timeout=300, label="tests": (
+            got.append(timeout) or (False, "boom")))
+        monkeypatch.setattr(iterations, "load", lambda slug: [{"n": 1, "name": "x", "status": "building"}])
+        monkeypatch.setattr(iterations, "_save", lambda *a, **k: None)
+        iterations.commit(env.slug, 1, "s", "python -m pytest -q")
+>       assert got and got[0] == 7 * 60
+E       assert ([300] and 300 == (7 * 60))
+
+tests\test_cr10_limit.py:71: AssertionError
+_______________ test_timeout_message_tells_the_agent_what_to_do _______________
+
+tmp_path = WindowsPath('C:/Users/Fred/AppData/Local/Temp/pytest-of-Fred/pytest-3022/test_timeout_message_tells_the0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002CD79EA6750>
+
+    def test_timeout_message_tells_the_agent_what_to_do(tmp_path, monkeypatch):
+        real = settings.load()
+        monkeypatch.setattr(settings, "load", lambda: {**real, "tests_hidden_desktop": False})
+        from app import sandbox
+        monkeypatch.setattr(sandbox, "enabled", lambda: False)
+        ok, out = testrun.run(f'"{sys.executable}" -c "import time; time.sleep(20)"', tmp_path, timeout=2)
+        assert ok is False
+>       assert "Do not run the tests from a shell" in out
+E       AssertionError: assert 'Do not run the tests from a shell' in 'Tests timed out after 2 s.'
+
+tests\test_cr10_limit.py:81: AssertionError
+_____________ test_setting_saved_by_route_and_bad_values_refused ______________
+
+    def test_setting_saved_by_route_and_bad_values_refused():
+        app, httpd, call = _serve()
+        try:
+            assert call("POST", "/api/settings", {"full_test_timeout_min": 45})[0] == 200
+>           assert settings.load()["full_test_timeout_min"] == 45
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           KeyError: 'full_test_timeout_min'
+
+tests\test_cr10_limit.py:104: KeyError
+=========================== short test summary info ===========================
+FAILED tests/test_cr10_jobs.py::test_fallback_normal_finish_leaves_no_grandchild
+FAILED tests/test_cr10_jobs.py::test_sandbox_normal_finish_leaves_no_grandchild
+FAILED tests/test_cr10_limit.py::test_default_is_20_minutes_and_short_runs_keep_300
+FAILED tests/test_cr10_limit.py::test_full_timeout_follows_setting_and_is_clamped
+FAILED tests/test_cr10_limit.py::test_run_tests_scope_all_uses_the_full_limit
+FAILED tests/test_cr10_limit.py::test_commit_iteration_uses_the_full_limit - ...
+FAILED tests/test_cr10_limit.py::test_timeout_message_tells_the_agent_what_to_do
+FAILED tests/test_cr10_limit.py::test_setting_saved_by_route_and_bad_values_refused
+8 failed, 3 passed in 153.18s (0:02:33)

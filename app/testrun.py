@@ -20,6 +20,17 @@ LOG_DIR = Path("reports") / "test-logs"
 KEEP_LOGS = 20
 SKIP_DIRS = {".git", ".aiteam", ".venv", "venv", "env", "node_modules", "__pycache__", "build", "dist", ".pytest_cache"}
 NO_WINDOW = 0x08000000 if paths.IS_WINDOWS else 0
+SHORT_TIMEOUT = 300   # runs while building
+TIMEOUT_HINT = (" Do not run the tests from a shell: use the run_tests tool, which stops every test process when the "
+                "run ends. If the suite is simply long, ask the user to raise the time limit in Settings.")
+
+
+def full_timeout() -> int:
+    """Seconds allowed for a full test run (setting 'full_test_timeout_min', 5..240 minutes, default 20)."""
+    v = settings.load().get("full_test_timeout_min", 20)
+    if isinstance(v, bool) or not isinstance(v, int):
+        v = 20
+    return max(5, min(240, v)) * 60
 
 
 def run(command: str, cwd: Path, timeout: int = 300) -> tuple[bool, str]:
@@ -40,13 +51,16 @@ def run(command: str, cwd: Path, timeout: int = 300) -> tuple[bool, str]:
     with subprocess.Popen(command, cwd=str(cwd), shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                           env=env, creationflags=NO_WINDOW, encoding="utf-8", errors="replace") as p:
         procmem.register_folder(cwd, p.pid, "tests")
+        job = winhelpers.KillJob(p.pid)   # CR-10
         try:
             out, err = p.communicate(timeout=timeout)
             return p.returncode == 0, (out or "") + (err or "")
         except subprocess.TimeoutExpired:
-            p.kill()
-            return False, f"Tests timed out after {timeout} s."
+            job.kill()
+            p.communicate()
+            return False, f"Tests timed out after {timeout} s." + TIMEOUT_HINT
         finally:
+            job.close()
             procmem.forget(p.pid)
 
 
@@ -60,14 +74,17 @@ def _run_boxed(command: str, cwd: Path, env: dict, timeout: int, hidden_desktop:
         sandbox.note_unprotected(cwd, str(e))
         return False, ("The tests were not run: the safe box (sandbox) could not be started, and the sandbox is on. "
                        "Fix the sandbox or turn it off in the settings.")
+    job = winhelpers.KillJob(getattr(proc, "pid", 0))   # CR-10
     procmem.register_folder(cwd, getattr(proc, "pid", 0), "tests")
     try:
         out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
+        job.kill()
         proc.kill()
         out, err = proc.communicate()
-        return False, (out or "") + (err or "") + f"\nTests timed out after {timeout} s."
+        return False, (out or "") + (err or "") + f"\nTests timed out after {timeout} s." + TIMEOUT_HINT
     finally:
+        job.close()
         procmem.forget(getattr(proc, "pid", 0))
     return proc.returncode == 0, (out or "") + (err or "")
 
