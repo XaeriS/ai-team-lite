@@ -6,7 +6,9 @@ import shutil
 import sys
 from pathlib import Path
 
-APP_NAME = "AI Team Lite"
+from app import identity
+
+APP_NAME = identity.APP_NAME
 IS_WINDOWS = sys.platform == "win32"
 
 
@@ -28,7 +30,7 @@ def data_dir() -> Path:
 
 def default_workspace() -> Path:
     docs = Path.home() / "Documents"
-    return (docs if docs.exists() else Path.home()) / "AI Team Lite Projects"
+    return (docs if docs.exists() else Path.home()) / f"{APP_NAME} Projects"
 
 
 def bundled_python() -> Path:

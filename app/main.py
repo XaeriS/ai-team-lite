@@ -17,9 +17,9 @@ if __package__ in (None, ""):  # started as a script: make "app" importable
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     __package__ = "app"
 
-from app import __version__, paths  # noqa: E402
+from app import __version__, identity, paths  # noqa: E402
 
-INSTANCE_PORT = 47824  # AI Team (expert) uses 47823: both can run side by side
+INSTANCE_PORT = identity.INSTANCE_PORT  # 1.x, 2.0 preview and AI Team (expert) can run side by side
 
 
 def _setup_logging() -> None:
@@ -111,8 +111,8 @@ class Tray:
             import pystray
             menu = pystray.Menu(pystray.MenuItem("Open AI Team Lite", lambda *_: self.bridge.show(), default=True),
                                 pystray.MenuItem("Quit AI Team Lite", lambda *_: self.bridge.quit()))
-            self.icon = pystray.Icon("AI Team Lite", self._image(),
-                                     self.status[1] if self.status else "AI Team Lite", menu)
+            self.icon = pystray.Icon(paths.APP_NAME, self._image(),
+                                     self.status[1] if self.status else paths.APP_NAME, menu)
             self.icon.run_detached()
             return True
         except Exception:  # noqa: BLE001  (no tray available: fall back to a normal close)

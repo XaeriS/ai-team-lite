@@ -9,6 +9,8 @@ import logging
 import sys
 from typing import Callable
 
+from app.identity import APP_NAME
+
 ORANGE_STATES = ("needs you", "release")
 GREEN_STATES = ("working", "waiting", "limit")
 RGB = {"orange": (242, 140, 40), "green": (46, 170, 90), "grey": (140, 144, 150)}
@@ -31,10 +33,10 @@ def _projects(n: int) -> str:
 def tooltip_for(states: list[str]) -> str:
     colour = colour_for(states)
     if colour == "orange":
-        return f"AI Team Lite: {_projects(sum(s in ORANGE_STATES for s in states))} waiting for you"
+        return f"{APP_NAME}: {_projects(sum(s in ORANGE_STATES for s in states))} waiting for you"
     if colour == "green":
-        return f"AI Team Lite: {_projects(sum(s in GREEN_STATES for s in states))} working"
-    return "AI Team Lite: nothing running"
+        return f"{APP_NAME}: {_projects(sum(s in GREEN_STATES for s in states))} working"
+    return f"{APP_NAME}: nothing running"
 
 
 def flash_decision(colour: str, window_in_front: bool, enabled: bool, flashing: bool) -> str:

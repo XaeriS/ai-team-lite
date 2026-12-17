@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import paths
+from . import identity, paths
 
 NO_WINDOW = 0x08000000 if paths.IS_WINDOWS else 0
 NEW_CONSOLE = 0x00000010 if paths.IS_WINDOWS else 0
@@ -65,7 +65,7 @@ def hide_engine_console(force: bool = False) -> bool:
     return True
 
 
-TEST_DESKTOP = "AITeamLiteTests"
+TEST_DESKTOP = identity.TEST_DESKTOP
 
 
 class KillJob:

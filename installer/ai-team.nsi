@@ -8,14 +8,20 @@ Unicode true
 !ifndef VERSION
   !define VERSION "0.1.0"
 !endif
-!define APPNAME "AI Team Lite"
-!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AITeamLite"
+; Identity comes from app/identity.py (build.sh passes it); these defaults must match it (a test checks).
+!ifndef APPNAME
+  !define APPNAME "AI Team Lite 2 Preview"
+!endif
+!ifndef REGKEY
+  !define REGKEY "AITeamLite2Preview"
+!endif
+!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${REGKEY}"
 !define WEBVIEW2 "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
 Name "${APPNAME}"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\${APPNAME}"
-InstallDirRegKey HKCU "Software\AITeamLite" "InstallDir"
+InstallDirRegKey HKCU "Software\${REGKEY}" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
@@ -109,7 +115,7 @@ Function .onInit
   ${If} ${FileExists} "$APPDATA\${APPNAME}\*.*"
     StrCpy $HasPrevious "1"
   ${EndIf}
-  ReadRegStr $0 HKCU "Software\AITeamLite" "InstallDir"
+  ReadRegStr $0 HKCU "Software\${REGKEY}" "InstallDir"
   ${If} $0 != ""
     StrCpy $HasPrevious "1"
   ${EndIf}
@@ -238,7 +244,7 @@ Section "Install"
   ${EndIf}
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  WriteRegStr HKCU "Software\AITeamLite" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "Software\${REGKEY}" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayName" "${APPNAME}"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTKEY}" "Publisher" "AI Team Lite"
@@ -292,7 +298,7 @@ Section "Uninstall"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "${UNINSTKEY}"
-  DeleteRegKey HKCU "Software\AITeamLite"
+  DeleteRegKey HKCU "Software\${REGKEY}"
   ${If} $ResetFlag == "1"
     MessageBox MB_OK "AI Team Lite was removed, along with its settings, saved keys and sign-in. Your project folders were kept." /SD IDOK
   ${Else}

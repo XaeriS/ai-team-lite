@@ -2,6 +2,11 @@
 
 Each version is on the [Releases page](https://github.com/XaeriS/ai-team-lite/releases) with its installer.
 
+## 2.0.0 (preview, in progress)
+See V2_PLAN.md. Built step by step; not released yet.
+- **Runs beside 1.x.** The preview is called "AI Team Lite 2 Preview": its own window, data folder, Claude sign-in,
+  saved keys, Start menu entry and uninstaller, so 1.x keeps working untouched while 2.0 is built.
+
 ## 1.6.7 (2026-12-07)
 - **Less memory in the tray.** With "keep running in the tray" on, closing the window now frees it; "Open" in the tray
   (or starting the app again) rebuilds it with your project, chat and draft. On the test PC about 458 MB open came

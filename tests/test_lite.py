@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 
-from app import main, paths, secrets_store, settings, tooling
+from app import identity, main, paths, secrets_store, settings, tooling
 from app import engine as engine_mod
 from app.events import EventHub
 from fakeclaude import FakeClient
@@ -14,13 +14,13 @@ def test_separate_identity(monkeypatch, tmp_path):
     monkeypatch.delenv("AITEAM_HOME", raising=False)
     monkeypatch.setattr(paths, "IS_WINDOWS", True)
     monkeypatch.setenv("APPDATA", str(tmp_path))
-    assert paths.data_dir() == tmp_path / "AI Team Lite"            # AI Team uses %APPDATA%\AI Team
-    assert secrets_store.SERVICE == "AI Team Lite"                   # its own entries in Credential Manager
+    assert paths.data_dir() == tmp_path / identity.APP_NAME         # AI Team uses %APPDATA%\AI Team
+    assert secrets_store.SERVICE == identity.APP_NAME                # its own entries in Credential Manager
     assert main.INSTANCE_PORT != 47823                               # both apps can run at the same time
     nsi = (ROOT / "installer" / "ai-team.nsi").read_text(encoding="utf-8")
-    assert '!define APPNAME "AI Team Lite"' in nsi and "Software\\AITeamLite" in nsi and "Uninstall\\AITeamLite" in nsi
-    assert not re.search(r"Software\\AITeam(?!Lite)", nsi)
-    assert "AI-Team-Lite-Setup" in (ROOT / "installer" / "build.sh").read_text(encoding="utf-8")
+    assert "Software\\${REGKEY}" in nsi and "Uninstall\\${REGKEY}" in nsi
+    assert not re.search(r"Software\\AITeam", nsi)                   # every key goes through REGKEY
+    assert "-Setup-$VERSION.exe" in (ROOT / "installer" / "build.sh").read_text(encoding="utf-8")
 
 
 def test_expert_features_are_gone(isolated):
