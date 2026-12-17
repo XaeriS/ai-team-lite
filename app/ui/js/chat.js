@@ -547,6 +547,7 @@ function connect() {
   if (es) es.close();
   es = new EventSource(`/api/stream?token=${TOKEN}&since=${lastSeq}`);
   es.onmessage = m => { const ev = JSON.parse(m.data); lastSeq = Math.max(lastSeq, ev.seq); onEvent(ev); };
+  es.onopen = () => { loadState().catch(() => {}); if (cur && cur !== 'setup' && typeof refreshView === 'function') refreshView(); };   // CR-11: re-read after a reconnect
   es.onerror = () => { es.close(); setTimeout(connect, 2000); };
 }
 let docTimer = null;

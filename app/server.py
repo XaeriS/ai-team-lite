@@ -106,7 +106,8 @@ class App:
             "features_new": sum(1 for i in features.load() if i.get("status") == "new"),
             "projects": [{"slug": p["slug"], "name": p["name"], "phase": p.get("phase", "discover"),
                           "busy": self.engine.is_busy(p["slug"]), "paused": bool(p.get("paused")),
-                          "state": self.engine.project_state(p["slug"], p), "hidden": bool(p.get("hidden")),
+                          "state": self.engine.project_state(p["slug"], p),
+                          "detail": self.engine.project_detail_state(p["slug"], p), "hidden": bool(p.get("hidden")),
                           "existing": bool(p.get("existing_folder")),
                           "launch": engine_mod.launch_info(p["slug"], p),
                           "priority": p.get("priority", "normal"), "progress": iterations.progress(p["slug"]),
@@ -134,7 +135,8 @@ class App:
         full = self._history(slug)
         start = max(0, len(full) - HISTORY_WINDOW)          # L59: only the latest part of a long chat is sent
         history = [ev for ev in full[:start] if ev.get("status") == "pending"] + full[start:]
-        p = {**p, "folder": str(projects.project_dir(slug)), "state": self.engine.project_state(slug, p)}
+        p = {**p, "folder": str(projects.project_dir(slug)), "state": self.engine.project_state(slug, p),
+             "detail": self.engine.project_detail_state(slug, p)}
         p["launch"] = engine_mod.launch_info(slug, p)
         p["estimate"] = iterations.cost_estimate(slug)
         p["sandbox_warning"] = sandbox.sandbox_status(projects.project_dir(slug))["warning"]   # H-3

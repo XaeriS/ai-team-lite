@@ -97,10 +97,14 @@ function renderTeam() {
     ${teamSel === r.name && (r.recent || []).length ? `<ul class="hint" style="margin:4px 0;padding-left:18px">${r.recent.map(a => `<li>${esc(a.text)} · ${ago(a.time)}</li>`).join('')}</ul>` : ''}</div></div>`).join('');
   const prot = view.project.sandbox_warning ? `<div class="what sc-warn" role="note"><b>⚠ Not protected:</b> ${esc(view.project.sandbox_warning)}</div>` : '';
   p.innerHTML = `${prot}${svg}<div class="legend" style="margin:6px 0 4px"><span><i style="background:#868e96"></i>idle</span><span><i style="background:#2f9e44"></i>working</span><span><i style="background:#f59f00"></i>has a question</span></div>
-    <div class="hint">Live; re-checked every 5 minutes (last check ${new Date(teamChecked).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}). Click a member to see its recent activity.</div><div class="tlist">${list}</div>`;
+    <div class="hint" style="display:flex;gap:6px;align-items:center">Project: ${stateHtml(liveState(view.project))} Live; last check ${new Date(teamChecked).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}. Click a member to see its recent activity.</div><div class="tlist">${list}</div>`;
   p.querySelectorAll('[data-n]').forEach(e => e.onclick = () => { teamSel = teamSel === e.dataset.n ? null : e.dataset.n; renderTeam(); });
 }
-setInterval(async () => { if (cur && cur !== 'setup') { try { view.team = (await api(`/api/projects/${cur}/team`)).team; teamChecked = Date.now(); if (tab === 'team') renderTeam(); } catch (e) {} } }, 5 * 60 * 1000);
+let lastTeamJson = '';
+async function pollTeam() {   // CR-11: re-read the team along with every project's status
+  if (cur && cur !== 'setup' && view) { try { const t = (await api(`/api/projects/${cur}/team`)).team, j = JSON.stringify(t); teamChecked = Date.now(); if (j !== lastTeamJson) { lastTeamJson = j; view.team = t; if (tab === 'team') renderTeam(); } } catch (e) {} }
+}
+setInterval(() => { loadState().catch(() => {}); pollTeam(); }, 12000);   // both skip the redraw when nothing changed
 
 /* ------------------------------------------------------------------ code changes between iterations (item 45) */
 async function openDiagram(slug, id, which, title) {

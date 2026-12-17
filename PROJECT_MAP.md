@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 67 file(s) in `reports`, `tests`
+**Tests:** 71 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -84,7 +84,7 @@
 | `app/timeline.py` | ---------------------------------------------------------------------------- recording |
 | `app/tooling.py` | Programs the team may need on the PC: Ollama (local brains for the council) and Archify (diagrams). |
 | `app/tools.py` | Tools that Fred and the workers can call besides the built-in ones (files, shell, web). |
-| `app/tools_building.py` |  |
+| `app/tools_building.py` | Tools for building and proving it: iterations, tasks, tests, commits, screenshots, launching, diagrams, reviews, clean-up, lessons. |
 | `app/tools_common.py` | Small helpers and texts shared by the team's tools: answers, test results, diagrams, decisions (L46). |
 | `app/tools_delivery.py` | Tools for delivering a finished project (L52b-d): a real Windows installer, automatic tests on GitHub, and a |
 | `app/tools_planning.py` |  |
@@ -117,6 +117,7 @@
 | `reports/L47-probe-results.json` | data / settings file |
 | `reports/L47-sandbox-options.md` | L47: keeping the team's commands in a box (REQ-22) |
 | `reports/QUALITY.md` | Quality of this version |
+| `reports/REVIEW.md` | Must fix |
 | `reports/SECURITY_REVIEW.md` | Security review: update of 2026-12-07 (changes since release 1.6.6) |
 | `reports/test_results.json` | data / settings file |
 | `reports/TOKEN_SAVINGS.md` | Token savings for AI Team Lite |
@@ -154,8 +155,10 @@
 | `tests/test_l73_statusicon.py` | ------------------------------------------------------------------ colour |
 | `tests/test_lite.py` | AI Team Lite: a separate app from AI Team (own data, keys, sign-in, install, instance) with the expert features removed. |
 | `tests/test_package_pins.py` | Dependency pins and Dependabot setup (requirements files, .github/dependabot.yml). |
+| `tests/test_phase_label_cr11.py` | CR-11 / L60: the review phase shows "New version check" for every working kind. Runs the real |
 | `tests/test_procmem.py` | CR-9 (memory per project): app/procmem.py. |
 | `tests/test_procmem_route.py` | CR-9: GET /api/memory. Interface the tests expect: the route answers |
+| `tests/test_project_state_cr11.py` | CR-11: the status always matches the real work (server side: Engine.project_detail_state). |
 | `tests/test_release_version.py` | Release version check: the version numbers agree and the 1.6.4 changelog section is kept. |
 | `tests/test_sandbox.py` | REQ-22: the team's commands run inside a Windows AppContainer (the "sandbox"). Written BEFORE the code |
 | `tests/test_sandbox_engine.py` |  |
@@ -173,6 +176,8 @@
 | `tests/test_sec_state.py` | M-1: "the plan is approved" and the saved Launch command must not be believed just because a file inside the |
 | `tests/test_sec_tests_cmd.py` | H-2: run_tests / commit_iteration run only a plain test runner (python -m pytest, pytest, npm test ...), and |
 | `tests/test_server.py` | projects cannot be created before setup is finished |
+| `tests/test_status_poll_cr11.py` | CR-11: the window re-reads the state of all projects on a timer and after the live stream reconnects. |
+| `tests/test_status_single_source_cr11.py` | CR-11: sidebar, header and Team panel get the status from ONE shared helper; the Team panel is not 5-minute-only. |
 | `tests/test_tokens_a.py` | ------------------------------------------------------------------ A1: one row per run from the final result |
 | `tests/test_tokens_b.py` | CR-7 step B (change of REQ-14): per-worker limits. |
 | `tests/test_traceability.py` | Traceability: every requirement (REQ-1..REQ-21) is mapped to tests, or listed as unproven with a reason. |

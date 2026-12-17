@@ -197,9 +197,10 @@ table.dec{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}table.
 table.dec th{font-size:12px;color:var(--mute);font-weight:600}
 .state{font-size:11.5px;padding:2px 8px;border-radius:99px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;background:var(--code);color:var(--mute)}
 .state::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
-.state.working{background:var(--okbg);color:var(--ok)}.state.needs{background:var(--warnbg);color:var(--warn)}
+.state.working,.state.planning,.state.developing,.state.testing,.state.reviewing{background:var(--okbg);color:var(--ok)}.state.needs{background:var(--warnbg);color:var(--warn)}
 .state.paused,.state.limit{background:var(--badbg);color:var(--bad)}.state.waiting{background:var(--accent-soft);color:var(--accent)}
 .state.release{background:var(--warnbg);color:var(--warn)}
+.state.completed{background:var(--accent-soft);color:var(--mute)}
 #plist .sub{font-size:11.5px;color:var(--mute)}#plist .nmw{min-width:0;display:flex;flex-direction:column}
 #plist li.hid .nm{color:var(--mute);font-style:italic}
 #plist li.broken .nm{color:var(--bad)}

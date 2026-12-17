@@ -71,17 +71,31 @@ async function loadState() {
   if (typeof draftPrune === 'function') draftPrune(S.projects.map(p => p.slug));
   if (S.version) $('appVersion').textContent = 'v' + S.version;   // L35
   $('onboard').hidden = S.has_api_key;
-  const ul = $('plist'); ul.innerHTML = '';
+  const ul = $('plist');
+  // the 12 s timer must not redraw (and drop hover/focus) when nothing in the list changed
+  const listKey = JSON.stringify([S.projects, S.broken, S.setup_complete, cur, showHidden]);
+  if (listKey !== lastListKey || !ul.children.length) { lastListKey = listKey; renderPlist(ul); }
+  renderMeter(); renderCost(view?.project); updateStateP();
+  const nb = S.projects.filter(p => p.busy).length; $('workCount').textContent = nb ? `${nb} working` : ''; $('workCount').className = 'pill ok'; $('workCount').hidden = !nb;
+  const fn = S.can_manage_features ? (S.features_new || 0) : 0; $('featCount').textContent = fn ? `${fn} new` : ''; $('featCount').className = 'pill warn'; $('featCount').hidden = !fn;
+  $('newBtn').disabled = !S.setup_complete;
+  $('newBtn').title = S.setup_complete ? '' : 'Finish the first-time setup with Fred first';
+  if (!lastSeq) lastSeq = S.seq;
+  return S;
+}
+let lastListKey = '';
+function renderPlist(ul) {
+  ul.innerHTML = '';
   if (!S.setup_complete) {
     const li = document.createElement('li'); li.className = cur === 'setup' ? 'sel' : '';
-    li.innerHTML = '<span class="nm">⚙ First-time setup</span><span class="pill warn">to do</span>'; li.onclick = () => open('setup'); ul.appendChild(li);
+    li.insertAdjacentHTML('beforeend', '<span class="nm">⚙ First-time setup</span><span class="pill warn">to do</span>'); li.onclick = () => open('setup'); ul.appendChild(li);
   }
   const nHidden = S.projects.filter(p => p.hidden).length;
   if (!nHidden) showHidden = false;
   S.projects.filter(p => showHidden || !p.hidden || p.slug === cur).forEach(p => {
     const li = document.createElement('li'); li.className = (p.slug === cur ? 'sel ' : '') + (p.hidden ? 'hid' : '');
-    const sub = p.phase === 'execute' && p.progress && p.progress.building ? 'Iteration ' + p.progress.current + '/' + p.progress.total : phaseLabel(p.phase, p.state);
-    li.innerHTML = `<span class="nmw"><span class="nm">${esc(p.name)}${p.hidden ? ' (hidden)' : ''}</span><span class="sub">${esc(sub)}</span></span>${stateHtml(p.state)}`;
+    const sub = p.phase === 'execute' && p.progress && p.progress.building ? 'Iteration ' + p.progress.current + '/' + p.progress.total : phaseLabel(p.phase, liveState(p));
+    li.innerHTML = `<span class="nmw"><span class="nm">${esc(p.name)}${p.hidden ? ' (hidden)' : ''}</span><span class="sub">${esc(sub)}</span></span>${stateHtml(liveState(p))}`;
     li.title = p.existing ? 'Started from an existing folder' : '';
     li.onclick = () => open(p.slug); ul.appendChild(li);
   });
@@ -91,13 +105,6 @@ async function loadState() {
     li.title = b.reason; li.onclick = () => openBroken(b); ul.appendChild(li);
   });
   $('hiddenBtn').hidden = !nHidden; $('hiddenBtn').textContent = showHidden ? `Hide hidden projects` : `Show hidden projects (${nHidden})`;
-  renderMeter(); renderCost(view?.project); updateStateP();
-  const nb = S.projects.filter(p => p.busy).length; $('workCount').textContent = nb ? `${nb} working` : ''; $('workCount').className = 'pill ok'; $('workCount').hidden = !nb;
-  const fn = S.can_manage_features ? (S.features_new || 0) : 0; $('featCount').textContent = fn ? `${fn} new` : ''; $('featCount').className = 'pill warn'; $('featCount').hidden = !fn;
-  $('newBtn').disabled = !S.setup_complete;
-  $('newBtn').title = S.setup_complete ? '' : 'Finish the first-time setup with Fred first';
-  if (!lastSeq) lastSeq = S.seq;
-  return S;
 }
 let showHidden = false, lsTimer = null;
 const softState = () => { clearTimeout(lsTimer); lsTimer = setTimeout(loadState, 300); };
@@ -107,14 +114,19 @@ function updateStateP() {
   sp.outerHTML = stateHtml(liveState(p)).replace('<span ', '<span id="stateP" ');
   if (p.phase === 'review') $('phase').textContent = phaseLabel(p.phase, liveState(p)) + iterLabel(view.progress, p.phase);   // L60
 }
-const liveState = p => ((S?.projects || []).find(x => x.slug === p.slug)?.state) || p.state || 'idle';
-const STATE_LABEL = {working: 'Working', 'needs you': 'Needs you', paused: 'Paused', limit: 'Usage limit', waiting: 'Waiting', release: 'Waiting for release', idle: 'Idle'};
-const stateHtml = st => { st = st || 'idle'; return `<span class="state ${esc(st.split(' ')[0])}" title="${esc(st === 'idle' ? 'Nothing is in progress right now' : st === 'needs you' ? 'Waiting for your answer in the chat' : STATE_LABEL[st])}">${esc(STATE_LABEL[st] || st)}</span>`; };
+// CR-11: the one place that decides the status shown in the sidebar, the header and the Team panel
+const liveState = p => {
+  const x = (S?.projects || []).find(y => y.slug === p.slug) || p, st = x.state || 'idle';
+  return (st === 'working' || st === 'idle') && x.detail ? x.detail : st;
+};
+const STATE_LABEL = {planning: 'Planning', developing: 'Developing', testing: 'Testing', reviewing: 'Reviewing', completed: 'Completed', working: 'Working', 'needs you': 'Needs you', paused: 'Paused', limit: 'Usage limit', waiting: 'Waiting', release: 'Waiting for release', idle: 'Idle'};
+const stateHtml = st => { st = st || 'idle'; return `<span class="state ${esc(st.split(' ')[0])}" title="${esc(st === 'idle' ? 'Nothing is in progress right now' : st === 'completed' ? 'All iterations are done' : st === 'needs you' ? 'Waiting for your answer in the chat' : STATE_LABEL[st])}">${esc(STATE_LABEL[st] || st)}</span>`; };
 const leadName = () => view?.project?.phase === 'architecture' ? 'Mat' : 'Fred';
 const iterLabel = (pr, phase) => pr && pr.total ? (phase === 'execute' && pr.building ? ` · iteration ${pr.current} of ${pr.total}` : ` · ${pr.done}/${pr.total} iterations done`) : '';
 // L60: after the last iteration the team may still be checking the new version (security review, fixes,
 // clean-up, quality check): say so while it works, and "Ready for your review" only once it waits for the user.
-const phaseLabel = (p, st) => p === 'review' ? (st === 'working' || st === 'limit' ? 'New version check' : 'Ready for your review')
+const BUSY_KINDS = ['working', 'planning', 'developing', 'testing', 'reviewing', 'limit'];
+const phaseLabel = (p, st) => p === 'review' ? (BUSY_KINDS.includes(st) ?'New version check' : 'Ready for your review')
   : ({discover: 'Requirements', architecture: 'Architecture', plan: 'Planning', execute: 'Building', setup: 'Setup'})[p] || p;
 
 let early = [];  // events of the project being opened that arrive while its history is loading

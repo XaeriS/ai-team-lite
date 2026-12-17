@@ -29,6 +29,19 @@ def _ideas_step(it: dict) -> str:
             "already in the requirements, plan or decision log.")
 
 
+async def _marked(session: "Session", fn, *args):
+    """Run a blocking test run while the project counts as 'testing' (CR-11)."""
+    eng = session.engine
+    mark = getattr(eng, "mark_tests_running", None)
+    if mark:
+        mark(session.slug)
+    try:
+        return await session.run_blocking(fn, *args)
+    finally:
+        if mark:
+            eng.unmark_tests_running(session.slug)
+
+
 def make(session: "Session") -> dict:
     slug = session.slug
 
@@ -67,7 +80,7 @@ def make(session: "Session") -> dict:
     async def record_red_tests(args):
         n = int(args.get("n") or 0)
         try:
-            red = await session.run_blocking(iterations.record_red, slug, n, str(args.get("test_command", "")))
+            red = await _marked(session, iterations.record_red, slug, n, str(args.get("test_command", "")))
         except ValueError as e:
             return text(str(e), True)
         if red["failed"]:
@@ -95,7 +108,7 @@ def make(session: "Session") -> dict:
         if not scope_all:
             cur = iterations.current(slug)
             cmd, note = await session.run_blocking(testrun.affected, folder, cmd, (cur or {}).get("started"))
-        ok, summary = await session.run_blocking(iterations.run_tests, cmd, folder,
+        ok, summary = await _marked(session, iterations.run_tests, cmd, folder,
                                                  testrun.full_timeout() if scope_all else testrun.SHORT_TIMEOUT,
                                                  "affected" if note != "all tests" else "all")
         return text(f"Ran {note}.\n{summary}", not ok)
@@ -109,7 +122,7 @@ def make(session: "Session") -> dict:
         if problems:
             return text("Not committed yet:\n- " + "\n- ".join(problems), True)
         try:
-            result = await session.run_blocking(iterations.commit, slug, n, args.get("summary", ""),
+            result = await _marked(session, iterations.commit, slug, n, args.get("summary", ""),
                                                 str(args.get("test_command", "")), str(args.get("light_cleanup", "")))
         except (ValueError, RuntimeError) as e:
             return text(str(e), True)

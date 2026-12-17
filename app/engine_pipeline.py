@@ -226,12 +226,48 @@ class PipelineMixin:
             return "limit"
         if any(s == slug for (_f, s, _k) in list(self.pending.values())):
             return "needs you"
-        if sess and (sess.busy or sess.background):
+        if (sess and (sess.busy or sess.background)) or self.tests_running.get(slug):
             return "working"
         if any(w["slug"] == slug for w in self.waiting):
             return "waiting"
         if p.get("waiting_release"):
             return "release"
+        return "idle"
+
+    def mark_tests_running(self, slug: str) -> None:
+        """A tool started a test run: the project counts as 'testing' until the matching unmark (CR-11)."""
+        with self._send_lock:
+            self.tests_running[slug] = self.tests_running.get(slug, 0) + 1
+
+    def unmark_tests_running(self, slug: str) -> None:
+        with self._send_lock:
+            left = self.tests_running.get(slug, 0) - 1
+            if left > 0:
+                self.tests_running[slug] = left
+            else:
+                self.tests_running.pop(slug, None)
+
+    def project_detail_state(self, slug: str, project: dict | None = None) -> str:
+        """planning | developing | testing | reviewing | idle | paused | limit | completed (CR-11)."""
+        p = project if project is not None else (projects.load(slug) or {})
+        if p.get("paused"):
+            return "paused"
+        if slug in self.limit_timers:
+            return "limit"
+        if self.tests_running.get(slug):
+            return "testing"
+        sess = self.sessions.get(slug)
+        if sess and (sess.busy or sess.background):
+            team = sess.team_snapshot()
+            for role, kind in (("Tester", "testing"), ("Developer", "developing"), ("Reviewer", "reviewing")):
+                if any(r["name"] == role and r["status"] == "working" for r in team):
+                    return kind
+            return "planning"
+        its = p.get("iterations")
+        if its is None:
+            its = iterations.load(slug)
+        if p.get("phase") == "review" and its and all(i.get("status") == "done" for i in its):
+            return "completed"
         return "idle"
 
     def work_overview(self) -> list[dict]:
@@ -245,7 +281,7 @@ class PipelineMixin:
             busy_roles = [r for r in team if r["status"] in ("working", "question")]
             timer = self.limit_timers.get(slug)
             prog = iterations.progress(slug)
-            rows.append({"slug": slug, "name": p["name"], "phase": p.get("phase", ""), "state": state, "progress": prog,
+            rows.append({"slug": slug, "name": p["name"], "phase": p.get("phase", ""), "state": state, "detail": self.project_detail_state(slug, p), "progress": prog,
                          "priority": p.get("priority", "normal"), "since": sess.turn_started if sess else None,
                          "who": [{"name": r["name"], "status": r["status"], "task": r.get("task", ""),
                                   "last": r.get("last", "")} for r in busy_roles],

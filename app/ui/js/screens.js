@@ -6,11 +6,11 @@ let workTimer = null;
 async function renderWork() {
   const d = await api('/api/work');
   $('workSum').textContent = ` · ${d.running} of ${d.max_parallel} working slots in use`;
-  const stPill = s => `<span class="pill ${s === 'working' ? 'ok' : s === 'needs you' || s === 'limit' ? 'warn' : s === 'paused' ? 'bad' : ''}">${esc(s === 'limit' ? 'stopped: usage limit' : s)}</span>`;
+  const stPill = s => `<span class="pill ${BUSY_KINDS.includes(s) && s !== 'limit' ? 'ok' : s === 'needs you' || s === 'limit' ? 'warn' : s === 'paused' ? 'bad' : ''}">${esc(s === 'limit' ? 'stopped: usage limit' : (STATE_LABEL[s] || s))}</span>`;
   const since = s => s ? `since ${new Date(s * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}` : '';
   $('workBody').innerHTML = `<div class="qrow head"><div>Project</div><div>Status</div><div>Who is working on what</div><div>Priority</div><div></div></div>` +
-    (d.rows.length ? d.rows.map(r => `<div class="qrow" data-s="${esc(r.slug)}"><div><a href="#" data-open>${esc(r.name)}</a><div class="hint">${esc(phaseLabel(r.phase, r.state) + iterLabel(r.progress, r.phase))}</div></div>
-      <div>${stPill(r.state)}<div class="hint">${since(r.since)}${r.continue_at ? ' · continues ' + new Date(r.continue_at * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : ''}${r.queued ? ` · ${r.queued} message(s) waiting` : ''}</div></div>
+    (d.rows.length ? d.rows.map(r => `<div class="qrow" data-s="${esc(r.slug)}"><div><a href="#" data-open>${esc(r.name)}</a><div class="hint">${esc(phaseLabel(r.phase, liveState(r)) + iterLabel(r.progress, r.phase))}</div></div>
+      <div>${stPill(liveState(r))}<div class="hint">${since(r.since)}${r.continue_at ? ' · continues ' + new Date(r.continue_at * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : ''}${r.queued ? ` · ${r.queued} message(s) waiting` : ''}</div></div>
       <div>${r.who.length ? r.who.map(w => `<div><b>${esc(w.name)}</b>: ${esc(w.task || w.last || '')}</div>`).join('') : `<span class="hint">${r.pending.length ? 'Waiting for your answer in the chat' : 'Nobody'}</span>`}</div>
       <div><select data-prio><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select></div>
       <div class="row" style="flex-wrap:wrap">${r.state === 'paused' ? '<button type="button" data-act="resume">▶ Resume</button>' : '<button type="button" data-act="pause">⏸ Pause</button>'}<button type="button" data-act="restart" title="Start the current step again">↻ Restart</button></div></div>`).join('')
@@ -33,7 +33,7 @@ async function renderPipe() {
   $('pipeHint').innerHTML = `All approved features of all projects, in master-plan order (top first). ${d.auto ? 'When a project stops or waits for your answer, the next one here continues.' : 'The master plan does not continue projects by itself (Settings &gt; General).'} A project waiting for your answer does not use a working slot.`;
   const pill = st => `<span class="pill ${st === 'done' ? 'ok' : st === 'building' ? 'acc' : st === 'waiting for release' || st === 'waiting for your answer' ? 'warn' : st === 'stopped mid-way' ? 'bad' : ''}">${esc(st)}</span>`;
   $('pipeBody').innerHTML = d.projects.length ? d.projects.map((p, pi) => `<div class="pipe-proj" data-s="${esc(p.slug)}">
-    <div class="row" style="flex-wrap:wrap"><b style="font-size:14.5px"><a href="#" data-open>${esc(p.name)}</a></b>${stateHtml(p.state)}${p.approved ? '' : '<span class="pill warn">plan not approved yet</span>'}
+    <div class="row" style="flex-wrap:wrap"><b style="font-size:14.5px"><a href="#" data-open>${esc(p.name)}</a></b>${stateHtml(liveState(p))}${p.approved ? '' : '<span class="pill warn">plan not approved yet</span>'}
       <span class="sp"></span><button type="button" class="ghost" data-mv="-1" ${pi === 0 ? 'disabled' : ''} title="Move up in the master plan">↑</button><button type="button" class="ghost" data-mv="1" ${pi === d.projects.length - 1 ? 'disabled' : ''} title="Move down">↓</button>
       ${p.state === 'paused' ? '<button type="button" data-pact="resume">▶ Resume</button>' : '<button type="button" data-pact="pause">⏸ Pause</button>'}
       ${p.launch ? '<button type="button" class="primary" data-launch>▶ Launch</button>' : ''}</div>
