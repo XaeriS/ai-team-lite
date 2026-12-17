@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 66 file(s) in `reports`, `tests`
+**Tests:** 67 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -133,6 +133,7 @@
 | `tests/test_auth_reset.py` | defines test_cli_env_modes, test_ready_per_mode, test_status_parses_cli, test_engine_uses_subscription_env, test_reset_erases_app_data_but_not_projects |
 | `tests/test_checkpoints.py` | undo: everything is back, including the work that had not been saved |
 | `tests/test_core.py` | defines decide, test_policy_reading_always_allowed, test_policy_docs_allowed_code_needs_plan, test_policy_shell, test_policy_special_tools, test_project_create_and_inside … |
+| `tests/test_cr10_gaps.py` | ---- the sweep after every path of run() --------------------------------------------------------------------- |
 | `tests/test_cr10_guard.py` | CR-10 part 2: an agent's own shell command that runs pytest/unittest is refused and points to run_tests. |
 | `tests/test_cr10_jobs.py` | CR-10: no test process (pytest, its workers, grandchildren) is left running after a test run times out or ends, |
 | `tests/test_cr10_limit.py` | CR-10: the full-suite time limit is a setting (default 20 minutes), short runs keep 300 s, the timeout message |

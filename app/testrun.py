@@ -70,7 +70,7 @@ def sweep_leftover_workers(project_dir=None) -> list[int]:
             exe = _norm_exe(pr.get("exe"))
             if not isinstance(pid, int) or pid == os.getpid() or not ("xdist" in cmd or "execnet" in cmd):
                 continue
-            ours = exe == bundled or (exe == venv if venv else exe.endswith("/.venv/scripts/python.exe"))
+            ours = exe == bundled or exe == venv or exe.endswith("/.venv/scripts/python.exe")   # any project's .venv
             if not ours:
                 continue
             try:

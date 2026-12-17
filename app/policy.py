@@ -120,10 +120,22 @@ def is_test_command(command: str) -> bool:
     return bool(c.strip()) and not TEST_META.search(c) and bool(TEST_RUNNER.match(c)) and not is_risky(c)
 
 
+SHELL_WRAPPER = re.compile(
+    r"(?i)^\s*(?:\$env:\w+\s*=\s*\S+\s+|\w+=\S*\s+|nohup\s+|start\s+/b\s+|cmd(?:\.exe)?\s+/[ck]\s+|"
+    r"(?:powershell|pwsh)(?:\.exe)?\s+(?:-\w+\s+)*?-(?:command|c)\s+)")
+START_PROCESS_TEST = re.compile(r"(?i)^\s*start-process\b.*(?:-m\s+(?:pytest|unittest)\b|\bpytest(?:\.exe)?\b)")
+
+
 def test_runner_in_shell(command: str) -> str:
     """CR-10: an agent must not run pytest/unittest from its own shell. '' = fine, else the refusal text."""
     for seg in re.split(r"&&|\|\||[;&|\n]", command or ""):
-        if TEST_RUNNER.match(seg.strip().strip("()")):
+        seg = seg.strip().strip("()")
+        for _ in range(6):   # peel wrappers: VAR=x, nohup, cmd /c, powershell -Command "..."
+            peeled = SHELL_WRAPPER.sub("", seg, count=1).strip().strip("()\"'")
+            if peeled == seg:
+                break
+            seg = peeled
+        if TEST_RUNNER.match(seg) or START_PROCESS_TEST.search(seg):
             return ("Do not run tests from the shell: it can leave test processes running. "
                     "Use the run_tests tool instead (it stops every test process when the run ends).")
     return ""
