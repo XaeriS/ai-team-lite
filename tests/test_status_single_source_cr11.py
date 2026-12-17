@@ -16,7 +16,6 @@ def test_sidebar_header_and_team_panel_use_the_same_helper():
     team = re.search(r"function renderTeam\(\).*?\n}\n", side, re.S).group(0)
     for name, part in (("sidebar", sidebar), ("header", header), ("team panel", team)):
         assert "liveState(" in part or "stateHtml(" in part, f"{name} does not call the shared state helper"
-    helper = re.search(r"(?:const|function)\s+(\w*[sS]tate\w*)\b", team)
     assert re.search(r"liveState\(", sidebar) and re.search(r"liveState\(", header) and re.search(r"liveState\(", team), \
         "all three must read the state through liveState()"
 

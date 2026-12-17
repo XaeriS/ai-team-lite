@@ -6,7 +6,6 @@
 - the shell guard is applied to the Bash and PowerShell tools alike."""
 import asyncio
 import logging
-import os
 import subprocess
 import sys
 import time
@@ -195,7 +194,7 @@ def test_sweep_at_app_start_finds_any_projects_venv_worker(monkeypatch):
 
 def test_sweep_matches_exe_case_and_slash_insensitively(monkeypatch):
     exe = VENV_PY.replace("/", "\\").upper()
-    stopped = _fake(monkeypatch, [proc(701, exe, WORKER.format(exe=exe))])
+    _fake(monkeypatch, [proc(701, exe, WORKER.format(exe=exe))])
     assert testrun.sweep_leftover_workers(PROJECT) == [701]
 
 

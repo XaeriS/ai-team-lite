@@ -1,0 +1,36 @@
+$ .venv\Scripts\python -m pytest tests -q
+
+........................................................................ [  7%]
+........................................................................ [ 14%]
+................................s..s.................................... [ 22%]
+........................................................................ [ 29%]
+........................................................................ [ 36%]
+........................................................................ [ 44%]
+........................................................................ [ 51%]
+.......................................................................F [ 59%]
+........................................................................ [ 66%]
+..........................s............................................. [ 73%]
+........................................................................ [ 81%]
+........................................................................ [ 88%]
+...............................................................ss.s.s... [ 96%]
+..................................sssss                                  [100%]
+================================== FAILURES ===================================
+___________________ test_phone_card_shortens_a_long_command ___________________
+
+    def test_phone_card_shortens_a_long_command():
+        long_cmd = "python x.py " + "a" * 600
+        text, _ = _phone(_card("Bash", {"command": long_cmd}))
+        assert "python x.py" in text
+>       assert "a" * 300 not in text
+E       AssertionError: assert 'aaaaaaaaaaa...aaaaaaaaaaaa' not in '⏳ Demo: Fre...(high risk).'
+E         
+E         'aaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaaaaa' is contained here:
+E           aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+E           🔴 high risk: The app cannot explain it: it is too long to check part by part.
+E           
+E           This one needs you at the PC (high risk).
+
+tests\test_sec_phone_temp.py:47: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_sec_phone_temp.py::test_phone_card_shortens_a_long_command
+1 failed, 962 passed, 12 skipped in 325.81s (0:05:25)

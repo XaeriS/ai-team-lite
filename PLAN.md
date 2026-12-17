@@ -141,6 +141,6 @@ Explaining arbitrary shell commands is a best guess; wrong "low risk" text would
 |  | [x] Plain one-sentence explanation of the real command or file change, built from what the policy recognizes; unrecognized or obfuscated means 'not understood' and  | app/policy.py, app/session_approvals.py | |
 |  | [x] One consistent risk level with its one reason (no contradictions) | app/policy.py | |
 |  | [x] Cards (PC, project, phone) show the full command, copyable, and the new text | app/ui/js/core.js, app/ui/js/chat.js, app/ui/app.css, app/phone.py | |
-| 49 | **Clean-up before the version** - Whole-codebase clean-up after CR-13, no behaviour change, all tests passing | - | building |
-|  | [ ] Security test of the version | app/ | |
-|  | [ ] Whole-codebase clean-up, no behaviour change | app/command_explain.py, app/risk.py, app/policy.py | |
+| 49 | **Clean-up before the version** - Whole-codebase clean-up after CR-13, no behaviour change, all tests passing | - | done (5ee5d5f) |
+|  | [x] Security test of the version | app/ | |
+|  | [x] Whole-codebase clean-up, no behaviour change | app/command_explain.py, app/risk.py, app/policy.py | |

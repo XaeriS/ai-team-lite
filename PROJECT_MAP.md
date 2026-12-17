@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 77 file(s) in `reports`, `tests`
+**Tests:** 80 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -167,6 +167,9 @@
 | `tests/test_procmem_route.py` | CR-9: GET /api/memory. Interface the tests expect: the route answers |
 | `tests/test_project_state_cr11.py` | CR-11: the status always matches the real work (server side: Engine.project_detail_state). |
 | `tests/test_release_version.py` | Release version check: the version numbers agree and the 1.6.4 changelog section is kept. |
+| `tests/test_req11_work_moves.py` | REQ-11 (Work keeps moving): 3 minutes quiet -> a "still working" line; 5 minutes -> wake Fred, then restart the |
+| `tests/test_req19_delivery.py` | REQ-19 (Delivery): installer script (Start menu, icon, optional desktop shortcut, uninstaller, no admin), GitHub |
+| `tests/test_req4_prior_art.py` | REQ-4 (Prior-art check): the Scout's findings become a card and reports/PRIOR_ART.md with links. (The web search |
 | `tests/test_sandbox.py` | REQ-22: the team's commands run inside a Windows AppContainer (the "sandbox"). Written BEFORE the code |
 | `tests/test_sandbox_engine.py` |  |
 | `tests/test_sandbox_setting.py` | REQ-22: the setting that turns the sandbox on or off. Written BEFORE the code. |

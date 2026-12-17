@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from app import engine as engine_mod, projects
 from app.events import EventHub
-from fakeclaude import FakeClient, say
+from fakeclaude import FakeClient
 
 WORKING_KINDS = {"planning", "developing", "testing", "reviewing"}
 

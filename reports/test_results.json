@@ -337,5 +337,26 @@
   "status": "passed",
   "confirmed_in": 49,
   "iteration": 46
+ },
+ {
+  "time": 1797530437.876142,
+  "name": "tests/test_req4_prior_art.py (2 tests)",
+  "requirement": "REQ-4",
+  "details": "Findings make a card + PRIOR_ART.md with links; handoff blocked until check done. Web search itself not provable offline.",
+  "status": "passed"
+ },
+ {
+  "time": 1797530438.842282,
+  "name": "tests/test_req11_work_moves.py (4 tests)",
+  "requirement": "REQ-11",
+  "details": "3-min note, 5-min wake then restart then user, no nudge while a question waits, plan limit waits for reset.",
+  "status": "passed"
+ },
+ {
+  "time": 1797530439.732902,
+  "name": "tests/test_req19_delivery.py (5 tests)",
+  "requirement": "REQ-19",
+  "details": "Installer script contents, CI file, GitHub steps always ask, clean-up before push, release tool guards. Real installer build/GitHub upload not run.",
+  "status": "passed"
  }
 ]

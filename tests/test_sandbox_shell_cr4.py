@@ -333,6 +333,24 @@ def test_any_bash_on_path_is_a_candidate_after_the_git_ones_without_duplicates(w
     assert len(got) == 2 and _same(got[0], git_bash) and _same(got[1], other), got
 
 
+@windows_only
+def test_the_windows_wsl_launcher_is_never_a_candidate(world, monkeypatch):
+    # Windows' own bash.exe only starts WSL; testing it in the box pops a wsl.exe 0xC0000142 error dialog
+    tmp, _ = world
+    git_bash = _system_bash(tmp, monkeypatch)
+    win = tmp / "Windows"
+    local = tmp / "Local"
+    monkeypatch.setenv("SystemRoot", str(win))
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    sys32 = _path_bash(win / "System32")
+    alias = _path_bash(local / "Microsoft" / "WindowsApps")
+    other = _path_bash(tmp / "wsl")
+    monkeypatch.setenv("PATH", os.pathsep.join([str(tmp / "Program Files" / "Git" / "cmd"), str(sys32.parent),
+                                                str(alias.parent), str(tmp / "wsl")]))
+    got = sandbox.engine_shell_candidates()
+    assert len(got) == 2 and _same(got[0], git_bash) and _same(got[1], other), got
+
+
 def test_the_bash_on_path_is_really_tested(world, monkeypatch):
     tmp, proj = world
     other = _path_bash(tmp / "wsl")

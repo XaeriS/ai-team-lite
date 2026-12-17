@@ -429,9 +429,31 @@ def engine_shell_candidates() -> list[Path]:
     # every bash on PATH, after the Git ones (e.g. C:\Windows\System32ash.exe, the WSL launcher)
     for folder in _path_folders():
         other = shutil.which("bash", path=folder)
-        if other:
+        if other and not _is_wsl_launcher(Path(other)):   # Windows' own bash.exe only starts WSL: never tested
             add(Path(other))
     return found
+
+
+def _is_wsl_launcher(p: Path) -> bool:
+    """True for Windows' own bash.exe (System32 / SysWOW64, or the WindowsApps alias), which only starts WSL.
+    It is never the engine's Git Bash, and testing it inside the box crashes wsl.exe (0xC0000142) with a
+    Windows error pop-up each time."""
+    if sys.platform != "win32":
+        return False
+    roots = [Path(os.environ.get("SystemRoot", r"C:\Windows"))]
+    if os.environ.get("LOCALAPPDATA"):
+        roots.append(Path(os.environ["LOCALAPPDATA"]) / "Microsoft" / "WindowsApps")
+    try:
+        real = p.resolve()
+    except OSError:
+        real = p
+    for root in roots:
+        try:
+            real.relative_to(root.resolve())
+            return True
+        except (OSError, ValueError):
+            pass
+    return False
 
 
 class _ShellFailed(Exception):
