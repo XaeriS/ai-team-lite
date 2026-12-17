@@ -1,16 +1,16 @@
 ## Goal
-Add CR-12 (long steps show progress and are not interrupted) before the Clean-up, for 1.6.8.
+Add CR-13 (approval cards describe the exact change in plain words) before the version is cleaned up and released.
 
 ## What will be built
-- **Iteration 47 (new): CR-12.** A progress line while commit_iteration and test runs are in progress ("Running the tests, about 5 minutes", with elapsed time). Wake Fred up and the 5-minute nudge do not interrupt a running commit or test run; they say it is still running.
-- **Iteration 48: clean-up before the version** (was 47, unchanged).
-- Iterations 1-46 stay as they are (46 is committed as 9685f23).
+- **Iteration 48 (now): Clean-up.** The clean-up pass already started on iteration 47's code. I let it finish and keep its result, but I do NOT commit it yet.
+- **Iteration 49 (new): CR-13.** A plain one-sentence explanation of the real command or file change on every approval card (PC, project, phone), the full command shown and copyable, one consistent risk level with its reason, and an honest "cannot be explained, high risk" for obfuscated or very long commands.
+- **Then:** a short second clean-up of the files CR-13 changed, clean_leftovers, quality_check, and commit of 48 together with 49's clean-up.
 
 ## How it is tested
-Tests first from the CR-12 checks: the server reports an "in progress" step with its start time while a commit or test run is going; the wake-up and the nudge are refused or answered with "still running" while it runs; the window shows the progress line (source test plus a browser test for the line). Full suite before the commit. Screenshot of the progress line in the browser demo.
+Tests first from the CR-13 checks: for a set of sample commands (git status piped to Select-String, a copy outside the project, a plain file edit, an obfuscated one) the card text names the folder, files and effect, shows the full command, has one risk level that does not contradict its reason. Browser screenshot of the new card next to the old one.
 
 ## Risks
-Changing the wake-up behaviour must not hide a real hang. A hung run still ends at the 20-minute limit from iteration 44. The running app has old code, so you need to restart it before CR-12 works.
+Explaining arbitrary shell commands is a best guess; wrong "low risk" text would be worse than vague text. So the explanation is built from what the policy code already recognizes, and anything unrecognized is shown as "not understood" with high risk.
 
 ## Iterations
 | # | Iteration | Requirements | Status |
@@ -133,8 +133,9 @@ Changing the wake-up behaviour must not hide a real hang. A hung run still ends 
 |  | [x] Server: detailed project state from what really runs (planning/developing/testing/reviewing, idle, paused, limit, completed; tool-started test runs count as tes | app/engine_pipeline.py, app/tools_building.py, app/iterations.py, app/session.py | |
 |  | [x] Window: poll all projects every 10-15 s, re-read at once on reconnect | app/ui/js/core.js, app/ui/js/start.js | |
 |  | [x] Sidebar, header and Team panel read the same state value | app/ui/js/core.js, app/ui/js/side.js, app/ui/js/screens.js | |
-| 47 | **Long steps show progress and are not interrupted (CR-12)** - Progress line during commit/test runs; wake-up and nudge do not interrupt them | CR-12 | building |
-|  | [ ] Server: track the long step in progress (commit/test run) with its start time and expose it | app/engine_pipeline.py, app/tools_building.py, app/server.py | |
-|  | [ ] Wake-up and 5-minute nudge do not interrupt a running commit/test run | app/engine_watchdog.py, app/engine.py | |
-|  | [ ] Window: progress line with elapsed time | app/ui/js/side.js, app/ui/js/chat.js | |
-| 48 | **Clean-up before the version** - Whole-codebase clean-up, no behaviour change, all tests passing | - | planned |
+| 47 | **Long steps show progress and are not interrupted (CR-12)** - Progress line during commit/test runs; wake-up and nudge do not interrupt them | CR-12 | done (f478343) |
+|  | [x] Server: track the long step in progress (commit/test run) with its start time and expose it | app/engine_pipeline.py, app/tools_building.py, app/server.py | |
+|  | [x] Wake-up and 5-minute nudge do not interrupt a running commit/test run | app/engine_watchdog.py, app/engine.py | |
+|  | [x] Window: progress line with elapsed time | app/ui/js/side.js, app/ui/js/chat.js | |
+| 48 | **Approval cards describe the exact change in plain words (CR-13)** - Plain sentence, full command and consistent risk on every approval card | CR-13 | planned |
+| 49 | **Clean-up before the version** - Whole-codebase clean-up after CR-13, no behaviour change, all tests passing | - | planned |
