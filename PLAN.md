@@ -133,5 +133,8 @@ Changing the wake-up behaviour must not hide a real hang. A hung run still ends 
 |  | [x] Server: detailed project state from what really runs (planning/developing/testing/reviewing, idle, paused, limit, completed; tool-started test runs count as tes | app/engine_pipeline.py, app/tools_building.py, app/iterations.py, app/session.py | |
 |  | [x] Window: poll all projects every 10-15 s, re-read at once on reconnect | app/ui/js/core.js, app/ui/js/start.js | |
 |  | [x] Sidebar, header and Team panel read the same state value | app/ui/js/core.js, app/ui/js/side.js, app/ui/js/screens.js | |
-| 47 | **Long steps show progress and are not interrupted (CR-12)** - Progress line during commit/test runs; wake-up and nudge do not interrupt them | CR-12 | planned |
+| 47 | **Long steps show progress and are not interrupted (CR-12)** - Progress line during commit/test runs; wake-up and nudge do not interrupt them | CR-12 | building |
+|  | [ ] Server: track the long step in progress (commit/test run) with its start time and expose it | app/engine_pipeline.py, app/tools_building.py, app/server.py | |
+|  | [ ] Wake-up and 5-minute nudge do not interrupt a running commit/test run | app/engine_watchdog.py, app/engine.py | |
+|  | [ ] Window: progress line with elapsed time | app/ui/js/side.js, app/ui/js/chat.js | |
 | 48 | **Clean-up before the version** - Whole-codebase clean-up, no behaviour change, all tests passing | - | planned |

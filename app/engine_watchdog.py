@@ -43,6 +43,8 @@ class WatchdogMixin:
         if not working or self.waiting_user(slug) or slug in self.limit_timers or (projects.load(slug) or {}).get("paused"):
             self._watch_reset(sess, moving=False)
             return {"state": "idle" if not working else "waiting"}
+        if self.long_step(slug):   # CR-12: a long step (the full tests) is no sign of trouble: never nudge it
+            return {"state": "long step", "long_step": self.long_step(slug)}
         if w["since"] and sess.last_activity > w["since"]:
             self._watch_reset(sess, moving=True)   # it moved again since the last check
         quiet = now - sess.last_activity
@@ -106,6 +108,8 @@ class WatchdogMixin:
         return "restart" if no_progress_since(a["wake_at"]) else "wake"
 
     def _auto_wake(self, sess: "Session", minutes: int, workers: list[str], now: float) -> None:
+        if self.long_step(sess.slug):
+            return
         sess.auto_help["times"].append(now)
         sess.auto_help["wake_at"] = now
         note = self.wake_note(sess.slug, minutes, auto=True, stalled=workers)
@@ -156,6 +160,11 @@ class WatchdogMixin:
     def wake(self, slug: str) -> str:
         """The user pressed "Wake Fred up" (L8)."""
         sess = self.session(slug)
+        step = self.long_step(slug)
+        if step:   # CR-12: never interrupt a long step; just say it is still running
+            self.hub.publish(slug, {"type": "notice", "text": f"Still running: {step['label']}. Nothing was interrupted; "
+                                    "the result appears here when it finishes."})
+            return "running"
         minutes = int((time.time() - sess.last_activity) // 60)
         self._watch_reset(sess, moving=True)
         sess.last_activity = time.time()

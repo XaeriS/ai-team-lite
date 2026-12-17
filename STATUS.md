@@ -11,6 +11,8 @@ Iteration 41 (CR-9, not yet released): memory per project. app/procmem.py links 
 
 Iteration 46 (CR-11, not yet released): the status of a project now matches the real work. The server gives a detailed state (Planning, Developing, Testing, Reviewing, Idle, Paused, Usage limit, Completed) and counts test runs started by tools as Testing, even between turns. The window re-reads all projects every 12 s and at once when the connection comes back, and the sidebar, header, Work window and Team panel read the same value. Short labels ("Testing", "Needs you") are kept instead of the longer wording in CR-11. No screenshots yet: the tests check the code, not the rendered page.
 
+Iteration 47 (CR-12, not yet released): while a commit or test run is in progress, the header shows "Running the tests, up to N minutes" with the elapsed time. Wake Fred up and the 5-minute nudge no longer interrupt it: the chat says it is still running. A step that outlives the test limit by more than a minute stops counting as running, so a real hang is still caught. Not done: the step can clear early if the user presses Stop while the tests still run, and the server field has only a source-text test. You must restart the app for this to work.
+
 ## Technologies
 Python (about 12,000 lines in app/), Claude Agent SDK 0.2.165, pywebview (Edge WebView2) window, local Python
 server with a token and server-sent events, plain HTML/CSS/JS screens, keyring, faster-whisper (voice),

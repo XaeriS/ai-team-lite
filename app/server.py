@@ -111,6 +111,7 @@ class App:
                           "existing": bool(p.get("existing_folder")),
                           "launch": engine_mod.launch_info(p["slug"], p),
                           "priority": p.get("priority", "normal"), "progress": iterations.progress(p["slug"]),
+                          "long_step": self.engine.long_step(p["slug"]),
                           "memory_mb": memory.get(p["slug"])}
                          for p in projects.list_projects()],
             "max_parallel": int(s.get("max_parallel") or 2),
@@ -136,7 +137,7 @@ class App:
         start = max(0, len(full) - HISTORY_WINDOW)          # L59: only the latest part of a long chat is sent
         history = [ev for ev in full[:start] if ev.get("status") == "pending"] + full[start:]
         p = {**p, "folder": str(projects.project_dir(slug)), "state": self.engine.project_state(slug, p),
-             "detail": self.engine.project_detail_state(slug, p)}
+             "detail": self.engine.project_detail_state(slug, p), "long_step": self.engine.long_step(slug)}
         p["launch"] = engine_mod.launch_info(slug, p)
         p["estimate"] = iterations.cost_estimate(slug)
         p["sandbox_warning"] = sandbox.sandbox_status(projects.project_dir(slug))["warning"]   # H-3

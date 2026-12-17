@@ -108,7 +108,21 @@ function renderPlist(ul) {
 }
 let showHidden = false, lsTimer = null;
 const softState = () => { clearTimeout(lsTimer); lsTimer = setTimeout(loadState, 300); };
+// CR-12: a long step (the full test run, about 5 minutes) shows what is running and for how long
+function longStepLine(step, nowSeconds) {
+  if (!step) return '';
+  const s = Math.max(0, Math.floor(nowSeconds - step.started));
+  return `${step.label} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+function renderLongStep() {
+  const el = $('longStep'); if (!el) return;
+  const x = (S?.projects || []).find(y => y.slug === cur), step = (x && 'long_step' in x ? x.long_step : (view?.project?.slug === cur ? view.project.long_step : null)) || null;
+  const line = longStepLine(step, Date.now() / 1000);
+  el.innerHTML = line ? `⏳ ${esc(line)}` : ''; el.hidden = !line;
+}
+setInterval(renderLongStep, 1000);
 function updateStateP() {
+  renderLongStep();
   const p = view?.project, sp = $('stateP');
   if (!p || p.slug === 'setup') { sp.hidden = true; return; }
   sp.outerHTML = stateHtml(liveState(p)).replace('<span ', '<span id="stateP" ');

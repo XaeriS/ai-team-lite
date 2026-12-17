@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 71 file(s) in `reports`, `tests`
+**Tests:** 73 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -18,12 +18,12 @@
 | `app/checkpoints.py` |  |
 | `app/council.py` | anonymous peer review: shuffle, label A, B, C... |
 | `app/diagrams.py` | 'How it works' diagrams of a project (item 78), drawn with Archify by the team's diagrammer. |
-| `app/engine.py` | reached through this module by the server and the tests |
+| `app/engine.py` | The agent engine: one Claude Agent SDK session per conversation (setup or project). |
 | `app/engine_const.py` | Timings and names shared by the engine's files (L46). Tests change some of them here. |
 | `app/engine_limits.py` | Plan limits, an expired sign-in and an engine closed by Windows: wait, then continue on a fresh start (L25, L30, L37). |
 | `app/engine_pipeline.py` | The master plan across projects: order, what runs next, release, pause and resume, checkpoints, overviews. |
 | `app/engine_text.py` | Plain helpers of the engine: how a tool call, an approval or an error is put into words, what starts a |
-| `app/engine_watchdog.py` |  |
+| `app/engine_watchdog.py` | The watchdog: notices when nothing moves, says so, wakes Fred up or restarts the step (L8, L27). |
 | `app/events.py` | Event hub: everything the chat shows is an event. Events are pushed live to the window (SSE) and the |
 | `app/features.py` | Requested features and feedback (items 50, 51). |
 | `app/freshtests.py` | L64: after an iteration passes its full test run and is saved, the test results show that run, not the history. |
@@ -84,7 +84,7 @@
 | `app/timeline.py` | ---------------------------------------------------------------------------- recording |
 | `app/tooling.py` | Programs the team may need on the PC: Ollama (local brains for the council) and Archify (diagrams). |
 | `app/tools.py` | Tools that Fred and the workers can call besides the built-in ones (files, shell, web). |
-| `app/tools_building.py` | Tools for building and proving it: iterations, tasks, tests, commits, screenshots, launching, diagrams, reviews, clean-up, lessons. |
+| `app/tools_building.py` |  |
 | `app/tools_common.py` | Small helpers and texts shared by the team's tools: answers, test results, diagrams, decisions (L46). |
 | `app/tools_delivery.py` | Tools for delivering a finished project (L52b-d): a real Windows installer, automatic tests on GitHub, and a |
 | `app/tools_planning.py` |  |
@@ -154,6 +154,8 @@
 | `tests/test_l72_ideas.py` | REQ-30 (L72, CR-3): improvement ideas after each iteration. Written BEFORE the code (app/ideas.py, |
 | `tests/test_l73_statusicon.py` | ------------------------------------------------------------------ colour |
 | `tests/test_lite.py` | AI Team Lite: a separate app from AI Team (own data, keys, sign-in, install, instance) with the expert features removed. |
+| `tests/test_long_step_cr12.py` | CR-12: long steps (the full test run inside commit_iteration, test runs) show progress and are not interrupted |
+| `tests/test_long_step_ui_cr12.py` | CR-12 (window): while the project has a long step, a progress line shows its label and the elapsed time; it goes |
 | `tests/test_package_pins.py` | Dependency pins and Dependabot setup (requirements files, .github/dependabot.yml). |
 | `tests/test_phase_label_cr11.py` | CR-11 / L60: the review phase shows "New version check" for every working kind. Runs the real |
 | `tests/test_procmem.py` | CR-9 (memory per project): app/procmem.py. |

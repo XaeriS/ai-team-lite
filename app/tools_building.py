@@ -29,15 +29,24 @@ def _ideas_step(it: dict) -> str:
             "already in the requirements, plan or decision log.")
 
 
-async def _marked(session: "Session", fn, *args):
-    """Run a blocking test run while the project counts as 'testing' (CR-11)."""
+def _limit_text() -> str:
+    m = testrun.full_timeout() // 60
+    return f"up to {m // 60} hours" if m % 60 == 0 and m >= 120 else f"up to {m} minutes"
+
+
+async def _marked(session: "Session", fn, *args, label: str = ""):
+    """Run a blocking test run while the project counts as 'testing' (CR-11) and shows a long step (CR-12)."""
     eng = session.engine
+    label = label or f"Running the tests, {_limit_text()}"
     mark = getattr(eng, "mark_tests_running", None)
     if mark:
         mark(session.slug)
+    eng.begin_long_step(session.slug, label)
     try:
         return await session.run_blocking(fn, *args)
     finally:
+        session.last_activity = time.time()   # the watchdog counts quiet time from now, so no nudge fires at once
+        eng.end_long_step(session.slug)
         if mark:
             eng.unmark_tests_running(session.slug)
 
@@ -123,7 +132,8 @@ def make(session: "Session") -> dict:
             return text("Not committed yet:\n- " + "\n- ".join(problems), True)
         try:
             result = await _marked(session, iterations.commit, slug, n, args.get("summary", ""),
-                                                str(args.get("test_command", "")), str(args.get("light_cleanup", "")))
+                                                str(args.get("test_command", "")), str(args.get("light_cleanup", "")),
+                                   label=f"Running the tests and committing, {_limit_text()}")
         except (ValueError, RuntimeError) as e:
             return text(str(e), True)
         its = iterations.load(slug)

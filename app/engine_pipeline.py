@@ -247,6 +247,21 @@ class PipelineMixin:
             else:
                 self.tests_running.pop(slug, None)
 
+    def long_step(self, slug: str) -> dict | None:
+        """CR-12: {"label", "started"} while a tool runs a long step (the full tests), else None."""
+        step = self.long_steps.get(slug)
+        if step:
+            from . import testrun
+            if time.time() - step["started"] > testrun.full_timeout() + 60:   # a stuck thread must not hide a hang
+                return None
+        return step
+
+    def begin_long_step(self, slug: str, label: str) -> None:
+        self.long_steps[slug] = {"label": label, "started": time.time()}
+
+    def end_long_step(self, slug: str) -> None:
+        self.long_steps.pop(slug, None)
+
     def project_detail_state(self, slug: str, project: dict | None = None) -> str:
         """planning | developing | testing | reviewing | idle | paused | limit | completed (CR-11)."""
         p = project if project is not None else (projects.load(slug) or {})
@@ -285,7 +300,7 @@ class PipelineMixin:
                          "priority": p.get("priority", "normal"), "since": sess.turn_started if sess else None,
                          "who": [{"name": r["name"], "status": r["status"], "task": r.get("task", ""),
                                   "last": r.get("last", "")} for r in busy_roles],
-                         "pending": pending, "queued": len(self.queued.get(slug, [])),
+                         "long_step": self.long_step(slug), "pending": pending, "queued": len(self.queued.get(slug, [])),
                          "continue_at": timer[2] if timer and timer[2] else None})
         order = {"needs you": 0, "working": 1, "limit": 2, "waiting": 3, "release": 4, "paused": 5, "idle": 6}
         return sorted(rows, key=lambda r: (order[r["state"]], const.PRIORITY_ORDER.get(r["priority"], 1)))

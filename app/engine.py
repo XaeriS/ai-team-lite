@@ -46,6 +46,7 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
         self.waiting: list[dict] = []          # turns waiting for a free slot (max parallel projects)
         self.notes: dict[str, list[str]] = {}  # app notes for Fred, delivered with the next message
         self.limit_timers: dict[str, tuple[str, Any, float]] = {}  # slug -> (card id, timer, when)
+        self.long_steps: dict[str, dict] = {}      # CR-12: slug -> {"label", "started"} of a long tool step
         self.tests_running: dict[str, int] = {}    # CR-11: slug -> test runs started by tools right now
         self.signin_waiting: dict[str, str] = {}   # L37: slug -> its "sign in again" card
         self.signin_messages: dict[str, list[str]] = {}   # L37: messages sent while signed out
