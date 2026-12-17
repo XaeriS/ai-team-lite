@@ -114,6 +114,62 @@ def test_app_that_does_not_start_is_not_packaged(isolated):
     assert len(calls) == 1                                                # no setup made for a broken app
 
 
+def _own_python(tmp_path, folder):
+    """A fake 'own Python' for the project's .venv: home\\DLLs\\libssl-3-x64.dll (OpenSSL 3.5)."""
+    home = tmp_path / "python"
+    (home / "DLLs").mkdir(parents=True)
+    (home / "DLLs" / "libssl-3-x64.dll").write_bytes(b"openssl 3.5.4")
+    (folder / ".venv").mkdir(exist_ok=True)
+    (folder / ".venv" / "pyvenv.cfg").write_text(f"home = {home}\nversion = 3.12.12\n")
+    return home / "DLLs"
+
+
+def test_stand_alone_app_refuses_dlls_from_other_programs(isolated, tmp_path):
+    # the owner's case: a Git Bash put Git's OpenSSL 3.2.4 first, the bundled app failed at start (_ssl import)
+    slug, folder = _project("Borrowed")
+    (folder / "main.py").write_text("import ssl\n")
+    dlls = _own_python(tmp_path, folder)
+    assert packaging.python_dlls(folder) == dlls
+    base, _ = _fake_tools(folder, "Borrowed")
+    calls = []
+
+    def runner(cmd, cwd, timeout):
+        code, out = base(cmd, cwd, timeout)
+        if cmd[1:4] == ["-I", "-m", "PyInstaller"]:
+            internal = folder / "build" / "package" / "dist" / "Borrowed" / "_internal"
+            internal.mkdir(parents=True, exist_ok=True)
+            (internal / "libssl-3-x64.dll").write_bytes(b"openssl 3.2.4 from git")
+        calls.append(cmd)
+        return code, out
+    with pytest.raises(packaging.PackagingError, match=r"not stand-alone.*libssl-3-x64\.dll"):
+        packaging.build(slug, runner=runner, smoke=lambda exe: (True, "running"))
+    assert len(calls) == 1                                                # no setup made for an app that would break
+    assert packaging.borrowed_dlls(folder / "build" / "package" / "dist" / "Borrowed", dlls) == ["libssl-3-x64.dll"]
+    (folder / "build" / "package" / "dist" / "Borrowed" / "_internal" / "libssl-3-x64.dll").write_bytes(b"openssl 3.5.4")
+    assert packaging.borrowed_dlls(folder / "build" / "package" / "dist" / "Borrowed", dlls) == []   # its own copy: fine
+
+
+def test_build_path_puts_pythons_dlls_first_and_drops_git_mingw(monkeypatch, tmp_path):
+    msys = tmp_path / "Tools" / "bin"
+    msys.mkdir(parents=True)
+    (msys / "msys-2.0.dll").write_bytes(b"x")
+    keep = str(tmp_path / "Keep")
+    monkeypatch.setenv("PATH", ";".join([r"C:\Apps\AI Team Lite\git\mingw64\bin", r"C:\Apps\Git\usr\bin",
+                                         str(msys), keep]) if paths.IS_WINDOWS else keep)
+    dlls = tmp_path / "python" / "DLLs"
+    parts = packaging.build_env(dlls)["PATH"].split(packaging.os.pathsep)
+    assert parts == [str(dlls), keep]
+
+
+def test_trial_start_sees_only_windows_folders(monkeypatch):
+    monkeypatch.setenv("SystemRoot", r"C:\Windows")
+    monkeypatch.setenv("PATH", r"C:\Python313;C:\Git\cmd;C:\WinLibs\mingw64\bin")
+    monkeypatch.setenv("PYTHONPATH", r"C:\somewhere")
+    env = packaging.standalone_env()
+    assert all(p.lower().startswith(r"c:\windows") for p in env["PATH"].split(packaging.os.pathsep))
+    assert "PYTHONPATH" not in env
+
+
 def test_what_is_missing_first(isolated, monkeypatch):
     monkeypatch.setattr(packaging, "find_iscc", lambda: None)            # pretend Inno Setup is not installed
     slug, folder = _project("Missing")

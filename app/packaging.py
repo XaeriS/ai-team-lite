@@ -6,6 +6,12 @@ fast, flagged less often than one big file), and Inno Setup wraps it in a standa
 current user (no administrator rights), a Start-menu entry with the app's icon, a "Create a desktop shortcut" box,
 "Start the app" at the end, and an uninstaller in Windows' list of apps.
 Both tools run on the user's PC; installing them asks the user first (L65: new software and new packages ask).
+
+Stand-alone rule (owner, 2026-12-17): an installed app needs nothing but Windows. PyInstaller looks for the DLLs of
+Python's modules on PATH, so a Git Bash (MinGW folders first) once made it bundle Git's older OpenSSL and the app
+failed at start ("DLL load failed while importing _ssl"). So the build runs with Python's own DLLs folder first and
+without Git/MSYS/MinGW folders, every bundled DLL that Python ships must be Python's own copy, and the trial start
+runs with a PATH that holds only Windows' own folders.
 """
 from __future__ import annotations
 
@@ -37,10 +43,10 @@ class PackagingError(RuntimeError):
     pass
 
 
-def _run(cmd: list[str], cwd: Path, timeout: int) -> tuple[int, str]:
+def _run(cmd: list[str], cwd: Path, timeout: int, env: dict[str, str] | None = None) -> tuple[int, str]:
     try:
         r = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, timeout=timeout, encoding="utf-8",
-                           errors="replace", creationflags=testrun.NO_WINDOW)
+                           errors="replace", creationflags=testrun.NO_WINDOW, env=env)
         return r.returncode, (r.stdout or "") + (r.stderr or "")
     except subprocess.TimeoutExpired:
         return -1, f"Stopped after {timeout} s."
@@ -85,6 +91,64 @@ def clean_env() -> dict[str, str]:
     bad = ("TOKEN", "KEY", "SECRET", "PASSWORD")
     return {k: v for k, v in os.environ.items()
             if not k.upper().startswith(("ANTHROPIC_", "GITHUB")) and not any(w in k.upper() for w in bad)}
+
+
+_FOREIGN_DLL_DIR = re.compile(r"(?i)[\\/](mingw(32|64)|usr|clang(32|64)|ucrt64)[\\/]bin[\\/]?$")
+
+
+def python_dlls(folder: Path) -> Path | None:
+    """The DLLs folder of the Python the project's .venv was made from (pyvenv.cfg 'home'), when it exists."""
+    cfg = folder / ".venv" / "pyvenv.cfg"
+    try:
+        for line in cfg.read_text(encoding="utf-8", errors="ignore").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip().lower() == "home" and value.strip():
+                dlls = Path(value.strip()) / "DLLs"
+                return dlls if dlls.is_dir() else None
+    except OSError:
+        pass
+    return None
+
+
+def _is_foreign_dll_dir(entry: str) -> bool:
+    """A PATH folder full of another toolchain's DLLs (Git Bash / MSYS2 / MinGW, e.g. ...\\mingw64\\bin)."""
+    if _FOREIGN_DLL_DIR.search(entry.rstrip("\\/") + "\\"):
+        return True
+    try:
+        return (Path(entry) / "msys-2.0.dll").is_file()
+    except OSError:
+        return False
+
+
+def build_env(dlls: Path | None) -> dict[str, str]:
+    """clean_env() for PyInstaller: Python's own DLLs folder first on PATH, no MinGW/MSYS folders."""
+    env = clean_env()
+    keep = [p for p in env.get("PATH", "").split(os.pathsep) if p and not _is_foreign_dll_dir(p)]
+    env["PATH"] = os.pathsep.join(([str(dlls)] if dlls else []) + keep)
+    return env
+
+
+def standalone_env() -> dict[str, str]:
+    """clean_env() as on a PC with nothing but Windows: PATH holds only Windows' own folders, no Python settings."""
+    env = {k: v for k, v in clean_env().items() if k.upper() not in ("PYTHONHOME", "PYTHONPATH", "PYTHONSTARTUP")}
+    root = env.get("SystemRoot") or os.environ.get("SystemRoot") or r"C:\Windows"
+    env["PATH"] = os.pathsep.join([rf"{root}\System32", root, rf"{root}\System32\Wbem",
+                                   rf"{root}\System32\WindowsPowerShell\v1.0"])
+    return env
+
+
+def borrowed_dlls(dist: Path, dlls: Path | None) -> list[str]:
+    """Bundled DLLs/.pyd that Python also ships but that are NOT Python's own copy (taken from another program)."""
+    if not dlls:
+        return []
+    out = []
+    for f in sorted(dist.rglob("*")):
+        if f.suffix.lower() not in (".dll", ".pyd") or not f.is_file():
+            continue
+        own = dlls / f.name
+        if own.is_file() and (own.stat().st_size != f.stat().st_size or own.read_bytes() != f.read_bytes()):
+            out.append(f.name)
+    return out
 
 
 def find_iscc() -> str | None:
@@ -294,11 +358,18 @@ def _build(slug: str, *, entry: str = "", windowed: bool | None = None, version:
                                                             start.read_text(encoding="utf-8", errors="ignore")))
     icon = make_icon(folder, name)
     log = _package_log(folder)
-    code, out = run(pyinstaller_command(venv_python(folder), folder, start, name, icon, windowed), folder, 1800)
+    dlls = python_dlls(folder)
+    cmd = pyinstaller_command(venv_python(folder), folder, start, name, icon, windowed)
+    code, out = (runner(cmd, folder, 1800) if runner else _run(cmd, folder, 1800, env=build_env(dlls)))
     log.write_text(f"$ PyInstaller ({time.strftime('%Y-%m-%d %H:%M')})\n{out}", encoding="utf-8")
     dist = folder / "build" / "package" / "dist" / name
     if code != 0 or not (dist / f"{name}.exe").exists():
         raise PackagingError("PyInstaller could not bundle the app (full log: reports/package.log):\n" + out[-1500:])
+    borrowed = borrowed_dlls(dist, dlls)
+    if borrowed:   # stand-alone rule: such an app breaks at start ("DLL load failed ... procedure could not be found")
+        raise PackagingError("The packaged app is not stand-alone: it took " + ", ".join(borrowed) + " from another "
+                             f"program on this PC instead of its own Python ({dlls}). Check which folder on PATH holds "
+                             "them (often Git's mingw64\\bin), then package again.")
     ok, why = (smoke or _smoke)(dist / f"{name}.exe")
     if not ok:
         raise PackagingError(f"The packaged app did not start: {why[-800:]}")
@@ -325,9 +396,10 @@ def _build(slug: str, *, entry: str = "", windowed: bool | None = None, version:
 
 
 def _smoke(exe: Path) -> tuple[bool, str]:
-    """Start the packaged app out of sight for a few seconds: still running (or a clean exit) means it starts."""
+    """Start the packaged app out of sight for a few seconds, as on a PC with nothing but Windows (stand-alone rule):
+    still running (or a clean exit) means it starts."""
     from . import winhelpers
-    res = winhelpers.run_on_hidden_desktop(f'"{exe}"', exe.parent, clean_env(), 8)
+    res = winhelpers.run_on_hidden_desktop(f'"{exe}"', exe.parent, standalone_env(), 8)
     if res is None:
         return True, "not checked"
     code, out = res

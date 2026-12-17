@@ -18,7 +18,9 @@ def make(session: "Session") -> dict:
 
     @tool("package_app", "When a version is ready and the user wants an app to install or share: build a real "
           "Windows installer (Start-menu entry, the app's icon, an optional desktop shortcut chosen during setup, an "
-          "uninstaller), installed for the current user without administrator rights. entry = the start file if not "
+          "uninstaller), installed for the current user without administrator rights. The app is stand-alone (needs "
+          "nothing but Windows): the build refuses DLLs taken from other programs and test-starts the app with only "
+          "Windows' folders on PATH. entry = the start file if not "
           "main.py/app.py; windowed = true for apps with their own window (no console); version (default 1.<iterations "
           "done>). Tells you what to install first if PyInstaller or Inno Setup is missing.",
           {"entry": str, "windowed": bool, "version": str})
