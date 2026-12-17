@@ -1,22 +1,16 @@
 ## Goal
-Two things for 1.6.8: test runs never leave workers behind (CR-10), and the status of every project always matches the real work (CR-11, new bug).
+Add CR-12 (long steps show progress and are not interrupted) before the Clean-up, for 1.6.8.
 
 ## What will be built
-1. **Iteration 44 (code built and committed as 82ab0c1; closing it):** every test run in a job object, 20-minute limit for full runs. Its last full run showed one failure at about 74% and then hit the old 300 s limit, because the running app still has the old code. I run the full suite once outside the app limit, find that failing test, fix it if it is real, then commit_iteration.
-2. **Iteration 45: sweep and guard (CR-10).** Leftover-worker sweep at start and after each test run; the shell guard refuses pytest/unittest commands and points to run_tests.
-3. **Iteration 46: status that matches the real work (CR-11).**
-   - Server: one function gives the detailed state from what really runs: Working (planning / developing / testing / reviewing), Idle (waiting for your input), Paused, Usage limit, Completed. Test runs started by tools count as "testing" even between turns.
-   - Window: all projects re-read every 10-15 s while open, and at once after the connection comes back. Sidebar, header and Team panel read the same value, so "Idle" can no longer sit next to a working Fred.
-4. **Iteration 47: clean-up before the version** (added by the app).
+- **Iteration 47 (new): CR-12.** A progress line while commit_iteration and test runs are in progress ("Running the tests, about 5 minutes", with elapsed time). Wake Fred up and the 5-minute nudge do not interrupt a running commit or test run; they say it is still running.
+- **Iteration 48: clean-up before the version** (was 47, unchanged).
+- Iterations 1-46 stay as they are (46 is committed as 9685f23).
 
-## How each is tested
-Tests first from the requirement checks. For CR-11: state function tests for each case (including the gap between turns and a test run in progress), a test that the window poll and the reconnect re-read the state, and screenshots of sidebar, header and Team panel showing the same state.
-
-## What you will try at the end
-Start a project, watch the status change between planning, developing and testing; close the connection (restart the app) and see the status correct itself within seconds.
+## How it is tested
+Tests first from the CR-12 checks: the server reports an "in progress" step with its start time while a commit or test run is going; the wake-up and the nudge are refused or answered with "still running" while it runs; the window shows the progress line (source test plus a browser test for the line). Full suite before the commit. Screenshot of the progress line in the browser demo.
 
 ## Risks
-A 10-15 s poll adds a small constant load; it reads only memory, no files. Status wording changes touch labels used by tests and the taskbar colour (CR-1); those tests are updated, colours stay.
+Changing the wake-up behaviour must not hide a real hang. A hung run still ends at the 20-minute limit from iteration 44. The running app has old code, so you need to restart it before CR-12 works.
 
 ## Iterations
 | # | Iteration | Requirements | Status |
@@ -135,8 +129,9 @@ A 10-15 s poll adds a small constant load; it reads only memory, no files. Statu
 | 45 | **45. Leftover sweep and test-tool-only rule (CR-10)** - Sweep leftover pytest workers, refuse tests from shells | CR-10 | done (ab70372) |
 |  | [x] Leftover-worker sweep at app start and after each test run | app/testrun.py, app/main.py | |
 |  | [x] Shell guard refuses pytest/unittest commands and points to run_tests | app/engine_pipeline.py, app/testrun.py | |
-| 46 | **46. Status matches the real work (CR-11)** - Detailed states, regular refresh of all projects, one source for header, sidebar and Team panel | CR-11 | done (84eebeb) |
+| 46 | **46. Status matches the real work (CR-11)** - Detailed states, regular refresh of all projects, one source for header, sidebar and Team panel | CR-11 | done (9685f23) |
 |  | [x] Server: detailed project state from what really runs (planning/developing/testing/reviewing, idle, paused, limit, completed; tool-started test runs count as tes | app/engine_pipeline.py, app/tools_building.py, app/iterations.py, app/session.py | |
 |  | [x] Window: poll all projects every 10-15 s, re-read at once on reconnect | app/ui/js/core.js, app/ui/js/start.js | |
 |  | [x] Sidebar, header and Team panel read the same state value | app/ui/js/core.js, app/ui/js/side.js, app/ui/js/screens.js | |
-| 47 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
+| 47 | **Long steps show progress and are not interrupted (CR-12)** - Progress line during commit/test runs; wake-up and nudge do not interrupt them | CR-12 | planned |
+| 48 | **Clean-up before the version** - Whole-codebase clean-up, no behaviour change, all tests passing | - | planned |
