@@ -135,8 +135,8 @@ A 10-15 s poll adds a small constant load; it reads only memory, no files. Statu
 | 45 | **45. Leftover sweep and test-tool-only rule (CR-10)** - Sweep leftover pytest workers, refuse tests from shells | CR-10 | done (ab70372) |
 |  | [x] Leftover-worker sweep at app start and after each test run | app/testrun.py, app/main.py | |
 |  | [x] Shell guard refuses pytest/unittest commands and points to run_tests | app/engine_pipeline.py, app/testrun.py | |
-| 46 | **46. Status matches the real work (CR-11)** - Detailed states, regular refresh of all projects, one source for header, sidebar and Team panel | CR-11 | building |
-|  | [ ] Server: detailed project state from what really runs (planning/developing/testing/reviewing, idle, paused, limit, completed; tool-started test runs count as tes | app/engine_pipeline.py, app/tools_building.py, app/iterations.py, app/session.py | |
-|  | [ ] Window: poll all projects every 10-15 s, re-read at once on reconnect | app/ui/js/core.js, app/ui/js/start.js | |
-|  | [ ] Sidebar, header and Team panel read the same state value | app/ui/js/core.js, app/ui/js/side.js, app/ui/js/screens.js | |
+| 46 | **46. Status matches the real work (CR-11)** - Detailed states, regular refresh of all projects, one source for header, sidebar and Team panel | CR-11 | done (84eebeb) |
+|  | [x] Server: detailed project state from what really runs (planning/developing/testing/reviewing, idle, paused, limit, completed; tool-started test runs count as tes | app/engine_pipeline.py, app/tools_building.py, app/iterations.py, app/session.py | |
+|  | [x] Window: poll all projects every 10-15 s, re-read at once on reconnect | app/ui/js/core.js, app/ui/js/start.js | |
+|  | [x] Sidebar, header and Team panel read the same state value | app/ui/js/core.js, app/ui/js/side.js, app/ui/js/screens.js | |
 | 47 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
