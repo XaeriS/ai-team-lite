@@ -118,8 +118,8 @@ def make(session: "Session") -> dict:
             cur = iterations.current(slug)
             cmd, note = await session.run_blocking(testrun.affected, folder, cmd, (cur or {}).get("started"))
         ok, summary = await _marked(session, iterations.run_tests, cmd, folder,
-                                                 testrun.full_timeout() if scope_all else testrun.SHORT_TIMEOUT,
-                                                 "affected" if note != "all tests" else "all")
+                                    testrun.full_timeout() if scope_all else testrun.SHORT_TIMEOUT,
+                                    "affected" if note != "all tests" else "all")
         return text(f"Ran {note}.\n{summary}", not ok)
 
     @tool("commit_iteration", "Finish the current iteration: the app runs test_command and commits everything to Git "
@@ -132,7 +132,7 @@ def make(session: "Session") -> dict:
             return text("Not committed yet:\n- " + "\n- ".join(problems), True)
         try:
             result = await _marked(session, iterations.commit, slug, n, args.get("summary", ""),
-                                                str(args.get("test_command", "")), str(args.get("light_cleanup", "")),
+                                   str(args.get("test_command", "")), str(args.get("light_cleanup", "")),
                                    label=f"Running the tests and committing, {_limit_text()}")
         except (ValueError, RuntimeError) as e:
             return text(str(e), True)

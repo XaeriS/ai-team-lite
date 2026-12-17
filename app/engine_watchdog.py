@@ -43,8 +43,9 @@ class WatchdogMixin:
         if not working or self.waiting_user(slug) or slug in self.limit_timers or (projects.load(slug) or {}).get("paused"):
             self._watch_reset(sess, moving=False)
             return {"state": "idle" if not working else "waiting"}
-        if self.long_step(slug):   # CR-12: a long step (the full tests) is no sign of trouble: never nudge it
-            return {"state": "long step", "long_step": self.long_step(slug)}
+        step = self.long_step(slug)
+        if step:   # CR-12: a long step (the full tests) is no sign of trouble: never nudge it
+            return {"state": "long step", "long_step": step}
         if w["since"] and sess.last_activity > w["since"]:
             self._watch_reset(sess, moving=True)   # it moved again since the last check
         quiet = now - sess.last_activity

@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 73 file(s) in `reports`, `tests`
+**Tests:** 76 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -16,6 +16,7 @@
 | `app/brains.py` | Free vs paid per model (best-effort, by name). Used for the badge on each model (item 40). |
 | `app/challenge.py` | L5: why each question matters, in plain words (what goes wrong when it is skipped) |
 | `app/checkpoints.py` |  |
+| `app/command_explain.py` | `$name = value`: harmless only when the value is a plain literal or another variable |
 | `app/council.py` | anonymous peer review: shuffle, label A, B, C... |
 | `app/diagrams.py` | 'How it works' diagrams of a project (item 78), drawn with Archify by the team's diagrammer. |
 | `app/engine.py` | The agent engine: one Claude Agent SDK session per conversation (setup or project). |
@@ -44,7 +45,7 @@
 | `app/projects.py` | ---------------------------------------------------------------------------- existing folders |
 | `app/prompts.py` | # How you talk |
 | `app/reset.py` | Start AI Team Lite fresh: erase its settings, saved keys, Claude sign-in, setup chat, logs and window data. |
-| `app/risk.py` | (pattern, what it does, risk, why) |
+| `app/risk.py` | Plain-English "what this does" and "risks" for every approval card (bug #7). |
 | `app/routes_projects.py` |  |
 | `app/routes_setup.py` |  |
 | `app/routes_work.py` | the real session / week figures from Claude's own usage command (item 69); no tokens used |
@@ -113,6 +114,7 @@
 | `CHANGELOG.md` | What changed |
 | `PLAN.md` | the plan and its iterations |
 | `README.md` | how to use the app |
+| `reports/CLEANUP.md` | Clean-up (no behaviour change) |
 | `reports/FINDINGS.md` | Review findings |
 | `reports/L47-probe-results.json` | data / settings file |
 | `reports/L47-sandbox-options.md` | L47: keeping the team's commands in a box (REQ-22) |
@@ -132,6 +134,9 @@
 | `tests/requirements_map.json` | data / settings file |
 | `tests/test_analytics_io_series.py` | CR-9 / REQ-14: the 'Output and cache reads' graph data. analytics.usage_overview(scope, base, now)["series"]["io"] is a |
 | `tests/test_auth_reset.py` | defines test_cli_env_modes, test_ready_per_mode, test_status_parses_cli, test_engine_uses_subscription_env, test_reset_erases_app_data_but_not_projects |
+| `tests/test_card_text_cr13.py` | ---- check 1: one plain sentence about THIS command ------------------------------------------------------------ |
+| `tests/test_card_text_cr13_review.py` | CR-13 review: no false "low"/"medium" for dangerous commands (false comfort is worse than vague text). |
+| `tests/test_card_ui_cr13.py` | CR-13 (window): the approval card shows the full command (never cut) and offers a copy button. |
 | `tests/test_checkpoints.py` | undo: everything is back, including the work that had not been saved |
 | `tests/test_core.py` | defines decide, test_policy_reading_always_allowed, test_policy_docs_allowed_code_needs_plan, test_policy_shell, test_policy_special_tools, test_project_create_and_inside … |
 | `tests/test_cr10_gaps.py` | ---- the sweep after every path of run() --------------------------------------------------------------------- |

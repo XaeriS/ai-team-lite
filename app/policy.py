@@ -74,6 +74,12 @@ def is_risky(command: str) -> bool:
     return bool(RISKY.search(command) or PIP_INSTALL.search(command) or NPM_INSTALL.search(command))
 
 
+def explain_command(command: str, project_dir: str, roots: list[str] | None = None) -> dict:
+    """CR-13: {"sentence", "risk", "reason"} for this exact command (see command_explain)."""
+    from . import command_explain
+    return command_explain.explain_command(command, project_dir, roots)
+
+
 ABS_PATH = re.compile(r"""(?i)(?<![\w/])([a-z]:[\\/][^\s"'|;&]*|/[a-z]/[^\s"'|;&]*)""")
 
 

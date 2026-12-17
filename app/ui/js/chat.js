@@ -221,11 +221,16 @@ function approvalCard(ev) {
     ${ev.quality ? `<div class="what sc-warn"><b>⚠ Quality check:</b> ${esc(ev.quality)}</div>` : ''}
     ${ev.sandbox_note ? `<div class="what sc-warn" role="note"><b>⚠ Not protected:</b> ${esc(ev.sandbox_note)}</div>` : ''}
     ${ev.says ? `<div class="says doc"><span class="hint">${esc(ev.who || 'Fred')} explained:</span> ${md(ev.says)}</div>` : (ev.explanation ? `<div class="says">${inline(ev.explanation)}</div>` : '')}
-    ${ev.details ? `<details ${pend ? 'open' : ''}><summary class="hint" style="cursor:pointer">Exact command / change</summary><pre></pre></details>` : ''}
+    ${ev.details ? `<details ${pend ? 'open' : ''}><summary class="hint" style="cursor:pointer">Exact command / change</summary><pre></pre><button type="button" data-a="copy">Copy command</button></details>` : ''}
     ${pend ? `<div class="acts"><button class="primary" data-a="yes">Approve</button><button data-a="no">Decline</button><input type="text" placeholder="Optional note for Fred" style="flex:1;min-width:160px"></div>` : (ev.note ? `<div class="hint">Your note: ${esc(ev.note)}</div>` : '')}
   </div>`);
   if (ev.details) n.querySelector('pre').textContent = ev.details;
-  if (pend) n.querySelectorAll('button').forEach(b => b.onclick = () => respond(ev.id, {approved: b.dataset.a === 'yes', note: n.querySelector('input').value}, n));
+  const cp = n.querySelector('[data-a=copy]');
+  if (cp) cp.onclick = async () => {
+    try { await navigator.clipboard.writeText(ev.details); cp.textContent = 'Copied'; }
+    catch (e) { cp.textContent = 'Copy failed: select the text instead'; }
+  };
+  if (pend) n.querySelectorAll('button[data-a=yes],button[data-a=no]').forEach(b => b.onclick = () => respond(ev.id, {approved: b.dataset.a === 'yes', note: n.querySelector('input').value}, n));
   return n;
 }
 /* L17: linking the phone during setup */

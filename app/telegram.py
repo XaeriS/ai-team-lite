@@ -91,15 +91,15 @@ def card_message(kind: str, payload: dict, project: str, high_risk_on_phone: boo
         who = payload.get("who") or "Fred"
         lines = [f"🔐 {who} wants to: {title}"]
         if payload.get("what"):
-            lines.append(_short(payload["what"], 300))
+            lines.append(_short(_masked(str(payload["what"])), 300))   # the sentence can quote the command
         elif payload.get("explanation"):
-            lines.append(_short(payload["explanation"], 300))
+            lines.append(_short(_masked(str(payload["explanation"])), 300))
         done = _what_is_done(payload)
         if done:
             lines.append(done)
         if payload.get("risk"):
             lines.append(RISK_WORD.get(payload["risk"], payload["risk"]) +
-                         (f": {_short(payload.get('risk_reason'), 200)}" if payload.get("risk_reason") else ""))
+                         (f": {_short(_masked(str(payload['risk_reason'])), 200)}" if payload.get("risk_reason") else ""))
         if payload.get("quality"):   # L49
             lines.append("⚠ Quality check: " + _short(payload["quality"], 200))
         if payload.get("sandbox_note"):   # REQ-22
