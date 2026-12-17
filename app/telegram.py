@@ -68,14 +68,33 @@ def _masked(text: str) -> str:
     return _OTHER.sub("***", _ASSIGNED.sub(lambda m: m.group(1) + "***", text))
 
 
+CMD_LIMIT, CMD_TAIL = 1500, 200   # Telegram allows 4096 characters for the whole card
+
+
+def _command_text(cmd: str) -> str:
+    """F-17: the whole command up to CMD_LIMIT; a longer one shows its start AND its last CMD_TAIL characters."""
+    s = " ".join(cmd.split())
+    if len(s) <= CMD_LIMIT:
+        return s
+    head_n = CMD_LIMIT - CMD_TAIL - 100
+    head = s[:head_n]
+    if not s[head_n].isspace() and " " in head:
+        head = head[:head.rindex(" ")]   # not cut in the middle of a word
+    tail = s[-CMD_TAIL:]
+    if not s[-CMD_TAIL - 1].isspace() and " " in tail:
+        tail = tail[tail.index(" ") + 1:]
+    return (f"(command is {len(s)} characters, showing the first {len(head)} and the LAST {CMD_TAIL})\n"
+            f"{head} […] {tail}")
+
+
 def _what_is_done(payload: dict) -> str:
     """M-5: the command, or the file that is changed (never the content written into it), short and masked."""
     details = str(payload.get("details") or "")
     tool = payload.get("tool")
     if tool in ("Bash", "PowerShell"):
-        return _short(_masked(details), 200)
+        return _command_text(_masked(details))
     if tool in ("Write", "Edit", "MultiEdit"):
-        return _short(_masked(details.split(chr(10), 1)[0]), 200)
+        return _short(_masked(details.split("\n", 1)[0]), 200)
     return ""
 
 

@@ -14,7 +14,8 @@ LOW, MEDIUM, HIGH = "low", "medium", "high"
 _ORDER = {LOW: 0, MEDIUM: 1, HIGH: 2}
 LONG = 500
 OBFUSCATED = re.compile(r"(?i)-e(nc|ncodedcommand)?\b\s+[A-Za-z0-9+/=]{12,}|FromBase64String|\bbase64\b|\biex\b|"
-                        r"Invoke-Expression|\$\(")
+                        r"Invoke-Expression|\$\(|"
+                        r"\b(?:powershell|pwsh)(?:\.exe)?\b[^\n]*?\s-e(?:c|n|nc|ncodedcommand)?\b")   # F-16: -ec -en -enc -e
 FILTERS = {"select-string", "findstr", "grep", "where-object", "where", "select-object", "sort-object", "sort",
            "measure-object", "out-string", "head", "tail", "more", "select", "sls", "format-table", "ft"}
 READERS = {"get-childitem", "dir", "ls", "gci", "cat", "type", "get-content", "gc", "echo", "write-output",
@@ -31,6 +32,7 @@ SHELLS = {"bash", "sh", "powershell", "pwsh", "cmd", "node", "wscript", "cscript
 PY_FAMILY = {"python", "python3", "pythonw", "py", "pip", "pip3", "pytest"}
 # `$name = value`: harmless only when the value is a plain literal or another variable
 ASSIGN = re.compile(r"(?is)^\$\{?(?:env:)?\w+\}?\s*=(?!=)\s*(.*)$")
+ENV_STEERS = re.compile(r"(?i)^\$\{?env:(?:GIT_\w*|PATH|PATHEXT|COMSPEC|PYTHONSTARTUP|PYTHONHOME|NODE_OPTIONS|PSModulePath)\}?\s*=(?!=)")
 LITERAL = re.compile(r"""(?ix)^(?:"[^"]*"?|'[^']*'?|-?\d+(?:\.\d+)?|\$(?:true|false|null)|\$[\w:]+|@\(\s*\)|@\{\s*\})$""")
 # places outside the project that are not written as a drive path (C:\...)
 SPECIAL_PLACE = re.compile(r"(?i)^(?:\\|~(?=$|[\\/])|\$home\b|\$\{?env:|%\w+%|/$|//|/[^/\s]+/)")
@@ -40,12 +42,21 @@ PY_RUN = r"(?i)^(?:python3?|pythonw|py)\s+(?:-3(?:\.\d+)?\s+)?-m\s+"
 
 def _segments(cmd: str) -> list[str]:
     out, cur, quote = [], [], ""
-    i = 0
+    i = depth = 0
+    nest = cmd.count("(") == cmd.count(")") and cmd.count("{") == cmd.count("}")   # F-13: keep ( ) { } groups whole
     while i < len(cmd):
         c = cmd[i]
         if quote:
             cur.append(c)
             quote = "" if c == quote else quote
+        elif nest and c in "({":
+            depth += 1
+            cur.append(c)
+        elif nest and c in ")}":
+            depth = max(0, depth - 1)
+            cur.append(c)
+        elif depth and c in ";|&\n":
+            cur.append(c)
         elif c in "\"'":
             quote = c
             cur.append(c)
@@ -93,7 +104,10 @@ def _trusted_path(first: str, name: str, roots: list[str]) -> bool:
 def _git(tokens: list[str]) -> tuple[str, str, str, bool]:
     i = 1
     while i < len(tokens) and tokens[i].startswith("-"):   # git -C dir / -c key=value come before the action
-        i += 2 if tokens[i] in ("-C", "-c") else 1
+        if tokens[i] in ("-c", "--config-env") or tokens[i].lower().startswith(("--config-env=", "--exec-path")):
+            return ("runs git with a setting given on the command line", MEDIUM,
+                    "such a setting can make git run a program of its own", True)   # F-14: core.fsmonitor=evil.exe
+        i += 2 if tokens[i] == "-C" else 1
     if i >= len(tokens):
         return "runs git", MEDIUM, "the app does not know this git action", True
     sub = tokens[i].lower()
@@ -119,10 +133,43 @@ def _git(tokens: list[str]) -> tuple[str, str, str, bool]:
     return f"runs git {sub}", MEDIUM, "the app does not know this git action", True
 
 
+_DOES_THINGS = (DELETERS | COPIERS | MOVERS | MAKERS | WRITERS | INSTALLERS | DOWNLOADERS | STARTERS | SHELLS
+                | PY_FAMILY | {"git", "npm", "npx", "iex", "invoke-expression"})
+_NESTED = re.compile(r"\{([^{}]*)\}|\(([^()]*)\)")
+
+
+def _nested(seg: str, roots: list[str]) -> tuple[str, str, str, bool] | None:
+    """Rate every command that hides inside { } or ( ) of a filter/reader; None when nothing hides there."""
+    worst = None
+    text = seg
+    while True:   # innermost groups first, so groups inside groups are seen too
+        groups = _NESTED.findall(text)
+        if not groups:
+            break
+        for g in groups:
+            toks = (g[0] or g[1]).split()
+            for k, t in enumerate(toks):
+                n = t.lower()
+                n = n[:-4] if n.endswith(".exe") else n
+                if n in _DOES_THINGS or (re.fullmatch(r"[A-Za-z]+-[A-Za-z]+", t) and n not in FILTERS | READERS):
+                    p = _part(" ".join(toks[k:]), roots)
+                    p = (p[0], p[1] if _ORDER[p[1]] >= 1 else MEDIUM, p[2], True)
+                    if worst is None or _ORDER[p[1]] > _ORDER[worst[1]]:
+                        worst = p
+        nxt = _NESTED.sub(" ", text)
+        if nxt == text:
+            break
+        text = nxt
+    return worst
+
+
 def _part(seg: str, roots: list[str]) -> tuple[str, str, str, bool]:
     """(sentence part, risk, reason, writes) for one part of the command."""
     m = ASSIGN.match(seg)
     if m:
+        if ENV_STEERS.match(seg):   # F-14: GIT_* / PATH decide which program a later command really starts
+            return "changes a setting that decides which program later commands run", MEDIUM, \
+                "a later command could start a different program than it names", True
         rhs = m.group(1).strip()
         if not rhs or LITERAL.match(rhs):
             return "keeps a temporary value for the next step", LOW, "it only stores a value while the command runs", False
@@ -137,12 +184,12 @@ def _part(seg: str, roots: list[str]) -> tuple[str, str, str, bool]:
     w = name
     pos = _args(tokens[1:])
     norm = " ".join([w] + tokens[1:])
-    flag = lambda *n: any(t.lower().lstrip("-/") in n and t[0] in "-/" for t in tokens[1:])
+    has_flag = lambda *n: any(t.lower().lstrip("-/") in n and t[0] in "-/" for t in tokens[1:])
     if w == "git" and len(tokens) > 1:
         return _git(tokens)
     if w in DELETERS:
         what = ", ".join(pos[:3]) or "the given files"
-        more = " and everything inside" if flag("recurse", "r", "s", "rf", "fr") else ""
+        more = " and everything inside" if has_flag("recurse", "r", "s", "rf", "fr") else ""
         return f"deletes {what}{more}", MEDIUM, "files not saved in a checkpoint cannot be recovered", True
     if w in INSTALLERS or policy.RISKY.search(seg):
         return "installs or changes software or settings on this PC", HIGH, "it changes the whole PC, not just the project", True
@@ -152,7 +199,7 @@ def _part(seg: str, roots: list[str]) -> tuple[str, str, str, bool]:
         return f"installs JavaScript packages ({', '.join(pos[1:4]) or 'listed by the project'})", MEDIUM, \
             "it downloads code from the internet", True
     if w in DOWNLOADERS:
-        saves = flag("outfile", "o", "output", "destination") or w in ("wget", "start-bitstransfer")
+        saves = has_flag("outfile", "o", "output", "destination") or w in ("wget", "start-bitstransfer")
         return f"downloads {pos[0] if pos else 'something'} from the internet" + (" and saves it" if saves else ""), \
             MEDIUM, "what comes from the internet can be harmful", saves
     if w in STARTERS and pos:
@@ -175,6 +222,10 @@ def _part(seg: str, roots: list[str]) -> tuple[str, str, str, bool]:
         return f"creates {', '.join(pos[:3])}", LOW, "it only adds something", True
     if w in WRITERS:
         return f"writes into {pos[0] if pos else 'a file'}", MEDIUM, "the old content of a file can be replaced", True
+    if w in FILTERS or w in READERS:
+        inner = _nested(seg, roots)   # F-13: a command inside { } or ( ) is rated too, not hidden behind the first word
+        if inner:
+            return inner
     if w in ("select-string", "sls", "findstr", "grep") and pos:
         return f"keeps only the lines that match {pos[0]}", LOW, "it only looks", False
     if w in FILTERS:
@@ -200,7 +251,7 @@ def _risky_reason(cmd: str) -> str:
         return "it publishes the project online or changes where it is published"
     if re.match(r"(curl|wget|iwr|invoke-webrequest|irm|invoke-restmethod)\b", t):
         return "it downloads a script from the internet and runs it straight away"
-    if re.match(r"(rm|remove-item|del|rmdir|rd)\b", t):
+    if re.match(r"(rm|remove-item|del|rmdir|rd)\b", t) or re.search(r"remove-item\b.*-recurse\b", t):
         return "it deletes a whole folder or many files at once, possibly outside the project, with no way back"
     return "it changes the whole PC, not just the project"
 
@@ -209,8 +260,9 @@ def explain_command(command: str, project_dir: str, roots: list[str] | None = No
     roots = roots or [str(project_dir)]
     split = shellcheck.split(str(command))
     cmd = split.visible
-    if OBFUSCATED.search(cmd) or len(cmd) > LONG:
-        why = "it is hidden or encoded" if OBFUSCATED.search(cmd) else "it is too long to check part by part"
+    hidden = len(cmd) <= LONG and OBFUSCATED.search(cmd)   # a long command is refused anyway: no slow scan of it
+    if hidden or len(cmd) > LONG:
+        why = "it is hidden or encoded" if hidden else "it is too long to check part by part"
         return {"sentence": "Runs a command the app could not understand, so read the full text carefully.",
                 "risk": HIGH, "reason": f"The app cannot explain it: {why}."}
     parts = [_part(s, roots) for s in _segments(cmd)] or [("does nothing", LOW, "it is empty", False)]

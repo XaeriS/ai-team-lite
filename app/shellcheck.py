@@ -19,7 +19,10 @@ from pathlib import Path
 
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 INTERPRETER = re.compile(r"(?i)(^|[\s|;&(/\\])(python(3)?(\.exe)?|py(\.exe)?|node(\.exe)?|pwsh|powershell(\.exe)?|"
-                         r"bash|sh|ruby|perl)\b(?!\S*\.(py|js|ps1|sh)\b)")
+                         r"bash|sh|zsh|dash|ksh|ash|csh|tcsh|fish|ruby|perl|eval|source)\b(?!\S*\.(py|js|ps1|sh)\b)")
+# F-15: `. /dev/stdin`, `source /dev/stdin`: the text fed in is run as a script by the shell itself
+STDIN_RUN = re.compile(r"(?i)/dev/stdin")   # the `. /dev/stdin` form also contains this text
+AFTER_PIPE_RUN = re.compile(r"(?i)\|\s*(python3?|py|node|pwsh|powershell|bash|sh|zsh|dash|ksh|ash|csh|tcsh|fish|eval|source)\b")
 # commands that change files or folders (anything else here only reads)
 MUTATING = re.compile(
     r"""(?ix)
@@ -38,7 +41,8 @@ DESTRUCTIVE_CODE = re.compile(   # real file operations in a script (not text op
     r"copyFileSync|mkdirSync)\b|^\s*(rm|del|mv|cp|rmdir|rd)\s)")
 RUN_PROGRAM = re.compile(r"""(?ix)(?:^|[;&|(]\s*|\bstart\s+(?:""\s+)?|&\s*)\s*["']?((?:[a-z]:[\\/]|/[a-z]/)[^"'\n;&|]*?\.(exe|msi|bat|cmd|ps1|vbs|com|scr))\b""")
 RUNS_CODE = re.compile(r"(?i)(^|[\s;&|(\"'])(python3?|py|node|npm|npx|pip3?|pytest|uv|poetry|java|dotnet|cargo|go|sh|bash|"
-                       r"pwsh|powershell|cmd|iex|Invoke-Expression)(\.exe)?\b"
+                       r"pwsh|powershell|cmd|iex|Invoke-Expression|Start-Process|saps|Start-BitsTransfer|"
+                       r"Invoke-WebRequest|Invoke-RestMethod|iwr|irm)(\.exe)?\b"   # F-13: starts or downloads, even nested
                        r"|\.(bat|cmd|exe|ps1)\b")
 # reading is never risky for the PC, but private files elsewhere (keys, passwords, browser data) still ask
 PRIVATE = re.compile(r"(?i)([\\/]\.(ssh|aws|azure|gnupg|kube|docker)\b|id_(rsa|ed25519|ecdsa)|\.(pem|pfx|p12|kdbx|key)\b|"
@@ -72,8 +76,8 @@ def split(command: str) -> Parts:
                 i += 1
             i += 1   # the closing tag
             text = "\n".join(body)
-            if INTERPRETER.search(before.split("|")[-1]) or re.search(r"\|\s*(python|py|node|pwsh|powershell|bash|sh)\b",
-                                                                       after, re.I):
+            if INTERPRETER.search(before.split("|")[-1]) or AFTER_PIPE_RUN.search(after) or STDIN_RUN.search(
+                    before + " " + after):
                 code.append(text)    # python - <<EOF: code that runs
             else:
                 files.append(text)   # cat > f <<EOF, git commit -F - <<EOF...: text, not actions
@@ -124,7 +128,7 @@ def judge(command: str, roots: list[str], *, plan_approved: bool, is_risky, outs
             return Verdict(True, "runs a program from outside the project", prog)
     if mutating:
         outside = outside_paths(visible, roots)
-        parent = [p for p in PARENT_PATH.findall(visible)]
+        parent = PARENT_PATH.findall(visible)
         if outside or parent:
             return Verdict(True, "changes files outside the project", (outside + parent)[0])
         for body in parts.code_bodies:

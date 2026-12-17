@@ -52,13 +52,17 @@ RISKY = re.compile(
     \b(winget|choco|scoop|msiexec|apt(-get)?|brew|sudo|runas|reg(\.exe)?\s+(add|delete)|setx|
        Set-ExecutionPolicy|Set-ItemProperty|New-ItemProperty|Remove-ItemProperty|shutdown|Restart-Computer|
        Stop-Computer|format(\.com)?\s|diskpart|bcdedit|schtasks|sc(\.exe)?\s+(create|delete|config)|
-       Start-Process\s+.*-Verb\s+RunAs|Invoke-Expression|iex\b|
+       Invoke-Expression|iex\b|
        netsh|New-NetFirewallRule|Set-NetFirewall\w*|Add-MpPreference|Set-MpPreference|Set-Service|New-Service|
        Register-ScheduledTask|Enable-WindowsOptionalFeature|Disable-WindowsOptionalFeature|dism(\.exe)?\s)
     | git\s+push | git\s+remote\s+(add|set-url) | gh\s+repo
     | npm\s+(i|install)\s+(-g|--global) | pip\s+install\s+.*--user
     | (curl|wget|iwr|Invoke-WebRequest|irm|Invoke-RestMethod)\b.*\|\s*(sh|bash|iex|powershell)
-    | rm\s+-[a-z]*r[a-z]*f?\s+(/(?!tmp\b)|~|\.\.|[a-z]:) | Remove-Item\b.*-Recurse\b.*([a-z]:\\|\.\.|~|\$env:(?!TE?MP))
+    | rm\s+-[a-z]*r[a-z]*f?\s+(/(?!tmp\b)|~|\.\.|[a-z]:)
+    # F-18: only the FIRST Start-Process / Remove-Item of a line starts a search (the later ones cannot find more),
+    # and the nearest -Recurse is enough: this keeps a 100 KB line of repeats fast instead of cubic
+    | (?m:^)(?:(?!Start-Process).)*Start-Process\s+.*-Verb\s+RunAs
+    | (?m:^)(?:(?!Remove-Item).)*Remove-Item\b(?>.*?-Recurse\b).*([a-z]:\\|\.\.|~|\$env:(?!TE?MP))
     | del\s+/[sq] | rmdir\s+/s | rd\s+/s
     """
 )

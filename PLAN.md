@@ -137,8 +137,10 @@ Explaining arbitrary shell commands is a best guess; wrong "low risk" text would
 |  | [x] Server: track the long step in progress (commit/test run) with its start time and expose it | app/engine_pipeline.py, app/tools_building.py, app/server.py | |
 |  | [x] Wake-up and 5-minute nudge do not interrupt a running commit/test run | app/engine_watchdog.py, app/engine.py | |
 |  | [x] Window: progress line with elapsed time | app/ui/js/side.js, app/ui/js/chat.js | |
-| 48 | **Approval cards describe the exact change in plain words (CR-13)** - Plain sentence, full command and consistent risk on every approval card | CR-13 | done (c845ca4) |
+| 48 | **Approval cards describe the exact change in plain words (CR-13)** - Plain sentence, full command and consistent risk on every approval card | CR-13 | done (2079784) |
 |  | [x] Plain one-sentence explanation of the real command or file change, built from what the policy recognizes; unrecognized or obfuscated means 'not understood' and  | app/policy.py, app/session_approvals.py | |
 |  | [x] One consistent risk level with its one reason (no contradictions) | app/policy.py | |
 |  | [x] Cards (PC, project, phone) show the full command, copyable, and the new text | app/ui/js/core.js, app/ui/js/chat.js, app/ui/app.css, app/phone.py | |
-| 49 | **Clean-up before the version** - Whole-codebase clean-up after CR-13, no behaviour change, all tests passing | - | planned |
+| 49 | **Clean-up before the version** - Whole-codebase clean-up after CR-13, no behaviour change, all tests passing | - | building |
+|  | [ ] Security test of the version | app/ | |
+|  | [ ] Whole-codebase clean-up, no behaviour change | app/command_explain.py, app/risk.py, app/policy.py | |

@@ -5,10 +5,9 @@ explanation and (optionally) a free brain's explanation are shown next to it.
 """
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
-from . import policy, shellcheck
+from . import policy
 
 HIGH, MEDIUM, LOW = "high", "medium", "low"
 

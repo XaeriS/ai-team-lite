@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 76 file(s) in `reports`, `tests`
+**Tests:** 77 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -63,7 +63,7 @@
 | `app/session_messages.py` | What Claude sends back, turned into what the user sees: messages, tool steps, workers, results, errors. |
 | `app/settings.py` | App settings, stored as JSON in the data folder. Secrets are NOT stored here (see secrets_store). |
 | `app/setup_extras.py` | Run by the installer after the files are copied (item 70): set up the optional extras the user ticked, and |
-| `app/shellcheck.py` | commands that change files or folders (anything else here only reads) |
+| `app/shellcheck.py` | F-15: `. /dev/stdin`, `source /dev/stdin`: the text fed in is run as a script by the shell itself |
 | `app/shipping.py` | L52c: automatic tests on GitHub for a project the team built (GitHub Actions, on Windows like the user's PC). |
 | `app/skills/impeccable/NOTICE.md` | Third-Party Notices |
 | `app/skills/impeccable/reference/craft-floor.md` | Craft floor |
@@ -80,7 +80,7 @@
 | `app/spelling.py` | Spelling help for what the user types to Fred (L38). Words are checked against the dictionaries of the chosen |
 | `app/statusicon.py` | REQ-28: one colour for the taskbar / tray icon from the states of all projects. |
 | `app/taskbar_win.py` | ---------------------------------------------------------------- window |
-| `app/telegram.py` | ---------------------------------------------------------------------------- what a card looks like on the phone |
+| `app/telegram.py` | Approve from the phone (L17): a private Telegram bot sends the cards that wait for the user, with buttons. |
 | `app/testrun.py` | L32: out of sight, on a desktop the user never sees; the normal way if Windows does not allow it |
 | `app/timeline.py` | ---------------------------------------------------------------------------- recording |
 | `app/tooling.py` | Programs the team may need on the PC: Ollama (local brains for the council) and Archify (diagrams). |
@@ -120,7 +120,7 @@
 | `reports/L47-sandbox-options.md` | L47: keeping the team's commands in a box (REQ-22) |
 | `reports/QUALITY.md` | Quality of this version |
 | `reports/REVIEW.md` | Must fix |
-| `reports/SECURITY_REVIEW.md` | Security review: update of 2026-12-07 (changes since release 1.6.6) |
+| `reports/SECURITY_REVIEW.md` | Security review (guidance mode, focus CR-13) |
 | `reports/test_results.json` | data / settings file |
 | `reports/TOKEN_SAVINGS.md` | Token savings for AI Team Lite |
 | `requirements-dev.txt` |  |
@@ -172,6 +172,7 @@
 | `tests/test_sandbox_setting.py` | REQ-22: the setting that turns the sandbox on or off. Written BEFORE the code. |
 | `tests/test_sandbox_shell_cr4.py` | ------------------------------------------------------------------ 1. which Git Bash the engine could use |
 | `tests/test_scorecard.py` | the key itself never appears in what is saved or shown |
+| `tests/test_sec_cr13_explain.py` | CR-13 security review: F-13..F-18 (nested commands, git config, hidden heredocs, short -enc, phone card, speed). |
 | `tests/test_sec_diagram.py` | H-5: a diagram page (written by the AI) must not run with the app's own power: no access to the app token or |
 | `tests/test_sec_git.py` | M-2: the app's git calls must not run programs hidden in the project's .git, and a push must go only to the |
 | `tests/test_sec_installer_folder.py` | defines fake_env, test_startup_and_start_menu_refused, test_ordinary_folder_accepted |
