@@ -120,6 +120,15 @@ def is_test_command(command: str) -> bool:
     return bool(c.strip()) and not TEST_META.search(c) and bool(TEST_RUNNER.match(c)) and not is_risky(c)
 
 
+def test_runner_in_shell(command: str) -> str:
+    """CR-10: an agent must not run pytest/unittest from its own shell. '' = fine, else the refusal text."""
+    for seg in re.split(r"&&|\|\||[;&|\n]", command or ""):
+        if TEST_RUNNER.match(seg.strip().strip("()")):
+            return ("Do not run tests from the shell: it can leave test processes running. "
+                    "Use the run_tests tool instead (it stops every test process when the run ends).")
+    return ""
+
+
 SAFE_START = re.compile(r"""(?ix)^\s*(?:\.?[\\/])?(?:run\.bat|run\.cmd|main\.py|app\.py|(?:\.venv[\\/]Scripts[\\/])?(?:python|pythonw|py)(?:\.exe)?\s+[\w./\\-]+\.py|npm\s+(?:run\s+)?start)(?:\s+[\w./\\=:-]+)*\s*$""")
 
 

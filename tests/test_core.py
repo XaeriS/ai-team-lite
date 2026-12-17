@@ -199,7 +199,7 @@ def test_project_flow_plan_then_build(isolated):
             ("mcp__aiteam__request_plan_approval", {"title": "Plan", "plan_markdown": "1. Build\n2. Test",
                                                     "iterations": [{"name": "Calculator", "requirements": ["REQ-1"]}]}),
             ("Write", {"file_path": str(folder / "main.py"), "content": "print(1)"}),       # after plan: allowed
-            ("PowerShell", {"command": ".venv\\Scripts\\python -m pytest"}),                 # allowed
+            ("PowerShell", {"command": ".venv\\Scripts\\python main.py"}),                   # allowed (CR-10: tests only via run_tests)
             ("PowerShell", {"command": "winget install x", "description": "risky"}),         # asks
             ("mcp__aiteam__take_screenshot", {"kind": "web", "target": page_url, "caption": "Home page"}),
             ("mcp__aiteam__launch_for_user", {"command": "echo hi", "url": "", "explanation": "Try it"}),

@@ -85,6 +85,7 @@ def test_boxed_test_run_that_cannot_start_is_refused_not_run_unboxed(isolated, m
     def boom(*a, **k):
         raise OSError("no box")
     monkeypatch.setattr(sandbox, "start_process", boom)
+    monkeypatch.setattr(testrun, "sweep_leftover_workers", lambda *a, **k: [])  # the sweep lists processes itself
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("ran outside the sandbox"))
     ok, out = testrun.run("python -m pytest", isolated)
     assert ok is False and "sandbox" in out.lower() and "Traceback" not in out

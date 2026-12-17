@@ -80,6 +80,10 @@ class ApprovalsMixin:
     async def _can_use_tool(self, tool_name: str, tool_input: dict, ctx: Any):
         if tool_name == "AskUserQuestion":
             return await self._ask_user_question(tool_input or {})
+        if tool_name in policy.SHELL_TOOLS:   # CR-10: tests only through run_tests
+            refusal = policy.test_runner_in_shell(str((tool_input or {}).get("command") or ""))
+            if refusal:
+                return PermissionResultDeny(message=refusal)
         s = settings.load()
         project = projects.load(self.slug) or {}
         # L63: the project, AI Team Lite's own folder (its Python, Node, Archify) and the Windows temp folder

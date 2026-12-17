@@ -129,7 +129,9 @@ A 10-15 s poll adds a small constant load; it reads only memory, no files. Statu
 | 43 | **43. Package updates: exact versions and Dependabot (commit pending)** - Exact versions in both requirement files and Dependabot weekly; commit the finished work. | CR-9 | done (b7f4511) |
 |  | [x] Exact versions in both requirement files | requirements.txt, requirements-dev.txt | |
 |  | [x] Dependabot weekly for pip and GitHub Actions | .github/dependabot.yml | |
-| 44 | **44. Test runs in a job object, 20-minute limit (CR-10)** - Close it: full suite green, then commit | CR-10 | planned |
+| 44 | **44. Test runs in a job object, 20-minute limit (CR-10)** - Close it: full suite green, then commit | CR-10 | building |
+|  | [ ] Run full suite outside the app limit, find the failing test | tests/ | |
+|  | [ ] Fix the failing test or code if real; commit | app/ | |
 | 45 | **45. Leftover sweep and test-tool-only rule (CR-10)** - Sweep leftover pytest workers, refuse tests from shells | CR-10 | planned |
 | 46 | **46. Status matches the real work (CR-11)** - Detailed states, regular refresh of all projects, one source for header, sidebar and Team panel | CR-11 | planned |
 | 47 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |

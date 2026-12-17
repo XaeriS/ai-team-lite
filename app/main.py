@@ -306,6 +306,13 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:  # noqa: BLE001
             logging.exception("sandbox leftover cleanup failed")
     threading.Thread(target=_sandbox_leftovers, name="sandbox-leftovers", daemon=True).start()
+    def _worker_sweep():
+        try:
+            from app import testrun
+            testrun.sweep_leftover_workers()   # CR-10: pytest workers left by a crash or a shell run
+        except Exception:  # noqa: BLE001
+            logging.exception("leftover test worker sweep failed")
+    threading.Thread(target=_worker_sweep, name="worker-sweep", daemon=True).start()
 
     use_browser = "--browser" in argv
     if not use_browser:

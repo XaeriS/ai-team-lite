@@ -7,6 +7,8 @@
 """
 from __future__ import annotations
 
+import json
+import logging
 import os
 import re
 import shlex
@@ -16,6 +18,7 @@ from pathlib import Path
 
 from . import paths, procmem, sandbox, settings, winhelpers
 
+log = logging.getLogger(__name__)
 LOG_DIR = Path("reports") / "test-logs"
 KEEP_LOGS = 20
 SKIP_DIRS = {".git", ".aiteam", ".venv", "venv", "env", "node_modules", "__pycache__", "build", "dist", ".pytest_cache"}
@@ -33,8 +36,64 @@ def full_timeout() -> int:
     return max(5, min(240, v)) * 60
 
 
+def _norm_exe(p) -> str:
+    return str(p or "").replace("\\", "/").rstrip("/").lower()
+
+
+def _list_processes() -> list[dict]:
+    """Every process as {pid, name, exe, cmdline} (seam for tests)."""
+    if not paths.IS_WINDOWS:
+        return []
+    ps = ("Get-CimInstance Win32_Process | Select-Object @{n='pid';e={$_.ProcessId}},@{n='name';e={$_.Name}},"
+          "@{n='exe';e={$_.ExecutablePath}},@{n='cmdline';e={$_.CommandLine}} | ConvertTo-Json -Compress")
+    out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=30,
+                         creationflags=NO_WINDOW, encoding="utf-8", errors="replace").stdout
+    data = json.loads(out) if out.strip() else []
+    return [d for d in ([data] if isinstance(data, dict) else data) if isinstance(d, dict)]
+
+
+def _stop_process(pid: int) -> None:
+    """Stop one process (seam for tests)."""
+    subprocess.run(["taskkill", "/F", "/PID", str(int(pid))], capture_output=True, timeout=30, creationflags=NO_WINDOW)
+
+
+def sweep_leftover_workers(project_dir=None) -> list[int]:
+    """CR-10: stop leftover pytest-xdist workers (a project .venv Python or the bundled Python running the xdist
+    bootstrap). Returns the stopped pids and logs them. Never stops this process; never raises."""
+    stopped: list[int] = []
+    try:
+        bundled = _norm_exe(paths.bundled_python())
+        venv = _norm_exe(Path(project_dir) / ".venv" / "Scripts" / "python.exe") if project_dir else ""
+        for pr in _list_processes():
+            pid = pr.get("pid")
+            cmd = str(pr.get("cmdline") or "").lower()
+            exe = _norm_exe(pr.get("exe"))
+            if not isinstance(pid, int) or pid == os.getpid() or not ("xdist" in cmd or "execnet" in cmd):
+                continue
+            ours = exe == bundled or (exe == venv if venv else exe.endswith("/.venv/scripts/python.exe"))
+            if not ours:
+                continue
+            try:
+                _stop_process(pid)
+                stopped.append(pid)
+            except Exception:  # noqa: BLE001
+                log.exception("could not stop leftover test worker %s", pid)
+        if stopped:
+            log.info("stopped leftover test workers: %s", stopped)
+    except Exception:  # noqa: BLE001
+        log.exception("sweep of leftover test workers failed")
+    return stopped
+
+
 def run(command: str, cwd: Path, timeout: int = 300) -> tuple[bool, str]:
-    """Run a test command; returns (passed, full output)."""
+    """Run a test command; returns (passed, full output). Leftover workers are swept afterwards (CR-10)."""
+    try:
+        return _run(command, cwd, timeout)
+    finally:
+        sweep_leftover_workers(cwd)
+
+
+def _run(command: str, cwd: Path, timeout: int) -> tuple[bool, str]:
     env = {**os.environ, "PATH": paths.tool_path(), "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
     hidden_desktop = settings.load().get("tests_hidden_desktop", True)
     if sandbox.enabled() and sandbox.available():
