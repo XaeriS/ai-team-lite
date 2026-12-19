@@ -179,11 +179,15 @@ def make(session: "Session") -> dict:
         waiting = (projects.load(slug) or {}).get("waiting_release")
         if nxt and waiting == nxt["n"]:
             session.hub.publish(slug, {"type": "release_wait", "n": nxt["n"], "name": nxt["name"]})
+            session.engine.notify("finished", slug=slug, text=f"iteration {n} ({it['name']}) is finished and saved. "
+                                  f"The next one, {nxt['name']}, waits for your release at the PC.")
             follow = (f"The user chose to release iteration {nxt['n']} ({nxt['name']}) themselves: stop here and tell them "
                       "in one line that it is waiting for their release (Pipeline screen). Do not start it.")
         elif nxt:
             follow = f"Next: iteration {nxt['n']} ({nxt['name']}). Call start_iteration({nxt['n']})."
         else:
+            session.engine.notify("finished", slug=slug, text=f"iteration {n} ({it['name']}) is finished and saved. "
+                                  "That was the last one: the app is ready for you to try at the PC.")
             follow = "All iterations are done: summarize for the user and launch the app for them to try."
         untested = [r["id"] for r in tracking.traceability(slug)
                     if r["id"] in (it.get("requirements") or []) and not r.get("tested")]

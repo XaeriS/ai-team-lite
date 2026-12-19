@@ -449,6 +449,7 @@ function renderSetupTab() {
     `<div class="env"><span>${esc(k)}</span><span class="${ok ? 'ok' : 'no'}">${v}</span><span></span></div>`).join('');
   $('setInfo').textContent = 'Version ' + (S.version || '') + '. Your saved keys and sign-in stay in Windows and are never shown to the AI or put in a shared copy.';
   renderPhoneBox(); renderShareBox();
+  api('/api/state').then(s => { S.telegram = s.telegram; renderPhoneBox(); }).catch(() => {});   // V2-8: what waits for the phone right now
 }
 /* L23: lessons learned across projects */
 async function renderLessons(items) {
@@ -469,7 +470,8 @@ function renderPhoneBox() {
   }
   box.innerHTML = `<div class="env"><span>Phone</span><span class="ok">Linked to ${esc('@' + (t.bot || 'your bot'))}</span><span></span></div>
     <label class="row" style="margin:6px 0;font-size:12.5px"><input type="checkbox" id="phoneHigh" style="width:auto" ${t.high_risk_on_phone ? 'checked' : ''}> Allow high-risk approvals from the phone too (installing software, anything outside the project folder). Off: those wait for you at the PC.</label>
-    <div class="row" style="flex-wrap:wrap"><button type="button" id="phoneTest">Send a test message</button><button type="button" class="danger" id="phoneOff">Disconnect the phone</button><span class="hint" id="phoneMsg"></span></div>`;
+    <div class="row" style="flex-wrap:wrap"><button type="button" id="phoneTest">Send a test message</button><button type="button" class="danger" id="phoneOff">Disconnect the phone</button><span class="hint" id="phoneMsg"></span></div>
+    ${t.problem || t.waiting ? `<p class="hint" id="phoneState">${t.problem ? '⚠ ' + esc(t.problem) + ' ' : ''}${t.waiting ? `${t.waiting} message${t.waiting === 1 ? ' is' : 's are'} waiting to be sent; AI Team Lite keeps trying.` : ''}</p>` : ''}`;
   $('phoneHigh').onchange = async e => { S = await api('/api/telegram/settings', {high_risk_on_phone: e.target.checked}); };
   $('phoneTest').onclick = async () => { try { await api('/api/telegram/test', {}); $('phoneMsg').textContent = 'Sent: check your phone.'; } catch (e) { $('phoneMsg').textContent = e.message; } };
   $('phoneOff').onclick = async () => { if (!confirm('Disconnect your phone? The bot key is removed from this PC.')) return; S = await api('/api/telegram/disconnect', {}); renderPhoneBox(); };

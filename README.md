@@ -82,7 +82,8 @@ Want to carry on with something that already exists? **+ New project > Continue 
   documents. It is also saved as reports/QUALITY.md, and the GitHub approval card reminds you of any point still
   to fix.
 - **Approve from your phone** (optional): when the team waits for you while you are away, a Telegram message arrives
-  with Approve / Decline buttons, plus alerts when work is stuck or hits your plan's limit. Fred asks your
+  with Approve / Decline buttons, plus alerts when work is stuck, hits your plan's limit or is finished. Without
+  internet or after a restart nothing is lost: it is sent as soon as it can be. Fred asks your
   permission and sets it up with you (Settings > Setup & connections). Nothing is installed on the PC and no door
   is opened on it; only your own chat is accepted; high-risk actions stay at the PC unless you allow them.
 

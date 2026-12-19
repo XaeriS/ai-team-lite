@@ -27,6 +27,10 @@ See V2_PLAN.md. Built step by step; not released yet.
   other without names. Fred or Mat decides, and it is saved with the project. It is asked by itself for the architecture, the
   hardest part, results with pictures (it votes "good enough" or not) and a problem that keeps failing. The card shows the cost
   before and after; you set the limit. Gemini sees your pictures only if you allow it.
+- **Telegram loses nothing.** Messages for your phone are kept on disk and sent until they get through, with at most 30 seconds
+  between tries. After a restart an open approval is sent again, and the old message says it moved. Closing the app no longer
+  shows "Answered at the PC". You are told when work is finished and waits for you; good news changes the old message instead
+  of ringing. Settings shows what is waiting and why.
 - **Removed:** the home-made sandbox and its setting, and the text-pattern command checks.
 
 ## 1.6.7 (2026-12-07)

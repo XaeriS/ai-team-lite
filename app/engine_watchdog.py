@@ -123,6 +123,7 @@ class WatchdogMixin:
         if sess.watch["stuck"]:
             self.hub.update(sess.slug, sess.watch["stuck"], status="resolved",
                             note="Waking up did not help, so AI Team Lite restarted this step by itself.")
+            self.notify("unstuck", slug=sess.slug, card_id=sess.watch["stuck"], text="This step was restarted by itself.")
             sess.watch["stuck"] = None
         self.hub.publish(sess.slug, {"type": "notice", "text": "Nothing moved for 5 more minutes after waking "
                                      f"{sess.persona} up: this step was restarted automatically."})
@@ -143,8 +144,9 @@ class WatchdogMixin:
     def _watch_reset(self, sess: "Session", moving: bool) -> None:
         w = sess.watch
         if w["stuck"]:
-            self.hub.update(sess.slug, w["stuck"], status="resolved",
-                            note="Work started moving again." if moving else "The work stopped.")
+            note = "Work started moving again." if moving else "The work stopped."
+            self.hub.update(sess.slug, w["stuck"], status="resolved", note=note)
+            self.notify("unstuck", slug=sess.slug, card_id=w["stuck"], text=note)
         sess.watch = {"since": 0.0, "noted": 0.0, "stuck": None}
 
     def wake_note(self, slug: str, minutes: int, auto: bool = False, stalled: list[str] | None = None) -> str:

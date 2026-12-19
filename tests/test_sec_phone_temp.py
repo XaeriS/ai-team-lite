@@ -38,11 +38,13 @@ def test_phone_card_for_an_edit_shows_the_file_path():
     assert "src/util.py" in text.replace("\\", "/")
 
 
-def test_phone_card_shortens_a_long_command():
-    long_cmd = "python x.py " + "a" * 600
-    text, _ = _phone(_card("Bash", {"command": long_cmd}))
-    assert "python x.py" in text
-    assert "a" * 300 not in text
+def test_phone_card_shows_a_long_command_whole_and_a_huge_one_with_its_end():
+    """F-17: nothing is hidden without saying so. Up to 1500 characters the whole command is shown."""
+    text, _ = _phone(_card("Bash", {"command": "python x.py " + "a" * 600 + " --the-end"}))
+    assert "a" * 600 + " --the-end" in text
+    text, _ = _phone(_card("Bash", {"command": "python x.py " + "a " * 2000 + "&& del-everything"}))
+    assert "python x.py" in text and "&& del-everything" in text
+    assert "command is 40" in text and "a " * 800 not in text and len(text) < 3700
 
 
 def test_phone_card_never_shows_a_secret_inside_the_command():

@@ -221,6 +221,7 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
             yes = bool(payload.get("approved"))
             note = str(payload.get("note") or "").strip()
             self.hub.update(slug, item_id, status="approved" if yes else "declined", note=note)
+            self.notify("answered", slug=slug, item_id=item_id, via=payload.get("via"), outcome="answered")
             if yes:
                 self.session(slug).grants[ev["grant"]] = time.time()
         action = f"{ev.get('title')}\n{ev.get('details') or ''}"

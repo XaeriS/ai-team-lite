@@ -30,22 +30,28 @@ def _ask_build_tools(app, slug: str, missing: list[str]) -> bool:
         item_id = app.engine.new_id()
         fut = asyncio.get_running_loop().create_future()
         app.engine.pending[item_id] = (fut, slug, "approval")
-        app.hub.publish(slug, {
-            "type": "approval", "id": item_id, "status": "pending", "who": "Installer", "tool": "installer",
+        card = {
+            "who": "Installer", "tool": "installer",
             "title": "Install the tools that make the installer",
             "explanation": "The installer cannot be built yet. These tools are missing on this PC:",
             "details": "\n".join(missing),
             "what": "Installs PyInstaller into this project's own .venv (made with the bundled Python if it is missing), "
                     "nothing system-wide. Then the project's own code is started once to test the installer. "
                     "Nothing is built if you say no.",
-            "risk": "medium", "risk_reason": "installs a package and starts the project's own code once"})
+            "risk": "medium", "risk_reason": "installs a package and starts the project's own code once"}
+        app.hub.publish(slug, {"type": "approval", "id": item_id, "status": "pending", **card})
         app.hub.publish(slug, {"type": "project_list", "transient": True})
+        app.engine.notify("card", slug=slug, item_id=item_id, kind="approval", payload=card)
+        answer: dict = {}
         try:
-            return bool((await asyncio.wait_for(fut, APPROVAL_TIMEOUT)).get("approved"))
+            answer = await asyncio.wait_for(fut, APPROVAL_TIMEOUT)
+            return bool(answer.get("approved"))
         except asyncio.TimeoutError:
             return False
         finally:
             app.engine.pending.pop(item_id, None)
+            app.engine.notify("answered", slug=slug, item_id=item_id, via=answer.get("via"),
+                              outcome="answered" if answer and not answer.get("cancelled") else "cancelled")
     return asyncio.run_coroutine_threadsafe(card(), app.engine.loop).result()
 
 

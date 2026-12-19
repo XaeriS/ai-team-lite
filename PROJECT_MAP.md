@@ -80,6 +80,7 @@
 | `app/spelling.py` | Spelling help for what the user types to Fred (L38). Words are checked against the dictionaries of the chosen |
 | `app/statusicon.py` | REQ-28: one colour for the taskbar / tray icon from the states of all projects. |
 | `app/taskbar_win.py` | ---------------------------------------------------------------- window |
+| `app/phone_outbox.py` | What the phone should show, kept on disk so nothing is lost (V2-8). |
 | `app/telegram.py` | Approve from the phone (L17): a private Telegram bot sends the cards that wait for the user, with buttons. |
 | `app/testrun.py` | L32: out of sight, on a desktop the user never sees; the normal way if Windows does not allow it |
 | `app/timeline.py` | ---------------------------------------------------------------------------- recording |

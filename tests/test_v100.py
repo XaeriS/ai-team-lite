@@ -673,7 +673,8 @@ def test_approve_from_the_phone(isolated):
     assert not fut.done() and not fake.answers, "other chats are ignored and get no answer"
     _press(bridge, data)
     assert fut.result(5)["approved"] is True
-    assert fake.answers[-1]["text"] == "Sent to Fred." and "approved from your phone" in fake.edits[-1]["text"]
+    assert fake.answers[-1]["text"] == "Sent to Fred."
+    assert _wait(lambda: fake.edits and "approved from your phone" in fake.edits[-1]["text"])
     card = next(e for e in hub.history(slug) if e["type"] == "approval")
     assert card["status"] == "approved" and card["via"] == "phone"
     _press(bridge, data)
@@ -687,7 +688,7 @@ def test_answered_at_the_pc_updates_the_phone(isolated):
     eng, bridge, fake, hub = _phone()
     fut = asyncio.run_coroutine_threadsafe(eng.session(slug).ask_user("choice", {"title": "Desktop or web?",
                                                                                  "options": ["Desktop", "Web"]}), eng.loop)
-    assert _wait(lambda: bridge.cards)
+    assert _wait(lambda: bridge.cards and fake.sent)
     item_id = next(iter(bridge.cards))
     assert [r[0]["text"] for r in fake.sent[-1]["reply_markup"]["inline_keyboard"]] == ["Desktop", "Web"]
     eng.respond(item_id, {"value": "Web"})
@@ -709,9 +710,11 @@ def test_stuck_alert_wakes_fred_from_the_phone(isolated, monkeypatch):
     assert _wait(lambda: any("Nothing has moved" in m["text"] for m in fake.sent))
     alert = next(m for m in fake.sent if "Nothing has moved" in m["text"])
     wake_btn = alert["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
-    assert wake_btn == f"s:{slug}:wake"
+    assert wake_btn.startswith("s:") and wake_btn.endswith(":wake")
     _press(bridge, wake_btn)
     assert woke == [slug] and fake.answers[-1]["text"] == "Fred was woken up."
+    _press(bridge, wake_btn)   # V2-8: an old alert does nothing any more
+    assert woke == [slug] and fake.answers[-1]["text"] == "This alert is out of date."
     bridge.stop()
     eng.shutdown()
 

@@ -57,7 +57,10 @@ class ApprovalsMixin:
             return {"cancelled": True}
         finally:
             self.engine.pending.pop(item_id, None)
-            self.engine.notify("answered", slug=self.slug, item_id=item_id, via=answer.get("via"))
+            if answer or not self.engine.closing:   # V2-8: closing the app is no answer, the phone keeps the card
+                self.engine.notify("answered", slug=self.slug, item_id=item_id, via=answer.get("via"),
+                                   outcome="paused" if answer.get("interrupted") else
+                                   "cancelled" if answer.get("cancelled") or not answer else "answered")
             self.last_activity = time.time()
             timeline.record(self.slug, "wait", self.persona, asked, time.time())   # L14: time waiting for you
 

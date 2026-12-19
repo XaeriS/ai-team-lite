@@ -103,6 +103,7 @@ class LimitsMixin:
         waiting, self.signin_waiting = self.signin_waiting, {}
         for slug, card_id in waiting.items():
             self.hub.update(slug, card_id, status="resolved", note="Signed in again: the work continues.")
+            self.notify("resumed", slug=slug, text="You signed in again: the work continues.")
             held = self.signin_messages.pop(slug, [])
             self.fresh_start(slug, "\n\n".join(["[App] The user signed in to Claude again after the sign-in had "
                                                  "expired. Continue where you stopped; a step that was cut off may need "
