@@ -44,7 +44,7 @@ try:
         expect(chat).to_have_count(1, timeout=8000)
         text = chat.inner_text()
         check("chat card has a plain headline", "problems to fix before this version is saved" in text, text[:200])
-        check("seven checks, each in plain words", chat.locator(".sc-row").count() == 7 and "Every requirement proven by a test" in text
+        check("seven checks, each in plain words", chat.locator(".sc-row").count() == 7 and "Every requirement proven for real" in text
               and "Packages the app uses" in text and "No secrets in the files" in text)
         check("each check says OK / To look at / To fix", all(w in text for w in ("To fix", "To look at", "OK")))
         check("red mark on the failing parts", chat.locator(".sc-row[data-k=secrets] .sc-dot.problem").count() == 1

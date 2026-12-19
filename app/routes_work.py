@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import threading
 
-from . import auth, brains, ideas, journal, packaging, projects, safefile, secrets_store, tooling, usage, winhelpers
+from . import auth, brains, ideas, journal, packaging, projects, proof, safefile, secrets_store, tooling, usage, winhelpers
 from .server_common import ADOPTED_KICKOFF, EXISTING_KICKOFF, MAX_UPLOAD, NO_ROUTE, _ollama_get_and_add, _scan_text
 
 
@@ -188,6 +188,9 @@ def post_work(self, app, path: str, body: dict):
             d.mkdir(exist_ok=True)
             winhelpers.open_folder(d)
         return self._json({"ok": True})
+    m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/proof", path)
+    if m:
+        return _judge_proof(self, app, m.group(1), body)
     m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/(message|stop|attach|open-folder)", path)
     if m:
         slug, action = m.groups()
@@ -204,6 +207,9 @@ def post_work(self, app, path: str, body: dict):
         if action == "open-folder":
             folder = projects.project_dir(slug)
             sub = folder / "delivery" if body.get("sub") == "delivery" and (folder / "delivery").is_dir() else folder   # L52b
+            rec = re.fullmatch(r"reports/proof/(REQ-\d+|hard-part)/([\dx-]+)", str(body.get("proof") or ""))   # V2-4
+            if rec and (folder / rec.group(0)).is_dir():
+                sub = folder / rec.group(0)
             winhelpers.open_folder(sub)
             return self._json({"ok": True})
         if action == "attach":
@@ -276,6 +282,27 @@ def put_draft(slug: str, body: dict) -> dict:
 
 
 _ideas_lock = threading.Lock()
+
+
+def _judge_proof(self, app, slug: str, body: dict):
+    """V2-4: the owner looked at a proof and says whether it is good enough. A no goes back to Fred."""
+    if not projects.load(slug):
+        raise KeyError(slug)
+    key = str(body.get("requirement") or "")
+    if not re.fullmatch(r"REQ-\d+", key):
+        return self._error(400, "Unknown requirement.")
+    try:
+        rec = proof.owner_verdict(slug, key, str(body.get("id") or ""), str(body.get("verdict") or ""), str(body.get("note") or ""))
+    except ValueError as e:
+        return self._error(400, str(e))
+    app.hub.publish(slug, {"type": "docs_changed", "transient": True})
+    if rec["owner"]["verdict"] == "no":
+        note = rec["owner"]["note"] or "(no reason given: ask what is wrong)"
+        app.engine.send_message(slug, f"[App] The user looked at the real proof of {key} ({rec['folder']}) and says it is NOT good "
+                                f"enough: {note}\nThe requirement counts as not proven. If its iteration is still being built, have "
+                                "it fixed and proven again now; otherwise propose a short fix iteration with "
+                                "request_plan_approval. Tell the user in one line what you do.", hidden=True)
+    return self._json({"ok": True})
 
 
 def _answer_idea(self, app, body: dict):

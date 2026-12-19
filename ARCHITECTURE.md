@@ -2,7 +2,7 @@
 
 > **2.0 (in progress):** the guard and sandbox described below are gone. app/rules.py writes the rules for Claude's
 > engine and holds the guard hook; policy.py keeps only the workflow checks. See V2_PLAN.md and
-> reports/v2/ITER2_ENGINE_AND_TEAM.md. This file is rewritten when 2.0 is complete.
+> reports/v2/ITER2_ENGINE_AND_TEAM.md. app/proof.py holds the hard part and the real proofs: reports/v2/ITER3_PROOF.md. This file is rewritten when 2.0 is complete.
 > already exists and is released: nothing in them is to be built. The sections marked "New work" are new:
 > REQ-22 (sandbox), REQ-28 (taskbar colours, CR-1), REQ-29 (drafts per project, CR-2), REQ-30 (improvement ideas, CR-3),
 > the 1.6.4 fix for the sandbox (CR-4), the Usage window in tabs (CR-5), the installer button (CR-6),

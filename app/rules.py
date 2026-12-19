@@ -49,6 +49,7 @@ ASK_TOOLS = {"mcp__aiteam__github_create_repo": ("it creates a repository on you
 READ_ONLY = ["Read", "Glob", "Grep", "LS", "NotebookRead", "TodoWrite", "WebSearch", "WebFetch", "ToolSearch",
              "BashOutput"]
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
+PROVERS = {"developer", "tester"}   # V2-3: may work on the hard part, in experiments/, before there is a plan
 # the app's own tools that start or package the project: only once a plan is approved (L52b-c, L65)
 PLAN_TOOLS = {"mcp__aiteam__launch_for_user", "mcp__aiteam__package_app", "mcp__aiteam__add_ci"}
 
@@ -66,6 +67,11 @@ def private_paths() -> list[Path]:
 def _rule_path(p: Path) -> str:
     """An absolute path in the engine's rule syntax: //C:/folder/**."""
     return "//" + str(p).replace("\\", "/").lstrip("/") + "/**"
+
+
+# Continuing a finished worker runs it in the background, where the app cannot follow it: the project looked idle and the
+# work stalled (live run of iteration 3). The lead starts a fresh worker instead.
+NO_RESUME = "SendMessage"
 
 
 def permission_settings(strict: bool) -> dict:
@@ -125,10 +131,14 @@ def _is_document(path: str, project: Path) -> bool:
 
 
 def guard(tool: str, tool_input: dict, *, project: Path, install: Path, plan_approved: bool,
-          lead: bool = False) -> tuple[str, str] | None:
+          lead: bool = False, proving: bool = False) -> tuple[str, str] | None:
     """The guard hook's decision for one tool call: None (let the engine decide), ("ask", why) or ("deny", why).
-    lead: the call comes from the lead (Fred or Mat), not from a worker agent."""
+    lead: the call comes from the lead (Fred or Mat), not from a worker agent.
+    proving: the user agreed to prove the hard part, so experiments/ may be built before there is a plan."""
     from . import policy
+    if tool == NO_RESUME:
+        return "deny", ("A finished worker is not continued. Start a new one with the Agent tool and put what it needs in the "
+                        "brief: the earlier report, the files and what must change.")
     if tool in WRITE_TOOLS:
         path = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
         if not path:
@@ -137,7 +147,8 @@ def guard(tool: str, tool_input: dict, *, project: Path, install: Path, plan_app
             return "deny", "Claude's sign-in and the saved keys are never changed by the team."
         if not _inside(path, safe_write_roots(project, install)):
             return "ask", "it changes a file outside the project folder"
-        if not plan_approved and not _is_document(path, project):
+        if not plan_approved and not _is_document(path, project) \
+                and not (proving and _inside(path, [project / "experiments"])):
             return "ask", "no plan is approved yet, so nothing is built"
         if lead and not _is_document(path, project):   # V2-2: the lead manages, the builder builds
             return "deny", ("You are the lead: you do not change the project's code or files yourself. Brief the "
@@ -155,7 +166,7 @@ def guard(tool: str, tool_input: dict, *, project: Path, install: Path, plan_app
     if tool in PLAN_TOOLS and not plan_approved:
         return "ask", "no plan is approved yet"
     if tool in ("Agent", "Task") and not plan_approved \
-            and str(tool_input.get("subagent_type") or "").lower() not in policy.EARLY_WORKERS:
+            and str(tool_input.get("subagent_type") or "").lower() not in policy.EARLY_WORKERS | (PROVERS if proving else set()):
         return "ask", "no plan is approved yet, so no builder starts"
     return None
 

@@ -12,6 +12,10 @@ See V2_PLAN.md. Built step by step; not released yet.
 - **Approval cards survive a restart.** A card open when the app closes can be answered for a day; a yes runs exactly
   that action, once.
 - **Usage shows who really used the tokens.** A turn's tokens were all counted as Fred's; each role now gets its share.
+- **The hardest part comes first.** Before any plan, the team tries the riskiest part on real data and shows you the
+  result. You decide: go, change the goal, or stop. New ideas are parked until then.
+- **Done means proven for real.** Each requirement needs a real run you can open, made on the finished code. Passing tests
+  alone show as "tested only". You can answer "not good enough", and the team hears it.
 - **Removed:** the home-made sandbox and its setting, and the text-pattern command checks.
 
 ## 1.6.7 (2026-12-07)

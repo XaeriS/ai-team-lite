@@ -164,16 +164,18 @@ def create_from_folder(folder: str, name: str = "") -> dict:
 
 
 def exclude_meta(folder: Path) -> None:
-    """Keep AI Team Lite's own .aiteam folder out of Git without touching the user's files."""
+    """Keep AI Team Lite's own .aiteam folder, and the proof records (they can hold the user's own photos and files),
+    out of Git without touching the user's files."""
     if not (folder / ".git").is_dir():
         return
     ex = folder / ".git" / "info" / "exclude"
     try:
         text = ex.read_text(encoding="utf-8", errors="ignore") if ex.exists() else ""
-        if ".aiteam" not in text:
+        missing = [line for line in (".aiteam/", "/reports/proof/") if line not in text.splitlines()]
+        if missing:
             ex.parent.mkdir(parents=True, exist_ok=True)
             with open(ex, "a", encoding="utf-8") as f:
-                f.write("\n.aiteam/\n")
+                f.write("\n" + "\n".join(missing) + "\n")
     except OSError:
         pass
 

@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 from typing import Callable
 
-from . import iterations, paths, projects, safefile, settings, testrun, tools_common, tracking, upkeep
+from . import iterations, paths, projects, proof, safefile, settings, testrun, tools_common, tracking, upkeep
 
 LEVELS = ("good", "unknown", "attention", "problem")   # from best to worst
 OSV_URL = "https://api.osv.dev/v1/querybatch"
@@ -72,23 +72,30 @@ def _rel(f: Path, folder: Path) -> str:
 # ---------------------------------------------------------------------------- the checks
 def check_requirements(slug: str) -> dict:
     rows = [r for r in tracking.traceability(slug) if r["status"] != "dropped"]
-    title = "Every requirement proven by a test"
+    title = "Every requirement proven for real"
     if not rows:
         return _check("requirements", title, "unknown", "No numbered requirements (REQ-1, REQ-2...) were found yet.")
-    built = [r for r in rows if r["status"] in ("built", "tested")]
+    built = [r for r in rows if r["status"] in ("built", "tested", "proven")]
     unproven = [r for r in built if not r["proven"]]
-    waiting = [r for r in rows if r["status"] not in ("built", "tested")]
-    details = [f"{r['id']} is built but no passing test proves it yet: {r['text']}" for r in unproven]
+    tested = [r for r in unproven if r["tested"]]
+    waiting = [r for r in rows if r not in built]
+    hp = proof.hard_part(slug)
+    core = hp.get("status") == "overruled"
+    details = [f"The hard part is not proven, you chose to go on anyway: {hp.get('what')}"] if core else []
+    details += [f"{r['id']} {'is only tested, not proven for real' if r['tested'] else 'is not proven'} ({r['why_not'] or 'a test fails'}): "
+                f"{r['text']}" for r in unproven]
     details += [f"{r['id']} is not built yet ({r['status']}): {r['text']}" for r in waiting]
     proven = len(built) - len(unproven)
-    summary = f"{proven} of {_plural(len(built), 'built requirement')} proven by a test"
-    if unproven:
-        summary += "; not yet: " + ", ".join(r["id"] for r in unproven[:8])
+    summary = f"{proven} of {_plural(len(built), 'built requirement')} proven for real"
+    if tested:
+        summary += "; tested only: " + ", ".join(r["id"] for r in tested[:8])
+    if len(unproven) > len(tested):
+        summary += "; not proven: " + ", ".join(r["id"] for r in unproven if not r["tested"])
     if waiting:
         summary += f" ({len(waiting)} not built yet)"
     if not built:
         return _check("requirements", title, "unknown", "Nothing is built yet, so nothing can be proven yet.", details)
-    return _check("requirements", title, "attention" if unproven else "good", summary + ".", details)
+    return _check("requirements", title, "attention" if unproven or core else "good", summary + ".", details)
 
 
 def check_tests(slug: str, folder: Path) -> dict:

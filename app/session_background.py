@@ -49,7 +49,7 @@ class BackgroundMixin:
             return
         timeline.stop(self.slug, info["card"])
         failed = status in ("failed", "stopped", "killed")
-        report = (self.last_text.pop(info["label"], "") or "").strip()
+        report = self.handbacks.pop(info["card"], "") or (self.last_text.pop(info["label"], "") or "").strip()
         if not report and output_file:
             report = _tail(output_file)
         report = report or (summary or "").strip() or ("It stopped without a report." if failed else "It finished.")

@@ -9,7 +9,7 @@ import uuid
 
 from claude_agent_sdk import tool
 
-from . import brains, challenge, council, diagrams, ideas as ideas_mod, iterations, projects, settings, tracking, usage
+from . import brains, challenge, council, diagrams, ideas as ideas_mod, iterations, projects, proof, settings, tracking, usage
 
 if TYPE_CHECKING:
     from .session import Session
@@ -46,10 +46,14 @@ def make(session: "Session") -> dict:
             if not rev.get("done"):
                 return text("The user has not decided on every point of the challenge review yet: ask about the open "
                             "ones, then call record_challenge_review again with them.", True)
+        wait = proof.blocked(slug)   # V2-3: the hard part comes before the architecture
+        if wait:
+            return text(wait, True)
         projects.update(slug, phase="architecture", architecture_approved=False, plan_approved=False)
         session.hub.publish(slug, {"type": "handoff", "from": "Fred", "to": "Mat", "summary": summary})
         session.hub.publish(slug, {"type": "project_list", "transient": True})
-        session.pending_kickoff = ARCH_KICKOFF.replace("{summary}", summary or "(none)")
+        hard = f"\nThe hard part: {proof.hard_part_note(slug)} (reports/HARD_PART.md)." if proof.hard_part(slug) else ""
+        session.pending_kickoff = ARCH_KICKOFF.replace("{summary}", summary or "(none)") + hard
         return text("Handed over to Mat. End your turn now without writing anything else: Mat introduces himself next.")
 
     @tool("request_architecture_approval", "Mat only: show the architecture to the user for approval. "
@@ -107,6 +111,14 @@ def make(session: "Session") -> dict:
         if not projects.architecture_approved(projects.load(slug) or {}):
             return text("The architecture has not been approved yet. First call handoff_to_architect so Mat agrees the "
                         "architecture with the user; the plan comes after.", True)
+        wait = proof.blocked(slug)   # V2-5: nothing is planned around an unproven core
+        if wait:
+            return text(wait, True)
+        objections = normalize_objections(args.get("objections"))
+        if proof.core_open(slug):
+            objections.insert(0, {"objection": f"The hardest part is not proven: {proof.hard_part(slug).get('what')}. Everything "
+                                  "built around it is wasted if it never works.",
+                                  "answer": "You chose to go on anyway. The core comes first in this plan."})
         try:
             its = iterations.normalize(args.get("iterations"))
         except ValueError as e:
@@ -121,7 +133,7 @@ def make(session: "Session") -> dict:
         session.engine.snapshot_docs(slug, "Fred proposed the plan for approval")
         answer = await session.ask_user("plan", {"title": args.get("title") or "Plan of action", "markdown": plan,
                                                  "iterations": proposed, "estimate": iterations.cost_estimate(slug),
-                                                 "objections": normalize_objections(args.get("objections"))})
+                                                 "objections": objections})
         if interrupted(answer):
             return interrupted(answer)
         if answer.get("approved"):
@@ -266,10 +278,17 @@ def make(session: "Session") -> dict:
         return text(council.for_chairman(result))
 
     @tool("record_change_request", "After the plan was approved, record a change the user wants (CR-n) with its impact. "
-          "The user approves or rejects it on a card.",
+          "The user approves or rejects it on a card. While the hard part is not proven, new features are parked: pass "
+          "do_now_because only when it helps to prove the hard part, fixes something broken, or the user insists after you "
+          "explained why it can wait.",
           {"title": str, "description": str, "affects_requirements": list, "affects_decisions": list,
-           "affects_iterations": list, "effort": str})
+           "affects_iterations": list, "effort": str, "do_now_because": str})
     async def record_change_request(args):
+        if proof.core_open(slug) and not str(args.get("do_now_because") or "").strip():   # V2-5
+            proof.park(slug, args.get("title", ""), args.get("description", ""))
+            return text(f"Parked in reports/PARKED.md, not planned: the hard part is not proven yet ({proof.hard_part_note(slug)}). "
+                        "Tell the user in one line that the idea is kept and why it waits. If they insist, call again with "
+                        "do_now_because.")
         cr = tracking.add_change_request(slug, {k: args.get(k) for k in (
             "title", "description", "affects_requirements", "affects_decisions", "affects_iterations", "effort")})
         answer = await session.ask_user("change", {**{k: v for k, v in cr.items() if k != "id"}, "cr": cr["id"]})
@@ -301,6 +320,11 @@ def make(session: "Session") -> dict:
         if not fresh:
             return text("All of these ideas were already decided or are already in the requirements or plan. Do not "
                         "propose them again; no card was shown.")
+        if proof.core_open(slug):   # V2-5: ideas wait until the core is proven
+            for i in fresh:
+                proof.park(slug, i.get("title", ""), i.get("why", ""))
+            return text("Parked in reports/PARKED.md without a card: no new features while the hard part is not proven "
+                        f"({proof.hard_part_note(slug)}). Put the effort into proving it.")
         rows = [{"id": uuid.uuid4().hex[:8], "title": " ".join(str(i["title"]).split())[:200],
                  "why": " ".join(str(i.get("why", "")).split())[:500], "effort": str(i.get("effort", ""))[:40],
                  "source": str(i.get("source_link") or "")[:300] if str(i.get("source_link") or "").startswith(("http://", "https://")) else ""}

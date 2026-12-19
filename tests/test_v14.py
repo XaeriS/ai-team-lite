@@ -146,11 +146,11 @@ def test_requirements_proven_by_tests(isolated):
     tools.add_test_result(folder, {"name": "import ok", "requirement": "REQ-1, req-2", "status": "passed"})
     tools.add_test_result(folder, {"name": "totals", "requirement": "REQ-2", "status": "failed"})
     rows = {r["id"]: r for r in tracking.traceability(p["slug"])}
-    assert rows["REQ-1"]["proven"] and not rows["REQ-2"]["proven"] and rows["REQ-2"]["proof"]["failing"] == 1
-    assert not rows["REQ-3"]["proven"] and rows["REQ-3"]["proof"] == {"passing": 0, "failing": 0}
+    assert rows["REQ-1"]["tested"] and not rows["REQ-2"]["tested"] and rows["REQ-2"]["checks"]["failing"] == 1
+    assert not rows["REQ-3"]["tested"] and rows["REQ-3"]["checks"] == {"passing": 0, "failing": 0}
     tools.add_test_result(folder, {"name": "totals", "requirement": "REQ-2", "status": "passed"})  # fixed later
     rows = {r["id"]: r for r in tracking.traceability(p["slug"])}
-    assert rows["REQ-2"]["proven"]
+    assert rows["REQ-2"]["tested"] and not rows["REQ-2"]["proven"]   # V2-4: tests alone never prove it
 
 
 def test_commit_flags_unproven_requirements(isolated, monkeypatch):
@@ -173,7 +173,7 @@ def test_commit_flags_unproven_requirements(isolated, monkeypatch):
             return {"ok": True, "commit": "abc123", "output": ""}
         monkeypatch.setattr(iterations, "commit", fake_commit)
         out = _call(s, "commit_iteration", {"n": 1, "summary": "s", "test_command": "x", "light_cleanup": "done"})
-        assert "NOT YET PROVEN BY A TEST: REQ-2" in out and "REQ-1," not in out
+        assert "NO PASSING TEST YET: REQ-2" in out and "REQ-1," not in out
     finally:
         eng.shutdown()
 

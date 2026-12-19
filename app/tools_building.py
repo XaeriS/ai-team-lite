@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from claude_agent_sdk import tool
 
-from . import iterations, paths, policy, projectmap, projects, scorecard, testrun, tracking, upkeep, usage, winhelpers
+from . import iterations, paths, policy, projectmap, projects, proof, scorecard, testrun, tracking, upkeep, usage, winhelpers
 
 if TYPE_CHECKING:
     from .session import Session
@@ -82,7 +82,7 @@ def make(session: "Session") -> dict:
         session.hub.publish(slug, {"type": "docs_changed", "transient": True})
         it = iterations.current(slug) or {}
         left = [x["title"] for x in it.get("tasks") or [] if not x.get("done")]
-        return text("Done. " + (f"Next task: {left[0]}" if left else "All tasks done: test, review, light clean-up, then commit."))
+        return text("Done. " + (f"Next task: {left[0]}" if left else "All tasks done: test, real proof of each requirement (real_run, record_proof), review, light clean-up, then commit."))
 
     @tool("record_red_tests", "Tests first: run this iteration's new tests BEFORE the code is written. They must FAIL now.",
           {"n": int, "test_command": str})
@@ -123,13 +123,29 @@ def make(session: "Session") -> dict:
         return text(f"Ran {note}.\n{summary}", not ok)
 
     @tool("commit_iteration", "Finish the current iteration: the app runs test_command and commits everything to Git "
-          "ONLY if the tests pass. If they fail, nothing is committed: fix and call again.",
-          {"n": int, "summary": str, "test_command": str, "light_cleanup": str})
+          "ONLY if the tests pass and each requirement has a real proof (record_proof). If not, nothing is committed: fix "
+          "and call again. not_proven_because: only when a real run is truly impossible here (say exactly why); the user then "
+          "decides whether to save it unproven.",
+          {"n": int, "summary": str, "test_command": str, "light_cleanup": str, "not_proven_because": str})
     async def commit_iteration(args):
         n = int(args.get("n") or 0)
         problems = iterations.commit_checks(slug, n, str(args.get("light_cleanup", "")))
         if problems:
             return text("Not committed yet:\n- " + "\n- ".join(problems), True)
+        unproven = proof.missing(slug, n)   # V2-4
+        if unproven:
+            reason = " ".join(str(args.get("not_proven_because") or "").split())[:400]
+            if not reason:
+                return text("Not committed yet: done means really proven. Have the Tester run the app for real (real_run), open "
+                            "the results and call record_proof for each:\n- " + "\n- ".join(unproven), True)
+            answer = await session.ask_user("choice", {
+                "title": f"Iteration {n} is not proven for real ({'; '.join(unproven)}). Fred says: {reason} Save it anyway?",
+                "options": ["Save it, marked as not proven", "No, prove it first"],
+                "hints": ["It stays marked as not proven in the requirements and the scorecard.", "The team keeps working on it."]})
+            if interrupted(answer):
+                return interrupted(answer)
+            if not str(answer.get("value") or "").startswith("Save it"):
+                return text(f"The user did not agree to save it unproven: \"{answer.get('value') or 'closed'}\". Prove it first.", True)
         try:
             result = await _marked(session, iterations.commit, slug, n, args.get("summary", ""),
                                    str(args.get("test_command", "")), str(args.get("light_cleanup", "")),
@@ -156,11 +172,11 @@ def make(session: "Session") -> dict:
             follow = f"Next: iteration {nxt['n']} ({nxt['name']}). Call start_iteration({nxt['n']})."
         else:
             follow = "All iterations are done: summarize for the user and launch the app for them to try."
-        unproven = [r["id"] for r in tracking.traceability(slug)
-                    if r["id"] in (it.get("requirements") or []) and not r.get("proven")]
-        proof = (f" NOT YET PROVEN BY A TEST: {', '.join(unproven)}. Have the Tester add (or link) a passing test for each, "
-                 "recorded with record_test_result(requirement=...), before the version is finished." if unproven else "")
-        return text(f"Tests passed. Iteration {n} committed to Git ({result['commit']}). {follow}{proof}"
+        untested = [r["id"] for r in tracking.traceability(slug)
+                    if r["id"] in (it.get("requirements") or []) and not r.get("tested")]
+        tests = (f" NO PASSING TEST YET: {', '.join(untested)}. Have the Tester add (or link) a passing test for each, "
+                 "recorded with record_test_result(requirement=...), before the version is finished." if untested else "")
+        return text(f"Tests passed. Iteration {n} committed to Git ({result['commit']}). {follow}{tests}"
                     + diagram_hint("iteration") + _ideas_step(it))
 
     @tool("take_screenshot", "Take a screenshot that is shown to the user in the chat. kind='web': target is a URL "
@@ -296,7 +312,7 @@ def make(session: "Session") -> dict:
         return text(f"Removed {len(removed)} of {len(found)} leftovers ({total}): {', '.join(removed) or 'none'}.")
 
     @tool("quality_check", "Before a new version (after run_security_test and clean_leftovers): build the quality "
-          "scorecard (requirements proven by tests, tests, code check, packages and known vulnerabilities, secrets in "
+          "scorecard (requirements proven for real, tests, code check, packages and known vulnerabilities, secrets in "
           "the files, review findings, documents). The user sees it; you get what to fix.", {})
     async def quality_check(args):
         try:

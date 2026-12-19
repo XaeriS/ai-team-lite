@@ -5,7 +5,7 @@ import json
 import pytest
 
 from app import engine as engine_mod
-from app import projects, scorecard, settings, tracking, upkeep
+from app import projects, proof, scorecard, settings, tracking, upkeep
 from app.events import EventHub
 from app.tools_common import add_test_result
 from fakeclaude import FakeClient
@@ -36,6 +36,10 @@ def _good(name="Invoices"):
     tracking.mark_approved(slug, "requirements")
     add_test_result(folder, {"name": "imports invoices", "status": "passed", "requirement": "REQ-1"})
     add_test_result(folder, {"name": "monthly totals", "status": "passed", "requirement": "REQ-2"})
+    texts = tracking.parse_requirements(projects.read_doc(slug, "REQUIREMENTS.md"))
+    for rid in ("REQ-1", "REQ-2"):   # V2-4: what counts is the real run
+        run = {"command": "python main.py", "ok": True, "seconds": 1, "output": "ok"}
+        proof.write(slug, rid, [], [run], [], {"requirement_text": texts[rid], "what_was_run": "the app", "result": "ok", "meets": "yes"})
     (folder / "requirements.txt").write_text("requests==2.32.3\n")
     _venv(folder, {"requests": "2.32.3"})
     return slug, folder
@@ -53,12 +57,12 @@ def test_a_good_version_is_all_green_and_saved(isolated):
                                                    "documents"]
     assert {k: c["level"] for k, c in checks.items()} == dict.fromkeys(checks, "good"), checks
     assert card["level"] == "good" and card["headline"] == "Everything checked looks good."
-    assert checks["requirements"]["summary"] == "2 of 2 built requirements proven by a test."
+    assert checks["requirements"]["summary"] == "2 of 2 built requirements proven for real."
     assert "no known security problems in 1 package" in checks["packages"]["summary"]
     assert card["iteration"] == 3 and card["commit"]
     assert scorecard.load(slug)["headline"] == card["headline"]          # kept for the Tests tab
     report = (folder / "reports" / "QUALITY.md").read_text()
-    assert "# Quality of this version" in report and "| Every requirement proven by a test | OK |" in report
+    assert "# Quality of this version" in report and "| Every requirement proven for real | OK |" in report
     assert "after iteration 3" in report
     assert scorecard.brief(card).startswith("Quality check: everything checked looks good")
 
@@ -88,7 +92,7 @@ def test_each_problem_is_named_in_plain_words(isolated):
     c = by_key(card)
     assert card["level"] == "problem"
     assert card["headline"] == "5 problems to fix before this version is saved."
-    assert c["requirements"]["level"] == "attention" and "not yet: REQ-2" in c["requirements"]["summary"]
+    assert c["requirements"]["level"] == "attention" and "1 of 2 built requirements proven for real; not proven: REQ-2" in c["requirements"]["summary"]
     assert c["tests"]["level"] == "problem" and "1 failing" in c["tests"]["summary"]
     assert c["code"]["level"] == "problem" and any("app/broken.py line 1" in d for d in c["code"]["details"])
     assert any("'os' imported but unused" in d for d in c["code"]["details"])

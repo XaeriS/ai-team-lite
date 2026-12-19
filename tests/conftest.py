@@ -14,7 +14,8 @@ def isolated(tmp_path, monkeypatch):
     from app import settings
 
     settings.save({"workspace_dir": str(tmp_path / "ws"), "pipeline_auto": False, "version_cleanup": False,
-                   "tests_first": False, "light_cleanup": False, "prior_art": False})
+                   "tests_first": False, "light_cleanup": False, "prior_art": False,
+                   "hard_part_first": False, "real_proof": False})
     from app import usage
     import time as _time
     # Tests never call the real Claude tool for plan figures by accident (it takes seconds and made tests flaky);

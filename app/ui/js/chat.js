@@ -156,6 +156,8 @@ function renderEvent(ev) {
     case 'problem': node = el(`<div class="card"><h4>🎯 The problem we are solving</h4>${problemHtml(ev)}</div>`); break;
     case 'challenge': node = challengeCard(ev); break;
     case 'ideas': node = ideasCard(ev); break;
+    case 'hardpart': node = hardPartCard(ev); break;   // V2-3
+    case 'proof': node = el(`<div class="card"><h4>🔎 Real proof of ${esc(ev.requirement)} ${proofPill(ev.proof)}</h4><div class="hint">${esc(ev.text || '')}</div>${proofHtml(ev.proof)}</div>`); wireProof(node); break;   // V2-4
     case 'questions': node = el(`<div class="card" style="border-color:var(--accent)"><h4>🧭 The questions that changed your project</h4>${questionsHtml(ev)}</div>`); break;
     case 'diagram': node = el(`<div class="itcard" style="border-left-color:var(--acc)"><b>🗺 New diagram: ${esc(ev.title)}</b>
       <div class="hint">${esc(ev.question || '')}</div><div class="acts" style="margin-top:6px"><button class="primary" data-open>Open</button>${ev.compare ? '<button data-cmp>What changed</button>' : ''}</div></div>`);
@@ -459,6 +461,54 @@ function ideasCard(ev) {
   }));
   return n;
 }
+/* V2-3, V2-4: real results the owner can open and judge */
+const MEETS = {yes: ['ok', '✓ meets it'], partly: ['warn', 'partly'], no: ['bad', 'does not meet it']};
+function proofPill(p) { const [c, t] = MEETS[(p || {}).meets] || ['', '']; return `<span class="pill ${c}">${t}</span>`; }
+function proofHtml(p) {
+  p = p || {};
+  const ev = p.evidence || [], inp = p.inputs || [], pics = [...inp.map(f => [f, 'What went in']), ...ev.map(f => [f, 'What came out'])].filter(([f]) => f.picture && f.file);
+  const other = ev.filter(f => !(f.picture && f.file));
+  return `<div class="proof" data-folder="${esc(p.folder || '')}">
+    <div><b>What was run:</b> ${esc(p.what_was_run || '')}</div><div><b>What came out:</b> ${esc(p.result || '')}</div>
+    ${(p.measures || []).length ? `<div class="hint">Measured: ${esc(p.measures.join(' · '))}</div>` : ''}
+    ${pics.length ? `<div class="proofpics">${pics.map(([f, t]) => `<figure><img alt="${esc(t + ': ' + f.name)}" src="${fileUrl(f.file)}"><figcaption class="hint">${t}: ${esc(f.name)}</figcaption></figure>`).join('')}</div>` : ''}
+    ${(p.runs || []).map(r => `<details><summary class="hint">What the program printed: ${esc(r.command)}</summary><pre>${esc(r.output || '(nothing)')}</pre></details>`).join('')}
+    ${other.length ? `<div class="hint">Files: ${esc(other.map(f => f.name).join(', '))}</div>` : ''}
+    <div class="acts"><button type="button" data-pfolder>Open the files</button></div></div>`;
+}
+function wireProof(n) {
+  n.querySelectorAll('.proofpics img').forEach(i => i.onclick = () => lightbox(i.src));
+  n.querySelectorAll('[data-pfolder]').forEach(b => b.onclick = () => api(`/api/projects/${cur}/open-folder`, {proof: b.closest('.proof').dataset.folder}).catch(e => alertBox(e.message)));
+}
+function hardPartCard(ev) {
+  const pend = ev.status === 'pending', word = {works: ['ok', 'it works'], partly: ['warn', 'it partly works'], fails: ['bad', 'it does not work']}[ev.outcome] || ['', ''];
+  const go = ev.outcome === 'works' ? 'Go: build on this' : 'Go on anyway';
+  const said = {go: 'Go', change: 'Change the goal', stop: 'Stop the project'}[ev.decision];
+  const n = el(`<div class="card hardpart ${pend ? 'pending' : ''}"><h4>🧗 The hardest part, tried for real <span class="pill ${word[0]}">${word[1]}</span> ${statusPill(ev.status)}</h4>
+    <div><b>${esc(ev.title || '')}</b></div>${ev.check ? `<div class="hint">It works when: ${esc(ev.check)}</div>` : ''}
+    ${proofHtml(ev.proof)}
+    ${(ev.alternatives || []).length ? `<div style="margin-top:6px"><b>Other ways to get there</b><ul class="obj">${ev.alternatives.map(a => `<li>${esc(a.option)}${a.cost ? `<div class="hint">Cost: ${esc(a.cost)}</div>` : ''}${a.privacy ? `<div class="hint">Privacy: ${esc(a.privacy)}</div>` : ''}</li>`).join('')}</ul></div>` : ''}
+    ${pend ? `<div class="hint" style="margin-top:6px">Look at the result yourself. Nothing else is built until you decide.</div>
+      <input type="text" data-note maxlength="500" aria-label="Your note" placeholder="What do you think of it? (optional; say what to change if you change the goal)">
+      <div class="acts"><button ${ev.outcome === 'works' ? 'class="primary"' : ''} data-d="go">${go}</button><button ${ev.outcome === 'works' ? '' : 'class="primary"'} data-d="change">Change the goal</button><button data-d="stop">Stop the project</button></div>`
+      : (said ? `<div class="hint">Your decision: <b>${said}</b>${ev.note ? ' · “' + esc(ev.note) + '”' : ''}</div>` : '')}</div>`);
+  wireProof(n);
+  if (pend) n.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+    if (b.dataset.d === 'stop' && !confirm('Stop this project here? Its files stay where they are.')) return;
+    respond(ev.id, {decision: b.dataset.d, note: n.querySelector('[data-note]').value.trim()}, n);
+  });
+  return n;
+}
+const LEVEL = {real: ['ok', '✓ proven for real'], tested: ['warn', 'tested only'], none: ['', 'not proven']};
+function reqRow(r) {
+  const [c, t] = LEVEL[r.level] || LEVEL.none, p = r.record, failing = r.checks && r.checks.failing;
+  const own = p && p.owner, judged = own ? `<div class="hint">You said: <b>${own.verdict === 'yes' ? 'good enough' : 'not good enough'}</b>${own.note ? ' · “' + esc(own.note) + '”' : ''}</div>` : '';
+  return `<div class="reqrow" data-r="${esc(r.id)}"><div class="reqhead"><b>${esc(r.id)}</b><span class="reqtext">${esc(r.text)}</span><span class="pill ${failing ? 'bad' : c}">${failing ? 'test failing' : t}</span></div>
+    ${!r.proven && p && r.why_not ? `<div class="hint">${esc(r.why_not)}</div>` : ''}
+    ${p ? `<details><summary>See the proof</summary>${proofHtml(p)}${judged}
+      <input type="text" data-note maxlength="500" aria-label="What is wrong with the proof of ${esc(r.id)}" placeholder="If it is not good enough: what is wrong?">
+      <div class="acts"><button data-v="yes" data-id="${esc(p.id)}">Good enough</button><button data-v="no" data-id="${esc(p.id)}">Not good enough</button></div></details>` : ''}</div>`;
+}
 async function renderReq() {
   const p = $('pane'), slug = cur, pr = view.project.problem || {}, ch = view.project.challenge || {};
   const hasProblem = PROBLEM_FIELDS.some(([k]) => pr[k]) || pr.statement;
@@ -467,17 +517,28 @@ async function renderReq() {
   if (slug !== cur || tab !== 'req') return;
   const live = rows.filter(r => r.status !== 'dropped');
   const proven = live.filter(r => r.proven).length;
-  const proof = live.length ? `<h4 style="margin:12px 0 4px">Proof by tests <span class="pill ${proven === live.length ? 'ok' : ''}">${proven} of ${live.length} proven</span></h4>
-    <table class="mini" id="proofTable">${live.map(r => `<tr><td style="width:64px"><b>${esc(r.id)}</b></td><td>${esc(r.text)}</td><td style="width:150px">${r.proven ? '<span class="pill ok">✓ proven by test</span>' : (r.proof && r.proof.failing) ? '<span class="pill bad">test failing</span>' : '<span class="pill">not tested yet</span>'}</td></tr>`).join('')}</table>
-    <div class="hint">A requirement is proven when a passing test checks it. This is what IT looks at when they take over a prototype.</div>` : '';
+  const hp = view.project.hard_part || {}, hpWord = {proving: ['acc', 'being proven'], proven: ['ok', '✓ proven for real'], overruled: ['bad', 'not proven, you went on anyway'], changing: ['warn', 'goal being changed'], stopped: ['bad', 'stopped']}[hp.status];
+  const hard = hpWord ? `<div class="card" style="margin:0 0 8px"><h4>🧗 The hardest part <span class="pill ${hpWord[0]}">${hpWord[1]}</span></h4><div>${esc(hp.what || '')}</div><div class="hint">It works when: ${esc(hp.check || '')}</div></div>` : '';
+  const park = (view.project.parked || []).length ? `<details style="margin-top:8px"><summary class="hint" style="cursor:pointer">🅿 ${view.project.parked.length} idea(s) parked until the hardest part is proven</summary><ul class="obj">${view.project.parked.map(i => `<li>${esc(i.title)}</li>`).join('')}</ul></details>` : '';
+  const proof = live.length ? `<h4 style="margin:12px 0 4px">Proven for real <span class="pill ${proven === live.length ? 'ok' : ''}">${proven} of ${live.length}</span></h4>
+    <div id="proofTable">${live.map(reqRow).join('')}</div>
+    <div class="hint">Proven means the app was really run with real input and you can open the result. "Tested only" means the automatic tests pass, but nobody has seen it work for real yet.</div>` : '';
   const decided = (ch.findings || []);
   const chal = decided.length ? `<details style="margin-top:10px"><summary class="hint" style="cursor:pointer">😈 Devil's advocate review (round ${ch.round || 1}): ${decided.length} point(s), ${decided.filter(f => f.decision === 'keep' || f.decision === 'accept').length} overruled by you</summary>
     <ul class="obj">${decided.map(f => `<li><b>${esc(f.title)}</b> <span class="hint">· ${esc(CH_WORD[f.decision] || 'not decided')}${f.reason ? ' · “' + esc(f.reason) + '”' : ''}</span></li>`).join('')}</ul></details>` : '';
   const prob = (hasProblem ? `<div class="card" style="margin:0 0 8px"><h4>🎯 The problem we are solving</h4>${problemHtml(pr)}</div>` : '')
     + (view.project.questions ? `<details class="card" style="margin:0 0 8px"><summary style="cursor:pointer"><b>🧭 The questions that changed your project</b></summary>${questionsHtml(view.project.questions)}</details>` : '');
   const doc = view.docs.requirements ? `<div class="doc" style="margin-top:10px">${md(view.docs.requirements)}</div>` : '';
-  p.innerHTML = (prob || doc || proof) ? prob + proof + chal + doc
+  p.innerHTML = (prob || doc || proof || hard) ? prob + hard + proof + park + chal + doc
     : '<p class="empty">Fred first agrees with you what problem you are solving, then writes the requirements here as you talk.</p>';
+  wireProof(p);
+  p.querySelectorAll('.reqrow [data-v]').forEach(b => b.onclick = async () => {
+    const row = b.closest('.reqrow'), note = row.querySelector('[data-note]').value.trim();
+    if (b.dataset.v === 'no' && !note) { row.querySelector('[data-note]').focus(); return; }
+    row.querySelectorAll('[data-v]').forEach(x => x.disabled = true);
+    try { await api(`/api/projects/${slug}/proof`, {requirement: row.dataset.r, id: b.dataset.id, verdict: b.dataset.v, note}); renderReq(); }
+    catch (e) { row.querySelectorAll('[data-v]').forEach(x => x.disabled = false); alertBox(e.message); }
+  });
 }
 function questionsHtml(q) {
   q = q || {};
@@ -577,7 +638,7 @@ function onEvent(ev) {
   if (busy) $('msgs').appendChild(typingEl());
   if (ev.type === 'screenshot' && tab === 'shots') renderSide();
   if (['setup_done', 'plan', 'iteration', 'handoff', 'architecture', 'release_wait'].includes(ev.type)) { loadState(); refreshDocs(); markSide(); }
-  scrollDown(['approval', 'secret', 'folder', 'plan', 'choice', 'limit', 'signin', 'wentback', 'architecture', 'handoff', 'change', 'council', 'prior_art', 'challenge', 'ideas', 'stuck'].includes(ev.type));
+  scrollDown(['approval', 'secret', 'folder', 'plan', 'choice', 'limit', 'signin', 'wentback', 'architecture', 'handoff', 'change', 'council', 'prior_art', 'challenge', 'ideas', 'hardpart', 'stuck'].includes(ev.type));
   trimChat();
 }
 async function refreshView() { if (!cur) return; try { view = await api('/api/projects/' + cur); renderHeader(); renderSide(); } catch (e) {} }

@@ -16,11 +16,14 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from . import iterations, paths, projects, tools
+from . import iterations, paths, projects, proof, tools
 
 DOCS = {"requirements": ("REQUIREMENTS.md", "Requirements"), "architecture": ("ARCHITECTURE.md", "Architecture"),
         "plan": ("PLAN.md", "Plan"), "status": ("STATUS.md", "Status")}
 REQ_LINE = re.compile(r"\b(REQ-\d+)\b\**[\s:.)\-–]*(.*)")
+
+REQ_START = re.compile(r"^[\s>*+\-\d.)\[\]x_]*REQ-\d+\b")     # a line that begins a requirement
+_CONTINUES = re.compile(r"^(\s+\S|(?![#|>]|[-*+]\s|\d+[.)]\s|---|\*\*)\S)")   # more text, not a heading, list item or table
 
 
 def _hist(slug: str, doc: str) -> Path:
@@ -99,12 +102,19 @@ def mark_approved(slug: str, doc: str, by: str = "you") -> dict | None:
 
 # ---------------------------------------------------------------------------- requirements status
 def parse_requirements(text: str) -> dict[str, str]:
+    """REQ-n -> its whole text: a requirement may run over several lines (and its own indented points)."""
     reqs: dict[str, str] = {}
+    rid = ""                                  # the requirement the next line may belong to
     for line in text.splitlines():
         m = REQ_LINE.search(line)
+        if rid and line.strip() and _CONTINUES.match(line) and not (m and REQ_START.match(line)):
+            reqs[rid] += " " + re.sub(r"[*_`]", "", line).strip()
+            continue
+        rid = ""
         if m and m.group(1) not in reqs:
-            reqs[m.group(1)] = re.sub(r"[*_`]", "", m.group(2)).strip()[:200]
-    return reqs
+            reqs[m.group(1)] = re.sub(r"[*_`]", "", m.group(2)).strip()
+            rid = "" if line.lstrip().startswith(("#", "|")) else m.group(1)
+    return {k: " ".join(v.split())[:1500] for k, v in reqs.items()}
 
 
 def traceability(slug: str) -> list[dict]:
@@ -135,8 +145,12 @@ def traceability(slug: str) -> list[dict]:
         it = next((i for i in its if rid in (i.get("requirements") or [])), None)
         row = {"id": rid, "text": current.get(rid, ever.get(rid, "")), "iteration": it["n"] if it else None,
                "iteration_name": it["name"] if it else "", "commit": it.get("commit", "") if it else "",
-               "tests": dict(by_req[rid]), "proven": bool(proven[rid]["passing"]) and not proven[rid]["failing"],
-               "proof": dict(proven[rid])}
+               "tests": dict(by_req[rid]), "tested": bool(proven[rid]["passing"]) and not proven[rid]["failing"],
+               "checks": dict(proven[rid])}
+        # V2-4: only a real run proves a requirement; passing tests alone are "tested only"
+        real = proof.latest(slug, rid, current.get(rid, ""), it.get("started") if it else None)
+        row.update(proven=real["real"] and not proven[rid]["failing"], why_not=real["why_not"], record=real["record"])
+        row["level"] = "real" if row["proven"] else ("tested" if row["tested"] else "none")
         if rid not in current:
             status = "dropped"
         elif approved_v and rid not in approved:
@@ -146,7 +160,7 @@ def traceability(slug: str) -> list[dict]:
         elif approved.get(rid) != current[rid] and not it:
             status = "changed"
         elif it and it.get("status") == "done":
-            status = "tested" if row["proven"] else "built"
+            status = "proven" if row["proven"] else ("tested" if row["tested"] else "built")
         elif it and it.get("status") == "building":
             status = "building"
         elif it:

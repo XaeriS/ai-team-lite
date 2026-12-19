@@ -2,7 +2,8 @@
 import re
 
 AGENT_TOOLS = {"Agent", "Task"}
-QUIET_TOOLS = {"ToolSearch", "ListMcpResourcesTool", "ReadMcpResourceTool"}  # engine housekeeping, not shown
+HANDBACK = "SubagentHandback"   # how a worker delivers its report to the lead (engine 2.1.294)
+QUIET_TOOLS = {HANDBACK, "ToolSearch", "ListMcpResourcesTool", "ReadMcpResourceTool"}  # engine housekeeping, not shown
 ASYNC_RECEIPT = re.compile(r"Async agent launched", re.I)
 AGENT_ID = re.compile(r"agentId:\s*([A-Za-z0-9_-]+)")
 # These tools show their own card in the chat, so no extra activity line
@@ -13,7 +14,8 @@ CARD_TOOLS = {f"mcp__aiteam__{n}" for n in ("request_plan_approval", "ask_folder
                                             "record_challenge_review", "record_diagram",
                                             "return_to_fred", "record_prior_art", "ask_council",
                                             "record_change_request", "run_security_test", "record_questions", "connect_phone",
-                                            "record_lesson", "propose_ideas")}
+                                            "record_lesson", "propose_ideas", "name_hard_part", "show_hard_part_result",
+                                            "record_proof")}
 WORKER_LABELS = {"developer": "Developer", "tester": "Tester", "reviewer": "Reviewer", "scout": "Scout",
                  "challenger": "Challenger", "diagrammer": "Diagrammer"}
 ROLES = ["Fred", "Mat", "Developer", "Tester", "Reviewer"]

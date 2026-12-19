@@ -61,6 +61,8 @@ class MessagesMixin:
                 elif isinstance(block, ToolUseBlock):
                     # what the agent said right before this action belongs to this action only
                     self.says_for_tool[worker or lead] = self.last_text.pop(worker or lead, "")
+                    if block.name == const.HANDBACK and parent:
+                        self.handbacks[parent] = str((block.input or {}).get("message") or "").strip()
                     if block.name in const.AGENT_TOOLS:
                         label = const.WORKER_LABELS.get(block.input.get("subagent_type", ""), "Worker")
                         self.agents[block.id] = label
@@ -92,6 +94,7 @@ class MessagesMixin:
                     if not block.is_error and const.ASYNC_RECEIPT.search(summary):
                         self._went_background(block, summary)
                         continue
+                    summary = self.handbacks.pop(block.tool_use_id, "") or summary
                     label = self.agents.pop(block.tool_use_id)
                     timeline.stop(self.slug, block.tool_use_id)
                     done_task = (self.team.get(label) or {}).get("task", "")

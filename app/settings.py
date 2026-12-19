@@ -41,6 +41,8 @@ DEFAULTS = {
     "prior_art": True,               # Scout checks the web for existing solutions before Mat
     "challenge_level": "normal",     # 0.14 (item 79): how hard Fred pushes back: gentle | normal | firm
     "tests_first": True,             # tests written and failing before the code (enforced at commit)
+    "hard_part_first": True,         # V2-3: the riskiest capability is proven with real data before anything is planned
+    "real_proof": True,              # V2-4: an iteration is saved only when each requirement has a real proof
     "light_cleanup": True,           # quick clean-up of changed files before each iteration commit
     "version_cleanup": True,         # add a whole-codebase "Clean-up" iteration to each plan
     "ollama_autostart": True,        # start Ollama when a local brain is needed

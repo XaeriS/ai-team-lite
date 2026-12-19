@@ -186,6 +186,9 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
             public["status"] = "approved" if payload.get("approved") else "declined"
         elif kind in ("plan", "architecture"):
             public["status"] = "approved" if payload.get("approved") else "changes requested"
+        elif kind == "hardpart":
+            public["status"] = {"go": "approved", "change": "changes requested", "stop": "declined"}.get(
+                str(payload.get("decision")), "cancelled")
         elif kind == "change":
             public["status"] = "approved" if payload.get("approved") else "rejected"
         elif kind == "secret":

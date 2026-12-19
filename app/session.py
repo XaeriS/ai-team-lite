@@ -12,7 +12,7 @@ import json
 from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
 
 from . import (auth, brains, challenge, engine_const as const, journal, languages, lessons as lessons_mod, models,
-               paths, projectmap, projects, prompts, rules, secrets_store, settings, skills as skills_mod, timeline,
+               paths, projectmap, projects, prompts, proof, rules, secrets_store, settings, skills as skills_mod, timeline,
                tooling, tools, usage)
 from .engine_text import (OVERSIZE_NOTE, closed_by_windows, friendly_error, is_lost_conversation, is_oversize,
                           is_signin_lost, iterations_note)
@@ -31,11 +31,11 @@ from .session_messages import MessagesMixin
 WORK_TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell",
               "BashOutput", "KillShell", "TodoWrite"]
 _BOOKKEEPING = ["mcp__aiteam__record_lesson", "mcp__aiteam__record_finding", "mcp__aiteam__close_finding",
-                "mcp__aiteam__clean_leftovers", "mcp__aiteam__run_tests"]
+                "mcp__aiteam__clean_leftovers", "mcp__aiteam__run_tests", "mcp__aiteam__real_run"]
 DEV_MCP = _BOOKKEEPING + ["mcp__aiteam__complete_task", "mcp__aiteam__record_test_result",
                           "mcp__aiteam__take_screenshot", "mcp__aiteam__show_image"]
 TEST_MCP = _BOOKKEEPING + ["mcp__aiteam__record_test_result", "mcp__aiteam__take_screenshot",
-                           "mcp__aiteam__show_image", "mcp__aiteam__complete_task"]
+                           "mcp__aiteam__show_image", "mcp__aiteam__complete_task", "mcp__aiteam__record_proof"]
 
 
 def _card_key(tool: str, tool_input: dict) -> str:
@@ -79,6 +79,8 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
         self.user_stopped = False
         self.auto_help = {"times": [], "wake_at": 0.0, "restart_at": 0.0}  # L27: what the watchdog did by itself
         self.grants: dict[str, float] = {}       # V2-6: actions approved on a card from before a restart, once each
+        self.handbacks: dict[str, str] = {}      # worker's tool use id -> the report it handed back
+        self.looked: dict[str, float] = {}       # V2-4: file -> when the team last opened it (proof.check_evidence)
         self.ask_reasons: dict[str, str] = {}    # V2-6: why the guard hook asked, for the card that follows
 
     def set_role(self, role: str, **changes) -> None:
@@ -167,7 +169,7 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
                                     phase=project.get("phase", "discover"), existing=existing,
                                     architecture_approved="yes" if projects.architecture_approved(project) else "no",
                                     plan_approved="yes" if project.get("plan_approved") else "no", github=github,
-                                    iterations=iterations_note(self.slug),
+                                    iterations=iterations_note(self.slug), hard_part=proof.hard_part_note(self.slug),
                                     models=models.guide(), language="Python", conventions=conv,
                                     challenge=challenge.level_text()) \
                 + skills_mod.note_for("Fred", project, self.folder) + learned
@@ -187,7 +189,7 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
                                             + skills_mod.note_for("Reviewer", project, self.folder) + learned,
                                             model=models.for_role("Reviewer"),
                                             tools=["Read", "Glob", "Grep", "Write", "Bash", "PowerShell",
-                                                   "mcp__aiteam__run_tests"]),   # V2-1: Opus, normal effort
+                                                   "mcp__aiteam__run_tests", "mcp__aiteam__real_run"]),   # V2-1: Opus, normal effort
                 "challenger": AgentDefinition(  # item 79: independent devil's advocate, never saw the chat
                     description="Reads the problem and requirements cold and returns objections, contradictions, "
                                 "unconfirmed assumptions and vague points as JSON. Read-only.",
@@ -214,7 +216,7 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
         return ClaudeAgentOptions(
             model=self.lead_model(), cwd=str(self.folder),
             system_prompt={"type": "preset", "preset": "claude_code", "append": system},
-            mcp_servers={"aiteam": server}, agents=agents, can_use_tool=self.can_use_tool,
+            mcp_servers={"aiteam": server}, agents=agents, disallowed_tools=[rules.NO_RESUME], can_use_tool=self.can_use_tool,
             hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[self.guard_hook])]},
             max_buffer_size=const.MAX_MESSAGE_MB * 1024 * 1024,   # L67: the engine's default is 1 MB
             permission_mode="default" if strict else "auto", settings=rules.settings_json(strict),
@@ -225,7 +227,12 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
     async def guard_hook(self, data: dict, tool_use_id: Any, ctx: Any) -> dict:
         """V2-6: file paths and the test-tool rule; commands are judged by auto mode and the ask rules."""
         tool, inp = str(data.get("tool_name") or ""), data.get("tool_input") or {}
-        decision = rules.guard(tool, inp, project=self.folder, install=paths.install_dir(),
+        if tool == "Read" and inp.get("file_path"):
+            try:
+                self.looked[proof.file_key(self.folder / str(inp["file_path"]))] = time.time()
+            except (OSError, ValueError):
+                pass
+        decision = rules.guard(tool, inp, project=self.folder, install=paths.install_dir(), proving=proof.proving(self.slug),
                                plan_approved=bool((projects.load(self.slug) or {}).get("plan_approved")),
                                lead=self.kind != "setup" and not data.get("agent_id"))
         fixed = worker_input(inp) if tool in const.AGENT_TOOLS and (not decision or decision[0] == "ask") else None
@@ -262,6 +269,7 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
             if doc:
                 parts.append(f"## {name}\n{doc}")
         parts.append("## Plan status\n" + iterations_note(self.slug))
+        parts.append("## The hard part\n" + proof.hard_part_note(self.slug))
         return "\n\n".join(parts)
 
     async def _ensure_client(self):
