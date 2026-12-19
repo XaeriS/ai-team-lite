@@ -31,6 +31,10 @@ See V2_PLAN.md. Built step by step; not released yet.
   between tries. After a restart an open approval is sent again, and the old message says it moved. Closing the app no longer
   shows "Answered at the PC". You are told when work is finished and waits for you; good news changes the old message instead
   of ringing. Settings shows what is waiting and why.
+- **A safer installer.** It refuses a folder that already holds another program or project, says so when Windows does not let
+  you write in a folder, and never reports success when files are missing. Its messages name the version they are about.
+  Ollama is no longer ticked by default. The preview takes the speech model from 1.x instead of downloading it again.
+- **The preview never publishes itself** to GitHub, so nobody updates to an unfinished version.
 - **Removed:** the home-made sandbox and its setting, and the text-pattern command checks.
 
 ## 1.6.7 (2026-12-07)

@@ -484,6 +484,7 @@ def test_link_existing_repository(isolated, tmp_path, monkeypatch):
                                                            "private": False, "empty": True})
     published = []
     monkeypatch.setattr(updates, "push_version", lambda: published.append(1) or "ok")
+    monkeypatch.setattr(updates.identity, "PREVIEW", False)
     try:
         updates.link_existing("XaeriS/other")
         assert False, "should refuse a repo it cannot write to"

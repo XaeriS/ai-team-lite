@@ -65,16 +65,9 @@ Want to carry on with something that already exists? **+ New project > Continue 
   package, changing Windows settings, changing files elsewhere, running a program from elsewhere, reading private
   files, and GitHub.
 - **Always**: every action asks. Change it in Settings > General.
-- **File protection** (on by default, Settings > General): the project's tests and "Launch the project" run in a
-  Windows protected box that may change files only in the project folder and cannot read your other files; the
-  internet stays open. When something runs outside the box, its approval card says so in one line. On some PCs
-  (for example when Git Bash is installed) the team's own commands cannot run in the box yet, so they run outside
-  it and their cards say so. To let programs in the box use Python and Git, AI Team Lite gives the bundled Python
-  and Git folders (and the Python it runs with) a permanent read-and-run right for every Windows app container
-  ("ALL APPLICATION PACKAGES"), the same right Windows gives C:\Program Files; nothing in them can be changed. The
-  uninstaller deletes the bundled folders and that right with them; if the Git used is a separate install, the right
-  stays on its folder (remove it with `icacls "<Git folder>" /remove:g *S-1-15-2-1 /T`). The Claude sign-in folder
-  is only given to the engine's own box, never to test runs or the launched app.
+- **No protected box in 2.0.** The sandbox of 1.x did not work well enough on Windows and is gone. Claude's own rules and
+  auto mode decide what may run alone; that lowers the risk but is not isolation. Try it on a test machine or in a separate
+  folder, and keep real business data away from it.
 - Before each new version, the Reviewer runs a security review of the code, then a **quality scorecard** shows in
   plain words what is proven and what still needs attention: each requirement proven by a test, the tests, a code
   check, the packages (fixed versions, known security problems, checked with osv.dev: only package names and
@@ -124,7 +117,7 @@ per hour; and how much of your Claude plan is left.
 - Built to save time and tokens: a project map (PROJECT_MAP.md) so the team opens the right file first, short test
   results for the AI (full logs kept in reports/test-logs), only the related tests while building (the full suite
   before every save), and lessons learned on earlier projects (Settings > General) passed on to new ones.
-- Python with everything included; Git, the diagram tool and the speech model are bundled or installed for you.
+- Python with everything included; Git, the diagrams and voice are part of the installer. Ollama is optional.
 - Out of your way: the team's commands run without console windows, and test runs happen on a separate, invisible
   Windows desktop, so nothing flashes on your screen while you work on something else.
 - **Big decisions and real results: the council.** Claude models in three roles answer on their own, review each other

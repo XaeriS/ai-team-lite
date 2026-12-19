@@ -87,6 +87,7 @@ def test_not_owner_without_token(isolated):
 
 def test_set_up_sharing_marks_owner(isolated, monkeypatch):
     secrets_store.set_secret("github_token", "ghp_" + "a" * 36)
+    monkeypatch.setattr(updates.identity, "PREVIEW", False)
     monkeypatch.setattr(updates.github, "create_repo",
                         lambda name, private, desc: {"url": "https://github.com/me/" + name,
                                                      "clone_url": "https://github.com/me/" + name + ".git"})

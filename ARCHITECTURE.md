@@ -46,7 +46,7 @@ The engine runs the team's file and shell commands itself. The app decides which
 - Network: osv.dev (package names and versions only), Anthropic, GitHub, optionally Gemini and Telegram.
 
 ## Hosting, build and release (existing, 1.6.2)
-- Runs only on the user's PC. Bundled Python; NSIS installer (installer/ai-team.nsi, build.sh), unsigned. The installer is built on GitHub (Linux runner), not on the owner's PC.
+- Runs only on the user's PC. Bundled Python; NSIS installer (installer/ai-team.nsi, build.sh), unsigned. Releases are built on GitHub (Linux runner); installer/build_local.py builds a test copy on this PC from an installed version, without downloads.
 - GitHub Actions: tests.yml on every push; release.yml runs the tests, builds and publishes a version when VERSION or release.yml changes on main (or on demand), and does nothing if that version is already released. So: never push without the owner's approval; bump app/__init__.py, VERSION and CHANGELOG.md together.
 
 ## New work: sandbox for the team's commands (REQ-22)

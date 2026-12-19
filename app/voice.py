@@ -6,13 +6,15 @@ The speech model (about 145 MB for "base") is downloaded once, after the user ag
 """
 from __future__ import annotations
 
+import os
 import re
+import shutil
 import threading
 import time
 from pathlib import Path
 from typing import Callable
 
-from . import paths, settings
+from . import identity, paths, settings
 
 RATE = 16000
 MODEL_SIZES = {"base": "about 145 MB", "small": "about 480 MB"}
@@ -38,11 +40,31 @@ def model_ready(size: str | None = None) -> bool:
     return (models_dir() / size / "model.bin").exists()
 
 
-def download_model(size: str | None = None) -> Path:
-    from faster_whisper import download_model as dl
+def _copy_from_1x(size: str) -> bool:
+    """The preview takes the speech model 1.x already has on this PC instead of downloading it again."""
+    src = paths.data_dir().parent / identity.PRODUCT / "voice-models" / size
+    out = models_dir() / size
+    if not identity.PREVIEW or os.environ.get("AITEAM_HOME") or not (src / "model.bin").exists():
+        return False
+    tmp = out.with_name(size + ".part")
+    try:
+        shutil.rmtree(tmp, ignore_errors=True)
+        shutil.copytree(src, tmp, ignore=shutil.ignore_patterns(".cache"))
+        shutil.rmtree(out, ignore_errors=True)
+        tmp.rename(out)   # only a whole copy counts as ready
+        return True
+    except OSError:
+        shutil.rmtree(tmp, ignore_errors=True)
+        return False
 
+
+def download_model(size: str | None = None) -> Path:
     size = size or settings.load()["voice_model"]
     out = models_dir() / size
+    if _copy_from_1x(size):
+        return out
+    from faster_whisper import download_model as dl
+
     dl(size, output_dir=str(out))
     return out
 

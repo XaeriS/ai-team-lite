@@ -25,9 +25,11 @@ def _load():
 
 def test_req22_probe_file_exists_and_imports_without_side_effects(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    before = set(ROOT.rglob("*.json")) | set(tmp_path.rglob("*"))
+    # files only: a thread left by an earlier test may still make its empty projects folder here
+    files = lambda: set(ROOT.rglob("*.json")) | {f for f in tmp_path.rglob("*") if f.is_file()}
+    before = files()
     _load()
-    assert set(ROOT.rglob("*.json")) | set(tmp_path.rglob("*")) == before   # nothing written on import
+    assert files() == before   # nothing written on import
 
 
 def test_req22_probe_exposes_checks_with_required_names():

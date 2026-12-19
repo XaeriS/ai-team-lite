@@ -125,7 +125,7 @@ class Tray:
             self.told = True
             try:
                 self.icon.notify("AI Team Lite is still running here. Click the icon to open it, or right-click > Quit.",
-                                 "AI Team Lite")
+                                 paths.APP_NAME)
             except Exception:  # noqa: BLE001
                 pass
 

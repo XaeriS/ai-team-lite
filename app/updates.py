@@ -10,7 +10,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-from . import __version__, github, paths, settings
+from . import __version__, github, identity, paths, settings
 
 SOURCE_DIRS = ["app", "installer", "tests"]   # what is pushed; big binaries (python/, git/) are never included
 SOURCE_FILES = ["README.md", "requirements.txt"]  # BUGS.md is intentionally NOT published (the owner's notes)
@@ -25,6 +25,10 @@ def _version_tuple(v: str) -> tuple:
 # flags genuine secrets without tripping on placeholders ("sk-ant-…") or the short fake keys used in tests.
 SECRET_RE = re.compile(r"(?:sk-ant-|AIza|xai-|ghp_|github_pat_|gho_)[A-Za-z0-9_-]{24,}"
                        r"|\b\d{8,10}:AA[A-Za-z0-9_-]{30,}")   # the last one: a Telegram bot key (L17)
+
+
+NO_PREVIEW = ("The 2.0 preview does not publish itself: your friends' copies would update to an unfinished version. This works "
+              "again in the finished 2.0.")
 
 
 def share_config() -> dict:
@@ -98,6 +102,8 @@ def set_up_sharing(repo_name: str, private: bool = False) -> dict:
     """One-time: create the repo, push the current version, and mark THIS machine as the owner. The push token is
     saved locally (never shipped); a small share.json with only the public repo URL ships to friends."""
     from . import secrets_store
+    if identity.PREVIEW:   # before anything is created on GitHub
+        raise RuntimeError(NO_PREVIEW)
     name = re.sub(r"[^A-Za-z0-9._-]", "-", repo_name)[:90] or "ai-team-lite"
     repo = github.create_repo(name, private, "AI Team Lite - an AI software team you talk to")
     secrets_store.set_secret("app_repo_token", secrets_store.get_secret("github_token") or "")
@@ -110,6 +116,8 @@ def link_existing(repo: str) -> dict:
     """One-time, owner only: use a repository that already exists (e.g. XaeriS/ai-team-lite) for sharing. Checks that
     the saved GitHub token can write to it, marks this PC as the owner and publishes the current version."""
     from . import secrets_store
+    if identity.PREVIEW:
+        raise RuntimeError(NO_PREVIEW)
     repo = (repo or "").strip()
     full = github.repo_full_name(repo) if "github.com" in repo else repo.strip("/").removesuffix(".git")
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,39}/[A-Za-z0-9_.-]{1,100}", full):
@@ -128,6 +136,8 @@ def link_existing(repo: str) -> dict:
 def push_version() -> str:
     """Owner only: push the current source to the shared repo (used by set-up and by the auto-update on a new
     version). Writes share.json first so friends learn the repo URL from the code they receive."""
+    if identity.PREVIEW:
+        raise RuntimeError(NO_PREVIEW)
     if not is_owner():
         raise RuntimeError("Only the owner machine can publish updates.")
     repo_url = settings.load().get("app_repo") or ""

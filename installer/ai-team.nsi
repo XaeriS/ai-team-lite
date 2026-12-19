@@ -38,11 +38,11 @@ VIAddVersionKey "LegalCopyright" "Personal build"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Welcome to ${APPNAME}"
 !define MUI_WELCOMEPAGE_TEXT "AI Team Lite by Fred turns your ideas into working prototypes. You talk (or type) with Fred, your AI team lead: he makes sure the problem is worth solving, then his AI team plans, builds and tests it with you.$\r$\n$\r$\nThis is a prototype: try it on a test machine or in a separate folder, and keep real business data away from it.$\r$\n$\r$\nEverything needed is included. Click Next to choose where to install it."
-!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose the folder where AI Team Lite will be installed. No administrator rights are needed. Your projects are stored separately (you choose that folder with Fred later)."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose the folder where ${APPNAME} will be installed. No administrator rights are needed. Your projects are stored separately (you choose that folder with Fred later)."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchApp
-!define MUI_FINISHPAGE_RUN_TEXT "Start AI Team Lite now"
-!define MUI_FINISHPAGE_TEXT "A shortcut named AI Team Lite is on your desktop."
+!define MUI_FINISHPAGE_RUN_TEXT "Start ${APPNAME} now"
+!define MUI_FINISHPAGE_TEXT "A shortcut named ${APPNAME} is on your desktop."
 
 Var ResetFlag
 Var ResetBox
@@ -58,6 +58,7 @@ Var BoxOllama
 Var BoxModel
 
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE FolderLeave
 !insertmacro MUI_PAGE_DIRECTORY
 Page custom FreshPageShow FreshPageLeave
 Page custom ExtrasPageShow ExtrasPageLeave
@@ -87,16 +88,63 @@ Page custom ExtrasPageShow ExtrasPageLeave
   RMDir /r "$INSTDIR\node"
   RMDir /r "$INSTDIR\archify"
   IfFileExists "$INSTDIR\python\python3.dll" 0 done_remove
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "AI Team Lite is still open, so its files cannot be replaced.$\r$\n$\r$\nPlease close AI Team Lite completely - check the system tray (next to the clock) and, if needed, end any $\"AI Team Lite$\", pythonw.exe or python.exe task running from this folder - then click Retry." IDRETRY retry_remove
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "${APPNAME} is still open, so its files cannot be replaced.$\r$\n$\r$\nPlease close ${APPNAME} completely - check the system tray (next to the clock) and, if needed, end any $\"${APPNAME}$\", pythonw.exe or python.exe task running from this folder - then click Retry." IDRETRY retry_remove
     Abort
   done_remove:
 !macroend
+
+; Installing replaces the folders app, python and git. A folder where another program or project keeps folders with
+; these names (1.x, for example) is refused. Sets $9 to "1" when the folder is taken, "2" when Windows does not let
+; this user write there (a folder that needs administrator rights).
+Function CheckFolder
+  StrCpy $9 "0"
+  ${If} ${FileExists} "$INSTDIR\app\*.*"
+  ${OrIf} ${FileExists} "$INSTDIR\python\*.*"
+  ${OrIf} ${FileExists} "$INSTDIR\git\*.*"
+    StrCpy $9 "1"
+    ReadRegStr $0 HKCU "Software\${REGKEY}" "InstallDir"
+    ${If} $0 == $INSTDIR
+    ${OrIf} ${FileExists} "$INSTDIR\python\${APPNAME}.exe"
+      StrCpy $9 "0"
+    ${EndIf}
+  ${EndIf}
+  ${If} $9 == "0"
+    StrCpy $1 "new"
+    ${If} ${FileExists} "$INSTDIR\*.*"
+      StrCpy $1 "existed"   ; perhaps made by an administrator for this user: it must stay
+    ${EndIf}
+    ClearErrors
+    CreateDirectory "$INSTDIR"
+    FileOpen $0 "$INSTDIR\write-test.tmp" w
+    ${If} ${Errors}
+      StrCpy $9 "2"
+    ${Else}
+      FileClose $0
+      Delete "$INSTDIR\write-test.tmp"
+    ${EndIf}
+    ${If} $1 == "new"
+      RMDir "$INSTDIR"   ; only removes it when it is empty
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
+Function FolderLeave
+  Call CheckFolder
+  ${If} $9 == "1"
+    MessageBox MB_OK|MB_ICONEXCLAMATION "This folder already holds another program or project. Installing here would replace parts of it.$\r$\n$\r$\nPlease choose an empty or new folder."
+    Abort
+  ${EndIf}
+  ${If} $9 == "2"
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Windows does not let you write in this folder (it needs administrator rights).$\r$\n$\r$\nPlease choose another one, for example in your own user folder."
+    Abort
+  ${EndIf}
+FunctionEnd
 
 Function .onInit
   StrCpy $ResetFlag "0"
   StrCpy $HasPrevious "0"
   StrCpy $WantVoice "1"
-  StrCpy $WantOllama "1"
+  StrCpy $WantOllama "0"   ; 2.0: the council works with Claude and Gemini, Ollama is an extra you choose
   StrCpy $WantModel "0"
   ; already on this PC? then there is nothing to download
   StrCpy $HaveVoice "0"
@@ -132,10 +180,10 @@ Function FreshPageShow
   ${If} $HasPrevious != "1"
     Abort  ; first install: nothing to reset, skip this page
   ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "AI Team Lite was installed before" "Keep your setup, or start completely fresh."
+  !insertmacro MUI_HEADER_TEXT "${APPNAME} was installed before" "Keep your setup, or start completely fresh."
   nsDialogs::Create 1018
   Pop $0
-  ${NSD_CreateLabel} 0 0 100% 84u "The program files are always replaced with this new version.$\r$\n$\r$\nYou can also erase everything AI Team Lite remembers on this PC: its settings, your saved Anthropic key and GitHub token, the Claude subscription sign-in, Fred's setup chat and the logs. AI Team Lite will then start like the very first time.$\r$\n$\r$\nYour project folders are never deleted."
+  ${NSD_CreateLabel} 0 0 100% 84u "The program files are always replaced with this new version.$\r$\n$\r$\nYou can also erase everything ${APPNAME} remembers on this PC: its settings, your saved Anthropic key and GitHub token, the Claude subscription sign-in, Fred's setup chat and the logs. ${APPNAME} will then start like the very first time.$\r$\n$\r$\nYour project folders are never deleted."
   Pop $0
   ${NSD_CreateCheckbox} 0 94u 100% 14u "Start completely fresh (erase settings, saved keys, sign-in and setup chat)"
   Pop $ResetBox
@@ -158,7 +206,7 @@ Function ExtrasPageShow
   !insertmacro MUI_HEADER_TEXT "Extras" "Download these now so everything works right away (you can also get them later)."
   nsDialogs::Create 1018
   Pop $0
-  ${NSD_CreateLabel} 0 0 100% 24u "AI Team Lite checks your PC first: anything already installed is not downloaded again. If a download does not work now, AI Team Lite offers it again when you first need it."
+  ${NSD_CreateLabel} 0 0 100% 24u "${APPNAME} checks your PC first: anything already installed is not downloaded again. If a download does not work now, ${APPNAME} offers it again when you first need it."
   Pop $0
   ${If} $HaveVoice == "1"
     ${NSD_CreateCheckbox} 0 30u 100% 14u "Voice - talk to Fred: speech model already on this PC"
@@ -174,9 +222,8 @@ Function ExtrasPageShow
     Pop $BoxOllama
     EnableWindow $BoxOllama 0
   ${Else}
-    ${NSD_CreateCheckbox} 0 50u 100% 14u "Ollama - free brains that run on your PC and save Claude usage (about 1 GB)"
+    ${NSD_CreateCheckbox} 0 50u 100% 14u "Ollama - extra council members that run on your PC (about 1 GB, optional)"
     Pop $BoxOllama
-    ${NSD_Check} $BoxOllama
   ${EndIf}
   ${NSD_CreateCheckbox} 0 70u 100% 14u "Also download a first local model sized to this PC (several GB - optional)"
   Pop $BoxModel
@@ -210,9 +257,30 @@ Function LaunchApp
 FunctionEnd
 
 Section "Install"
+  Call CheckFolder   ; again, for a silent installation (/S /D=...)
+  ${If} $9 == "1"
+    DetailPrint "This folder already holds another program or project: nothing was installed."
+    SetErrorLevel 3
+    Abort
+  ${EndIf}
+  ${If} $9 == "2"
+    DetailPrint "Windows does not let you write in this folder: nothing was installed."
+    SetErrorLevel 4
+    Abort
+  ${EndIf}
   SetOutPath "$INSTDIR"
   !insertmacro RemovePrevious
   File /r "${STAGE}\*.*"
+  ; a file that could not be written (disk full, blocked) must never look like a finished installation
+  ${IfNot} ${FileExists} "$INSTDIR\python\${APPNAME}.exe"
+  ${OrIfNot} ${FileExists} "$INSTDIR\app\main.py"
+  ${OrIfNot} ${FileExists} "$INSTDIR\git\cmd\git.exe"
+  ${OrIfNot} ${FileExists} "$INSTDIR\README.txt"
+    DetailPrint "Some files could not be written: the installation is not complete."
+    MessageBox MB_OK|MB_ICONSTOP "Some files could not be written, so ${APPNAME} is not installed completely.$\r$\n$\r$\nCheck the free space on the disk and your antivirus program, then run this installer again." /SD IDOK
+    SetErrorLevel 5
+    Abort
+  ${EndIf}
 
   CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\python\${APPNAME}.exe" '"$INSTDIR\app\main.py"' "$INSTDIR\app\ui\icon.ico" 0 SW_SHOWNORMAL "" "Talk to Fred, your AI team lead"
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
@@ -261,7 +329,7 @@ Section "Install"
   ${OrIf} $0 == "0.0.0.0"
     ${If} $1 == ""
     ${OrIf} $1 == "0.0.0.0"
-      MessageBox MB_YESNO|MB_ICONINFORMATION "AI Team Lite's window needs Microsoft Edge WebView2, which seems to be missing on this PC. Without it AI Team Lite opens in your web browser instead.$\r$\n$\r$\nOpen Microsoft's download page now?" /SD IDNO IDNO +2
+      MessageBox MB_YESNO|MB_ICONINFORMATION "${APPNAME}'s window needs Microsoft Edge WebView2, which seems to be missing on this PC. Without it ${APPNAME} opens in your web browser instead.$\r$\n$\r$\nOpen Microsoft's download page now?" /SD IDNO IDNO +2
         ExecShell "open" "https://developer.microsoft.com/microsoft-edge/webview2/#download"
     ${EndIf}
   ${EndIf}
@@ -280,7 +348,7 @@ FunctionEnd
 Section "Uninstall"
   !insertmacro CloseApp
   ${If} $ResetFlag != "1"
-    MessageBox MB_YESNO|MB_ICONQUESTION "Also erase everything AI Team Lite remembers on this PC (settings, saved Anthropic key and GitHub token, Claude sign-in, setup chat, logs)?$\r$\n$\r$\nYour project folders are kept either way." /SD IDNO IDNO +2
+    MessageBox MB_YESNO|MB_ICONQUESTION "Also erase everything ${APPNAME} remembers on this PC (settings, saved Anthropic key and GitHub token, Claude sign-in, setup chat, logs)?$\r$\n$\r$\nYour project folders are kept either way." /SD IDNO IDNO +2
       StrCpy $ResetFlag "1"
   ${EndIf}
   ${If} $ResetFlag == "1"
@@ -300,8 +368,8 @@ Section "Uninstall"
   DeleteRegKey HKCU "${UNINSTKEY}"
   DeleteRegKey HKCU "Software\${REGKEY}"
   ${If} $ResetFlag == "1"
-    MessageBox MB_OK "AI Team Lite was removed, along with its settings, saved keys and sign-in. Your project folders, and the Python they use, were kept." /SD IDOK
+    MessageBox MB_OK "${APPNAME} was removed, along with its settings, saved keys and sign-in. Your project folders, and the Python they use, were kept." /SD IDOK
   ${Else}
-    MessageBox MB_OK "AI Team Lite was removed. Your settings and saved keys were kept, so reinstalling picks up where you left off. Your project folders, and the Python they use, were kept." /SD IDOK
+    MessageBox MB_OK "${APPNAME} was removed. Your settings and saved keys were kept, so reinstalling picks up where you left off. Your project folders, and the Python they use, were kept." /SD IDOK
   ${EndIf}
 SectionEnd
