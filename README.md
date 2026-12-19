@@ -126,9 +126,10 @@ per hour; and how much of your Claude plan is left.
 - Python with everything included; Git, the diagram tool and the speech model are bundled or installed for you.
 - Out of your way: the team's commands run without console windows, and test runs happen on a separate, invisible
   Windows desktop, so nothing flashes on your screen while you work on something else.
-- **Big decisions: the council.** Fred can ask extra AI brains for their own answer; they review each other
-  anonymously and Fred decides as chairman. Add free brains in Settings > Council: Google Gemini's free tier
-  (note: Google may use what is sent on its free tier) or Ollama, which runs on your PC.
+- **Big decisions and real results: the council.** Claude models in three roles answer on their own, review each other
+  without names, and look at real pictures before you do; Fred decides as chairman. Settings > Council sets who sits there
+  and the most it may cost. You can add Google Gemini (its free tier covers the Flash models, and Google may use what is
+  sent) or Ollama, which runs on your PC. Gemini gets your pictures only if you switch that on.
 - Share with friends and receive updates: Settings > Setup & connections.
 
 ## AI Team Lite and AI Team

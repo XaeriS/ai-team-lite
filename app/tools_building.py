@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from claude_agent_sdk import tool
 
-from . import iterations, paths, policy, projectmap, projects, proof, scorecard, testrun, tracking, upkeep, usage, winhelpers
+from . import council, iterations, paths, policy, projectmap, projects, proof, scorecard, testrun, tracking, upkeep, usage, winhelpers
 
 if TYPE_CHECKING:
     from .session import Session
@@ -27,6 +27,9 @@ def _ideas_step(it: dict) -> str:
     return (" Now prepare improvement ideas: ask the scout for a short web search of what similar tools offer (a few "
             "searches at most), add what the project documents suggest, then call propose_ideas with at most 3 ideas not "
             "already in the requirements, plan or decision log.")
+
+
+LEAD_LIMIT = 0.30   # V2-2: above this the owner sees a note
 
 
 def _limit_text() -> str:
@@ -60,6 +63,7 @@ def make(session: "Session") -> dict:
         n = int(args.get("n") or 0)
         try:
             it = iterations.start(slug, n, args.get("tasks"))
+            session.iter_n, session.iter_written = n, {}   # V2-2: the lead's share is counted from here
         except ValueError as e:
             session.hub.publish(slug, {"type": "project_list", "transient": True})
             return text(str(e), True)
@@ -110,7 +114,7 @@ def make(session: "Session") -> dict:
         cmd = str(args.get("test_command") or "").strip()
         if not (projects.load(slug) or {}).get("plan_approved"):
             return text("The plan is not approved yet: no tests are run before that.", True)
-        if not policy.is_test_command(cmd) or policy._abs_paths_outside(cmd, [str(folder), str(paths.bundled_python().parent)]):
+        if not policy.is_test_command(cmd) or policy._abs_paths_outside(cmd, [str(folder), *paths.python_homes()]):
             return text("test_command is missing or not allowed (it must only run the project's tests).", True)
         note = "all tests"
         scope_all = str(args.get("scope") or "affected").lower() == "all"
@@ -120,7 +124,9 @@ def make(session: "Session") -> dict:
         ok, summary = await _marked(session, iterations.run_tests, cmd, folder,
                                     testrun.full_timeout() if scope_all else testrun.SHORT_TIMEOUT,
                                     "affected" if note != "all tests" else "all")
-        return text(f"Ran {note}.\n{summary}", not ok)
+        if scope_all:   # V2-7: the same trouble again and again goes to the council
+            council.note_result(slug, "tests", ok)
+        return text(f"Ran {note}.\n{summary}" + ("" if ok else "\n" + council.stuck(slug)), not ok)
 
     @tool("commit_iteration", "Finish the current iteration: the app runs test_command and commits everything to Git "
           "ONLY if the tests pass and each requirement has a real proof (record_proof). If not, nothing is committed: fix "
@@ -154,13 +160,20 @@ def make(session: "Session") -> dict:
             return text(str(e), True)
         its = iterations.load(slug)
         it = next(x for x in its if x["n"] == n)
+        council.note_result(slug, "tests", bool(result["ok"]))
         if not result["ok"]:
             session.hub.publish(slug, {"type": "activity", "who": "Fred",
                                        "text": f"iteration {n}: tests failed, nothing committed"})
             return text(f"Tests FAILED, so iteration {n} was NOT committed. Fix the problems and call commit_iteration "
-                        f"again.\n{result['output']}", True)
-        session.hub.publish(slug, {"type": "iteration", "n": n, "name": it["name"], "status": "done",
+                        f"again.\n{result['output']}\n{council.stuck(slug)}", True)
+        share = session.lead_share(n)                  # V2-2
+        if share is not None:
+            iterations.note_share(slug, n, share)
+        session.hub.publish(slug, {"type": "iteration", "n": n, "name": it["name"], "status": "done", "lead_share": share,
                                    "commit": result["commit"], "summary": it.get("summary", ""), "total": len(its)})
+        if share is not None and share > LEAD_LIMIT:
+            session.hub.publish(slug, {"type": "notice", "text": f"Fred wrote {share:.0%} of iteration {n} himself (target: under "
+                                       f"{LEAD_LIMIT:.0%}). The workers should do the building; he has been told."})
         session.hub.publish(slug, {"type": "project_list", "transient": True})
         nxt = next((x for x in its if x["status"] != "done"), None)
         waiting = (projects.load(slug) or {}).get("waiting_release")
@@ -176,6 +189,9 @@ def make(session: "Session") -> dict:
                     if r["id"] in (it.get("requirements") or []) and not r.get("tested")]
         tests = (f" NO PASSING TEST YET: {', '.join(untested)}. Have the Tester add (or link) a passing test for each, "
                  "recorded with record_test_result(requirement=...), before the version is finished." if untested else "")
+        if share is not None and share > LEAD_LIMIT:
+            tests += (f" You wrote {share:.0%} of this iteration yourself (target: under {LEAD_LIMIT:.0%}): next time, brief the "
+                      "workers shorter, do not repeat their reports, and let them write the files.")
         return text(f"Tests passed. Iteration {n} committed to Git ({result['commit']}). {follow}{tests}"
                     + diagram_hint("iteration") + _ideas_step(it))
 
@@ -240,20 +256,19 @@ def make(session: "Session") -> dict:
         session.hub.publish(slug, {"type": "tests_changed", "transient": True})
         return text("Recorded.")
 
-    @tool("record_diagram", "Diagrammer: after Archify's finalize passed, record the diagram so the user sees it. "
-          "title = plain words; topic = 'architecture' for the overall picture of the app, else a short slug; kind = the "
-          "Archify type; html and json = the two file paths relative to the project folder; question = what it answers.",
-          {"title": str, "topic": str, "kind": str, "html": str, "json": str, "question": str})
+    @tool("record_diagram", "Diagrammer: save a diagram so the user sees it. title = plain words; topic = 'architecture' for the "
+          "overall picture of the app, else a short slug; mermaid = the Mermaid text; question = what it answers. The app draws "
+          "it once first and returns the error when that fails.",
+          {"title": str, "topic": str, "mermaid": str, "question": str})
     async def record_diagram(args):
         from . import diagrams
         try:
-            entry = diagrams.record(slug, args.get("title", ""), args.get("topic", ""), args.get("kind", ""),
-                                    args.get("html", ""), args.get("json", ""), args.get("question", ""))
+            entry = await session.run_blocking(diagrams.record, slug, args.get("title", ""), args.get("topic", ""),
+                                               args.get("mermaid", ""), args.get("question", ""))
         except ValueError as e:
             return text(str(e), True)
         session.hub.publish(slug, {"type": "diagram", **entry})
-        return text("Recorded and shown to the user" + (" with a comparison to the previous version" if entry["compare"]
-                    else "") + ". Report back in two sentences.")
+        return text("Recorded and shown to the user. Report back in two sentences.")
 
     @tool("run_security_test", "Before a new version: run the security review and return what to do with the results.", {})
     async def run_security_test(args):

@@ -39,6 +39,19 @@ def bundled_python() -> Path:
     return exe if exe.exists() else Path(sys.executable)
 
 
+def projects_python_dir() -> Path:
+    """V2-9: where the Python of the projects' environments lives: not in the app's folder and not in its settings
+    folder. The same place for every version of the app, because projects keep pointing at it."""
+    if not os.environ.get("AITEAM_HOME") and IS_WINDOWS and os.environ.get("LOCALAPPDATA"):
+        return Path(os.environ["LOCALAPPDATA"]) / "AI Team Lite Projects Python"
+    return data_dir() / "projects-python"
+
+
+def python_homes() -> list[str]:
+    """Folders of the Pythons a project command may name."""
+    return [str(bundled_python().parent), str(projects_python_dir())]
+
+
 def git_exe() -> str | None:
     bundled = install_dir() / "git" / "cmd" / "git.exe"
     if bundled.exists():
@@ -57,12 +70,13 @@ def git_env() -> dict:
 
 
 def tool_path() -> str:
-    """PATH for agents: bundled Git and Python first, then the normal PATH."""
+    """PATH for agents: the bundled Git and the projects' Python first, then the normal PATH."""
     extra: list[Path] = []
     git_root = install_dir() / "git"
     if git_root.exists():
         extra += [git_root / "cmd", git_root / "mingw64" / "bin", git_root / "usr" / "bin"]
-    py = bundled_python().parent
+    from . import envs
+    py = envs.python().parent   # V2-9: a .venv made with plain "python" does not depend on the app's folder either
     extra += [py, py / "Scripts"]
     parts = [str(p) for p in extra if p.exists()] + [os.environ.get("PATH", "")]
     return os.pathsep.join(parts)

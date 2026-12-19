@@ -63,6 +63,7 @@ def sweep_leftover_workers(project_dir=None) -> list[int]:
     stopped: list[int] = []
     try:
         bundled = _norm_exe(paths.bundled_python())
+        apart = _norm_exe(paths.projects_python_dir()).rstrip("/") + "/"
         venv = _norm_exe(Path(project_dir) / ".venv" / "Scripts" / "python.exe") if project_dir else ""
         for pr in _list_processes():
             pid = pr.get("pid")
@@ -70,7 +71,7 @@ def sweep_leftover_workers(project_dir=None) -> list[int]:
             exe = _norm_exe(pr.get("exe"))
             if not isinstance(pid, int) or pid == os.getpid() or not ("xdist" in cmd or "execnet" in cmd):
                 continue
-            ours = exe == bundled or exe == venv or exe.endswith("/.venv/scripts/python.exe")   # any project's .venv
+            ours = exe == bundled or exe.startswith(apart) or exe == venv or exe.endswith("/.venv/scripts/python.exe")   # any project's .venv
             if not ours:
                 continue
             try:

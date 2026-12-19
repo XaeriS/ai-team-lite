@@ -324,8 +324,10 @@ def _breakdown(rows, spans, key_of, extra) -> list[dict]:
         _add_extra_figures(b, r, tok)
     for s in spans:
         line(key_of(s))["seconds_waiting" if s.get("kind") == "wait" else "seconds_running"] += s["own"]
+    total = sum(v.get("_out") or 0 for v in out.values())
     for v in out.values():
         v["cost"] = round(v["cost"], 4)
+        v["wrote"] = round(v["_out"] / total, 4) if total and v.get("_out") is not None else None   # V2-2
         _share(v)
     return sorted(out.values(), key=lambda v: -v["tokens"])
 

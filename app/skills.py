@@ -34,17 +34,15 @@ SKILLS = {
                           "PLAN.md, STATUS.md and README. Reviewer: use DETECT mode on the user-facing text of the app "
                           "(labels, errors, help) and list findings. Never change code, numbers, names or requirement IDs."},
 }
-SKILLS["archify"] = {
-    "label": "Archify (diagrams)", "who": ["Fred"], "when": "always",
-    "what": "Clear \"how it works\" diagrams of your app (8-12 labelled parts), checked against the code. Each one uses "
-            "some Claude tokens.",
-    "how": "You have a diagrammer worker (subagent_type 'diagrammer', on a cheaper model). Ask it for a diagram: right "
-           "after the architecture is approved (topic 'architecture': the overall picture), after an iteration that "
-           "adds or changes parts or connections (update topic 'architecture'; the app then shows what changed), and "
-           "whenever the user asks how something works. Give it ONE precise question. Do not ask for diagrams of tiny "
-           "changes: each one costs tokens."}
-INSTALLED_TOOLS = {"archify"}  # skills that need a program installed on first use (see tooling.py)
-
+SKILLS["diagrams"] = {
+    "label": "Diagrams", "who": ["Fred"], "when": "always",
+    "what": "Clear \"how it works\" diagrams of your app (6-12 named parts), drawn in the Diagrams tab. Each one uses some "
+            "Claude tokens.",
+    "how": "You have a diagrammer worker (subagent_type 'diagrammer', on a cheaper model). Ask it for a diagram: right after the "
+           "plan is approved (topic 'architecture': the overall picture), after an iteration that adds or changes parts or "
+           "connections (update topic 'architecture'; the app then says what changed), and whenever the user asks how something "
+           "works. Give it ONE precise question. Do not ask for diagrams of tiny changes: each one costs tokens."}
+NO_FOLDER = {"diagrams"}  # a way of working without a skill folder to read
 
 def enabled() -> dict:
     on = settings.load().get("skills") or {}
@@ -55,9 +53,6 @@ def applies(key: str, project: dict) -> bool:
     when = SKILLS[key]["when"]
     if when == "ui":
         return project.get("has_ui", True)  # unknown -> assume it has screens
-    if key == "archify":
-        from . import tooling
-        return tooling.archify_ready()   # only when the diagram program is installed
     return True
 
 
@@ -77,7 +72,7 @@ def note_for(role: str, project: dict, folder: Path | None = None) -> str:
     base = (folder / ".aiteam" / "skills") if folder else Path(".aiteam/skills")
     lines = []
     for key, s in SKILLS.items():
-        if role in s["who"] and on[key] and applies(key, project) and key not in INSTALLED_TOOLS:
+        if role in s["who"] and on[key] and applies(key, project) and key not in NO_FOLDER:
             lines.append(f"- {s['label']}: read {base / key / 'SKILL.md'} first. {s['how']}")
         elif role in s["who"] and on[key] and applies(key, project):
             lines.append(f"- {s['label']}: {s['how']}")
@@ -88,5 +83,4 @@ def note_for(role: str, project: dict, folder: Path | None = None) -> str:
 
 def summary() -> list[dict]:
     on = enabled()
-    return [{"key": k, "label": s["label"], "what": s["what"], "who": s["who"], "enabled": on[k],
-             "needs_install": k in INSTALLED_TOOLS} for k, s in SKILLS.items()]
+    return [{"key": k, "label": s["label"], "what": s["what"], "who": s["who"], "enabled": on[k]} for k, s in SKILLS.items()]

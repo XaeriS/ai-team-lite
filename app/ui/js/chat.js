@@ -160,7 +160,7 @@ function renderEvent(ev) {
     case 'proof': node = el(`<div class="card"><h4>🔎 Real proof of ${esc(ev.requirement)} ${proofPill(ev.proof)}</h4><div class="hint">${esc(ev.text || '')}</div>${proofHtml(ev.proof)}</div>`); wireProof(node); break;   // V2-4
     case 'questions': node = el(`<div class="card" style="border-color:var(--accent)"><h4>🧭 The questions that changed your project</h4>${questionsHtml(ev)}</div>`); break;
     case 'diagram': node = el(`<div class="itcard" style="border-left-color:var(--acc)"><b>🗺 New diagram: ${esc(ev.title)}</b>
-      <div class="hint">${esc(ev.question || '')}</div><div class="acts" style="margin-top:6px"><button class="primary" data-open>Open</button>${ev.compare ? '<button data-cmp>What changed</button>' : ''}</div></div>`);
+      <div class="hint">${esc(ev.question || '')}</div><div class="acts" style="margin-top:6px"><button class="primary" data-open>Open</button>${ev.compare ? '<button data-cmp>What changed</button>' : ''}</div>${diagramChanges(ev)}</div>`);
       node.querySelector('[data-open]').onclick = () => openDiagram(cur, ev.id, 'html', ev.title);
       if (ev.compare) node.querySelector('[data-cmp]').onclick = () => openDiagram(cur, ev.id, 'compare', ev.title);
       break;
@@ -474,6 +474,7 @@ function proofHtml(p) {
     ${pics.length ? `<div class="proofpics">${pics.map(([f, t]) => `<figure><img alt="${esc(t + ': ' + f.name)}" src="${fileUrl(f.file)}"><figcaption class="hint">${t}: ${esc(f.name)}</figcaption></figure>`).join('')}</div>` : ''}
     ${(p.runs || []).map(r => `<details><summary class="hint">What the program printed: ${esc(r.command)}</summary><pre>${esc(r.output || '(nothing)')}</pre></details>`).join('')}
     ${other.length ? `<div class="hint">Files: ${esc(other.map(f => f.name).join(', '))}</div>` : ''}
+    ${councilLine(p.council)}
     <div class="acts"><button type="button" data-pfolder>Open the files</button></div></div>`;
 }
 function wireProof(n) {
@@ -557,19 +558,27 @@ function changeCard(ev) {
   if (pend) n.querySelectorAll('button').forEach(b => b.onclick = () => respond(ev.id, {approved: b.dataset.a === 'yes', note: n.querySelector('input').value}, n));
   return n;
 }
+/* V2-7: the council. A decision shows every position; a real result shows the votes. */
+const votePill = g => `<span class="pill ${g ? 'ok' : 'bad'}">${g ? '✓ good enough' : '✗ not good enough'}</span>`;
+const voteRow = v => `<div class="op"><div class="row"><span class="who">${esc(v.who)}</span><span class="hint">${esc(v.role || '')}</span><span class="sp"></span>${votePill(v.good)}</div><div>${esc(v.why || '')}</div>${v.worst && v.worst.toLowerCase() !== 'none' ? `<div class="hint">Worst flaw: ${esc(v.worst)}</div>` : ''}${v.changed ? '<div class="hint">Changed its mind after reading the others.</div>' : ''}</div>`;
+const councilLine = c => !c ? '' : `<details class="councilline"><summary>🏛 The council looked at it: <b>${c.yes} of ${c.yes + c.no}</b> say good enough${c.decision ? ` · ${esc(c.decision)} after all: ${esc(c.reason || '')}` : ''}</summary>${(c.votes || []).map(voteRow).join('')}</details>`;
 function councilCard(ev) {
-  const working = ev.status === 'working';
-  const est = ev.estimate || {};
-  const op = o => `<div class="op"><div class="row"><span class="who">${esc(o.who)}</span><span class="sp"></span><span class="rank">${ev.scores && ev.scores[o.who] != null ? 'avg rank ' + ev.scores[o.who] : ''}</span></div><div class="doc">${md((o.answer || '').slice(0, 1400))}</div></div>`;
-  const n = el(`<div class="card ${working ? 'pending' : ''}"><h4>🏛 Council ${working ? '<span class="spin"></span>' : statusPill('done')}</h4>
-    <div class="hint">${esc(ev.question || '')}</div>
-    <div style="margin:4px 0">${(ev.members || []).map(m => `<span class="mem">${esc(m)}</span>`).join('')}</div>
-    ${working ? `<div class="hint">The council is answering and reviewing each other… ${est.cost != null ? '· about ' + usd(est.cost) + ' at API prices' : ''}</div>` : ''}
-    ${(ev.warnings || []).length ? `<div class="hint" style="color:var(--warn)">⚠ ${ev.warnings.map(esc).join(' · ')}</div>` : ''}
-    ${ev.agreement ? `<div class="what"><b>${esc(ev.agreement)}</b></div>` : ''}
-    ${(ev.opinions && !working) ? `<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">All opinions and rankings (${ev.opinions.length})</summary>${ev.opinions.map(op).join('')}${(ev.failed || []).map(fa => `<div class="hint">${esc(fa.who)} could not answer${fa.error ? ': ' + esc(fa.error) : ''}</div>`).join('')}</details>` : ''}
-    ${(ev.opinions && !working) ? `<div class="hint" style="margin-top:4px">Fred reads this and writes the final recommendation below.</div>` : ''}</div>`);
-  return n;
+  const working = ev.status === 'working', judge = ev.kind === 'judge', est = ev.estimate || {}, chair = ev.chairman || 'Fred';
+  const op = o => `<details class="op"><summary><span class="who">${esc(o.who)}</span> <span class="hint">${esc(o.role || '')}${ev.scores && ev.scores[o.who] != null ? ' · average place ' + ev.scores[o.who] : ''}</span><div class="hint">${esc((o.answer || '').replace(/[#*_`]/g, '').replace(/\s+/g, ' ').slice(0, 170))}…</div></summary><div class="doc">${md((o.answer || '').slice(0, 3000))}</div></details>`;
+  const cost = ev.cost != null ? `Cost about ${usd(ev.cost)} at API prices${est.cost != null ? ` (estimated ${usd(est.cost)})` : ''}` : est.cost != null ? `Estimated cost: about ${usd(est.cost)} at API prices` : '';
+  const failed = (ev.failed || []).map(f => `<div class="hint">${esc(f.who)} could not answer${f.error ? ': ' + esc(f.error) : ''}</div>`).join('');
+  const result = working ? '' : judge
+    ? `${ev.votes ? `<div class="what"><b>${ev.yes} of ${ev.yes + ev.no} say good enough.</b> ${esc(ev.agreement || '')}</div>${ev.votes.map(voteRow).join('')}` : ''}`
+    : `${ev.agreement ? `<div class="what"><b>${esc(ev.agreement)}</b></div>` : ''}${(ev.opinions || []).map(op).join('')}`;
+  return el(`<div class="card council ${working ? 'pending' : ''}"><h4>🏛 ${judge ? 'The council looks at the result' : 'Council'} ${working ? '<span class="spin"></span>' : ev.status === 'failed' ? '<span class="pill bad">no answer</span>' : statusPill('done')}</h4>
+    <div>${esc(ev.question || '')}</div>
+    ${(ev.pictures || []).length ? `<div class="proofpics">${ev.pictures.map(p => `<figure><img alt="Judged picture" src="${fileUrl(p)}"></figure>`).join('')}</div>` : ''}
+    <div style="margin:4px 0">${(ev.members || []).map(m => `<span class="mem">${esc(m)}${ev.roles && ev.roles[m] ? ', ' + esc(ev.roles[m]) : ''}</span>`).join('')}</div>
+    ${working ? `<div class="hint">${judge ? 'Each member looks at it and votes; if they disagree they look again.' : 'They answer on their own, then review each other without knowing who wrote what.'}</div>` : ''}
+    ${ev.error ? `<div class="hint">${esc(ev.error)}</div>` : ''}${result}${failed}
+    ${ev.decision ? `<div class="what decided"><b>${esc(ev.decided_by || chair)} decided:</b> ${esc(ev.decision)}<div class="hint">${esc(ev.reason || '')}</div></div>` : (!working && !judge && ev.status === 'done') ? `<div class="hint">${esc(chair)} reads this and decides.</div>` : ''}
+    <div class="hint">${esc(cost)}${(ev.left_out || []).length ? `${cost ? ' · ' : ''}Not asked: ${esc(ev.left_out.join(', '))}` : ''}</div>
+    ${(ev.warnings || []).length ? `<div class="hint" style="color:var(--warn)">⚠ ${ev.warnings.map(esc).join(' · ')}</div>` : ''}</div>`);
 }
 function priorArtCard(ev) {
   const cl = c => `<span class="close ${c === 'same' ? 'same' : c === 'similar' ? 'similar' : 'different'}">${esc(c || 'different')}</span>`;

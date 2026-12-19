@@ -11,9 +11,9 @@ import threading
 import time
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import (__version__, auth, brains, challenge, checkpoints, engine as engine_mod, features, iterations, journal,
+from . import (__version__, auth, brains, care, challenge, checkpoints, engine as engine_mod, features, iterations, journal,
                paths, procmem, projects, routes_projects, routes_setup, routes_work, scorecard, secrets_store, settings,
-               skills as skills_mod, spelling, telegram, tooling, tools, tracking, updates, usage, voice)
+               skills as skills_mod, spelling, telegram, tools, tracking, updates, usage, voice)
 from .engine import Engine
 from .events import EventHub
 from .server_common import MAX_UPLOAD, NO_ROUTE, SETUP_KICKOFF, UI_DIR, UI_TYPES
@@ -96,7 +96,8 @@ class App:
                                            "pipeline_auto", "voice_end_word", "voice_silence_seconds", "voice_review",
                                            "voice_auto_listen", "voice_model", "voice_language", "auto_resume",
                                            "close_to_tray", "scorecard_online", "flash_taskbar",
-                                           "installer_dir", "full_test_timeout_min")}
+                                           "installer_dir", "full_test_timeout_min", "council_claude", "council_auto",
+                                           "council_cap", "council_gemini_pictures")}
             | {"workspace_dir": str(settings.workspace()), "spell_check": bool(s.get("spell_check", True)),
                "spell_languages": spelling.languages(), "spell_all": spelling.LANGUAGES},
             "github_connected": secrets_store.has("github_token"),
@@ -111,7 +112,8 @@ class App:
                           "existing": bool(p.get("existing_folder")),
                           "launch": engine_mod.launch_info(p["slug"], p),
                           "priority": p.get("priority", "normal"), "progress": iterations.progress(p["slug"]),
-                          "long_step": self.engine.long_step(p["slug"]),
+                          "long_step": self.engine.long_step(p["slug"]), "step": self.engine.current_step(p["slug"]),
+                          "care": care.items(p["slug"]),   # V2-9, V2-10
                           "memory_mb": memory.get(p["slug"])}
                          for p in projects.list_projects()],
             "max_parallel": int(s.get("max_parallel") or 2),
@@ -137,7 +139,8 @@ class App:
         start = max(0, len(full) - HISTORY_WINDOW)          # L59: only the latest part of a long chat is sent
         history = [ev for ev in full[:start] if ev.get("status") == "pending"] + full[start:]
         p = {**p, "folder": str(projects.project_dir(slug)), "state": self.engine.project_state(slug, p),
-             "detail": self.engine.project_detail_state(slug, p), "long_step": self.engine.long_step(slug)}
+             "detail": self.engine.project_detail_state(slug, p), "long_step": self.engine.long_step(slug),
+             "step": self.engine.current_step(slug)}
         p["launch"] = engine_mod.launch_info(slug, p)
         p["estimate"] = iterations.cost_estimate(slug)
         return {"project": p, "history": history, "history_from": start, "busy": self.engine.is_busy(slug) or p["state"] == "working",
@@ -221,12 +224,10 @@ def make_handler(app: App):
             from . import diagrams
             which = "compare" if self._query().get("which") == "compare" else "html"
             try:
-                f = diagrams.path_of(m.group(1), m.group(2), which)
-            except (KeyError, ValueError):
+                body, csp = diagrams.view(m.group(1), m.group(2), which)
+            except (KeyError, ValueError, OSError):
                 return self._error(404, "Diagram not found.")
-            csp = ("sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; "
-                   "style-src 'unsafe-inline'; img-src data:; font-src data:")
-            return self._send(200, f.read_bytes(), "text/html; charset=utf-8", {"Content-Security-Policy": csp})
+            return self._send(200, body, "text/html; charset=utf-8", {"Content-Security-Policy": csp})
 
         def _body(self) -> dict:
             n = int(self.headers.get("Content-Length") or 0)
@@ -272,6 +273,11 @@ def make_handler(app: App):
                 m = re.fullmatch(r"/api/projects/([a-z0-9-]+)", path)
                 if m:
                     return self._json(app.project_view(m.group(1)))
+                m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/care", path)
+                if m:   # V2-9, V2-10: environment and backup, checked now
+                    if not projects.load(m.group(1)) or m.group(1) == projects.SETUP_SLUG:
+                        raise KeyError(m.group(1))
+                    return self._json(care.details(m.group(1)))
                 m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/installer-state", path)
                 if m:   # CR-6: can "Generate the installer" be clicked?
                     return routes_work.get_installer_state(self, m.group(1))
@@ -290,15 +296,15 @@ def make_handler(app: App):
                 if m:
                     return self._file(m.group(1), unquote(m.group(2)))
                 m = re.fullmatch(r"/diagram/([a-z0-9-]+)/([a-f0-9]{6,32})", path)
-                if m:  # an Archify diagram (self-contained HTML in the project's .archify folder)
+                if m:  # a diagram page
                     return self._diagram(m)
                 m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/diagrams", path)
                 if m:
                     from . import diagrams
                     if not projects.load(m.group(1)):
                         raise KeyError(m.group(1))
-                    return self._json({"items": diagrams.items(m.group(1)), "available": tooling.archify_ready(),
-                                       "enabled": skills_mod.enabled().get("archify", True)})
+                    return self._json({"items": diagrams.items(m.group(1)), "available": diagrams.available(),
+                                       "enabled": skills_mod.enabled().get("diagrams", True)})
                 m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/(changes|changes-file)", path)
                 if m:   # L48: what an iteration changed
                     if not projects.load(m.group(1)):

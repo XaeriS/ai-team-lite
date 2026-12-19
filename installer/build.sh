@@ -25,13 +25,6 @@ uv pip install --target "$SP" --python-platform x86_64-pc-windows-msvc --python-
   --find-links "$BUILD/localwheels" -r "$ROOT/requirements.txt"
 python3 -c "import zipfile,sys;zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$BUILD/dl/mingit.zip" "$STAGE/git"
 python3 -c "import shutil,sys;shutil.copytree(sys.argv[1],sys.argv[2],ignore=shutil.ignore_patterns('__pycache__'))" "$ROOT/app" "$STAGE/app"
-# Archify diagrams (item 78): portable Node.js (official Windows build, from the npm registry) + Archify v3.1.0 (MIT)
-NODE_VER=22.22.0; ARCHIFY_TAG=v3.1.0
-[ -f "$BUILD/dl/node-win-x64-$NODE_VER.tgz" ] || (cd "$BUILD/dl" && npm pack "node-win-x64@$NODE_VER" --silent)
-mkdir -p "$STAGE/node" && tar xzf "$BUILD/dl/node-win-x64-$NODE_VER.tgz" -C "$STAGE/node" --strip-components=2 package/bin/node.exe
-printf 'Node.js %s (MIT licence, https://github.com/nodejs/node/blob/main/LICENSE), used to draw Archify diagrams.\n' "$NODE_VER" > "$STAGE/node/README.txt"
-[ -d "$BUILD/dl/archify-$ARCHIFY_TAG" ] || git clone -q --depth 1 --branch "$ARCHIFY_TAG" https://github.com/tt-a1i/archify "$BUILD/dl/archify-$ARCHIFY_TAG"
-python3 -c "import shutil,sys;shutil.copytree(sys.argv[1],sys.argv[2],ignore=shutil.ignore_patterns('node_modules','.git'))" "$BUILD/dl/archify-$ARCHIFY_TAG/archify" "$STAGE/archify"
 cp "$ROOT/README.md" "$STAGE/README.txt" 2>/dev/null || true
 OUT="$BUILD/${APPNAME// /-}-Setup-$VERSION.exe"     # AI-Team-Lite-Setup-x.y.z.exe once the preview ends
 makensis -V2 -DVERSION="$VERSION" -DSTAGE="$STAGE" -DOUTFILE="$OUT" -DAPPNAME="$APPNAME" -DREGKEY="$REGKEY" \

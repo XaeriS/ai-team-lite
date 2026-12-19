@@ -1,4 +1,4 @@
-"""L69: the plan comes before the diagram, and the user decides whether the diagrammer starts.
+"""L69: the plan comes before the diagram. V2-11: once it is approved, the overview is drawn without another card.
 (L68's decisions are tested in test_v14.py; the card in ui_v162.py.)"""
 import asyncio
 
@@ -38,18 +38,11 @@ def test_no_diagram_before_the_plan():
     assert tools_common.diagram_hint("iteration") is not None
 
 
-def test_draw_it_after_the_plan(planning):
+def test_the_overview_is_drawn_after_the_plan_without_another_card(planning):   # V2-11
     s, asked, run = planning
-    out = run("Draw it")
-    assert [k for k, _ in asked] == ["plan", "choice"]
-    assert asked[1][1]["title"] == "Draw the overview diagram before building starts?" and asked[1][1]["options"] == ["Draw it", "Skip"]
+    out = run("unused")
+    assert [k for k, _ in asked] == ["plan"]
     assert "APPROVED the plan" in out and "diagrammer" in out
-
-
-def test_skip_goes_straight_to_building(planning):
-    s, asked, run = planning
-    out = run("Skip")
-    assert "APPROVED the plan" in out and "diagrammer" not in out
 
 
 def test_not_asked_when_the_overview_exists(planning, monkeypatch):

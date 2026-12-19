@@ -130,7 +130,7 @@ def record_red(slug: str, n: int, test_command: str) -> dict:
         raise ValueError(f"Iteration {n} is not being built (start it first).")
     folder = projects.project_dir(slug)
     cmd = test_command.strip()
-    if not policy.is_test_command(cmd) or policy._abs_paths_outside(cmd, [str(folder), str(paths.bundled_python().parent)]):
+    if not policy.is_test_command(cmd) or policy._abs_paths_outside(cmd, [str(folder), *paths.python_homes()]):
         raise ValueError("test_command is missing or not allowed (it must only run the project's tests).")
     ok, output = run_tests(cmd, folder, label=f"iteration-{n}-tests-first")
     it["red"] = {"time": time.time(), "failed": not ok, "command": cmd, "output": output}
@@ -284,7 +284,7 @@ def commit(slug: str, n: int, summary: str, test_command: str, light_cleanup: st
     cmd = test_command.strip()
     if not (projects.load(slug) or {}).get("plan_approved"):
         raise ValueError("The plan is not approved yet: nothing is run or committed before that.")
-    if not policy.is_test_command(cmd) or policy._abs_paths_outside(cmd, [str(folder), str(paths.bundled_python().parent)]):
+    if not policy.is_test_command(cmd) or policy._abs_paths_outside(cmd, [str(folder), *paths.python_homes()]):
         raise ValueError("test_command is missing or not allowed (it must only run the project's tests).")
     ok, output = run_tests(cmd, folder, testrun.full_timeout(), f"iteration-{n}-before-commit")
     it["last_test"] = {"ok": ok, "time": time.time()}
@@ -319,6 +319,15 @@ def commit(slug: str, n: int, summary: str, test_command: str, light_cleanup: st
     if all(x["status"] == "done" for x in its):
         projects.update(slug, phase="review")
     return {"ok": True, "output": output, "commit": head}
+
+
+def note_share(slug: str, n: int, share: float) -> None:
+    """V2-2: the part of a finished iteration's output that the lead wrote himself (0..1)."""
+    its = load(slug)
+    for x in its:
+        if x["n"] == n:
+            x["lead_share"] = round(share, 3)
+    _save(slug, its)
 
 
 # ---------------------------------------------------------------------------- cost estimates (request 15)

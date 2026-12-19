@@ -155,6 +155,7 @@ class PipelineMixin:
         return r
 
     def pipeline_overview(self) -> dict:
+        from . import tracking
         rows = []
         for p in self.master_order():
             slug = p["slug"]
@@ -165,6 +166,7 @@ class PipelineMixin:
             sess = self.sessions.get(slug)
             busy = [r for r in (sess.team_snapshot() if sess else []) if r["status"] in ("working", "question")]
             items = []
+            real = {r["id"] for r in tracking.traceability(slug) if r["proven"]}   # V2-4: proven for real
             for it in its:
                 st = it.get("status", "planned")
                 if st == "done":
@@ -180,6 +182,7 @@ class PipelineMixin:
                     label = "queued"
                 items.append({"n": it["n"], "name": it["name"], "status": label, "after": it.get("after", "continue"),
                               "commit": it.get("commit", ""), "requirements": it.get("requirements") or [],
+                              "proven": [r for r in it.get("requirements") or [] if r in real], "lead_share": it.get("lead_share"),
                               "who": [{"name": r["name"], "task": r.get("task", "")} for r in busy] if st == "building" else []})
             rows.append({"slug": slug, "name": p["name"], "state": state, "priority": p.get("priority", "normal"),
                          "approved": bool(p.get("plan_approved")), "waiting_release": p.get("waiting_release"),
@@ -256,6 +259,19 @@ class PipelineMixin:
                 return None
         return step
 
+    def current_step(self, slug: str) -> dict | None:
+        """What to show as "still running" (V2): the long step, else the command that has run for a while now."""
+        step = self.long_step(slug)
+        sess = self.sessions.get(slug)
+        if step or not sess or self.waiting_user(slug):
+            return step
+        old = [t for t in getattr(sess, "open_tools", {}).values() if time.time() - t["t"] > 15]
+        if not old:
+            return None
+        t = min(old, key=lambda x: x["t"])
+        line = " ".join(str(t["line"]).split())
+        return {"label": f"{t['who']}: {line[:90] + ('…' if len(line) > 90 else '')}", "started": t["t"]}
+
     def begin_long_step(self, slug: str, label: str) -> None:
         self.long_steps[slug] = {"label": label, "started": time.time()}
 
@@ -300,7 +316,7 @@ class PipelineMixin:
                          "priority": p.get("priority", "normal"), "since": sess.turn_started if sess else None,
                          "who": [{"name": r["name"], "status": r["status"], "task": r.get("task", ""),
                                   "last": r.get("last", "")} for r in busy_roles],
-                         "long_step": self.long_step(slug), "pending": pending, "queued": len(self.queued.get(slug, [])),
+                         "long_step": self.long_step(slug), "step": self.current_step(slug), "pending": pending, "queued": len(self.queued.get(slug, [])),
                          "continue_at": timer[2] if timer and timer[2] else None})
         order = {"needs you": 0, "working": 1, "limit": 2, "waiting": 3, "release": 4, "paused": 5, "idle": 6}
         return sorted(rows, key=lambda r: (order[r["state"]], const.PRIORITY_ORDER.get(r["priority"], 1)))

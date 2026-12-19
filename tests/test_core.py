@@ -206,7 +206,8 @@ def test_project_flow_plan_then_build(isolated):
     assert agent["name"] == "Tester" and agent["status"] == "done"
     worker_acts = [e for e in hist if e["type"] == "activity" and e["who"] == "Tester"]
     assert worker_acts and "writing tests/t.py" in worker_acts[0]["text"]
-    assert client.options.agents and set(client.options.agents) == {"developer", "tester", "reviewer", "scout", "challenger"}
+    assert client.options.agents and set(client.options.agents) == {"developer", "tester", "reviewer", "scout", "challenger",
+                                                                        "diagrammer"}   # V2-11: nothing to install any more
     assert "Plan approved: no" in client.options.system_prompt["append"]
 
 

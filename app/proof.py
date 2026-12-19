@@ -138,7 +138,7 @@ def _runs_dir(slug: str) -> Path:
 def run_refusal(command: str, folder: Path) -> str:
     """A real run is the project's own program, one plain command. '' = fine."""
     flat = (command or "").replace("\\", "/").lower()
-    if not policy.is_plain_app_start(command) or policy._abs_paths_outside(command, [str(folder), str(paths.bundled_python().parent)]):
+    if not policy.is_plain_app_start(command) or policy._abs_paths_outside(command, [str(folder), *paths.python_homes()]):
         return ("command must be one plain start of the project's own program, with real inputs from the project folder, "
                 "for example: .venv\\Scripts\\python.exe main.py inputs/photo.jpg (no quotes, pipes or chaining). "
                 "For a window or a web page use take_screenshot and pass the picture to record_proof as evidence.")
@@ -339,6 +339,24 @@ def missing(slug: str, n: int) -> list[str]:
             elif r["record"]["time"] < changed:
                 out.append(f"{rid}: the program changed after this proof; run it again and record what you see now")
     return out
+
+
+def amend(slug: str, key: str, rec_id: str, **changes) -> dict | None:
+    rec = next((r for r in records(slug, key) if r["id"] == rec_id), None)
+    if rec:
+        rec.update(changes)
+        safefile.write_json(projects.project_dir(slug) / rec["folder"] / "proof.json", rec)
+    return rec
+
+
+def council_overruled(slug: str, key: str, rec_id: str, good: bool, reason: str) -> bool:
+    """V2-7: the chairman decided after the council's vote; that decision counts for the proof."""
+    rec = next((r for r in records(slug, key) if r["id"] == rec_id), None)
+    if not rec or not rec.get("council"):
+        return False
+    amend(slug, key, rec_id, meets="yes" if good else "partly", council={**rec["council"], "decision": "good enough" if good else "not good enough",
+                                                                        "reason": _line(reason, 500)})
+    return True
 
 
 def owner_verdict(slug: str, key: str, rec_id: str, verdict: str, note: str = "") -> dict:

@@ -2,8 +2,6 @@
 Graphify (52), existing folder continuation (53), portable token ledger by model/project/iteration (57)."""
 import json
 import shutil
-import tempfile
-import pytest
 import time
 import os
 from pathlib import Path
@@ -494,88 +492,3 @@ def test_link_existing_repository(isolated, tmp_path, monkeypatch):
     info = updates.link_existing("https://github.com/XaeriS/ai-team")
     assert info["full_name"] == "XaeriS/ai-team" and published and updates.is_owner()
     assert settings.load()["app_repo"] == "https://github.com/XaeriS/ai-team" and not updates.is_friend_install()
-# ------------------------------------------------------------------ 0.13.0 Archify diagrams
-ARCHIFY_SRC = Path("/home/claude/build/dl/archify-v3.1.0/archify")
-
-
-def _archify_project(monkeypatch, versions=("base", "head")):
-    import shutil, subprocess, pytest
-    if not (ARCHIFY_SRC / "bin" / "archify.mjs").exists() or not shutil.which("node"):
-        pytest.skip("Archify / Node not available here")
-    monkeypatch.setenv("AITEAM_ARCHIFY", str(ARCHIFY_SRC))
-    p = projects.create("Checkout")
-    f = projects.project_dir(p["slug"])
-    out = []
-    for v in versions:
-        d = f / ".archify" / f"architecture-checkout-{v}"; d.mkdir(parents=True)
-        shutil.copy(ARCHIFY_SRC / "examples" / f"checkout-platform.{v}.architecture.json", d / "candidate.json")
-        subprocess.run([tooling.node_exe(), str(ARCHIFY_SRC / "bin" / "archify.mjs"), "finalize", "architecture",
-                        str(d / "candidate.json"), str(d / "checkout.html")], cwd=f, capture_output=True)
-        out.append((f".archify/architecture-checkout-{v}/checkout.html", f".archify/architecture-checkout-{v}/candidate.json"))
-    return p, out
-
-
-def test_diagrams_recorded_and_compared(isolated, monkeypatch):
-    from app import diagrams
-    p, files = _archify_project(monkeypatch)
-    a = diagrams.record(p["slug"], "How checkout works", "architecture", "architecture", *files[0], "Main parts?")
-    b = diagrams.record(p["slug"], "How checkout works", "architecture", "architecture", *files[1], "Main parts?")
-    assert not a["compare"] and b["compare"].endswith("-changes.html") and b["compare_with"] == a["id"]
-    assert diagrams.path_of(p["slug"], b["id"], "compare").exists()
-    assert [d["id"] for d in diagrams.items(p["slug"])] == [a["id"], b["id"]]
-
-
-def test_diagram_refused_when_invalid_or_outside(isolated, monkeypatch):
-    import pytest
-    from app import diagrams
-    p, files = _archify_project(monkeypatch, versions=("base",))
-    f = projects.project_dir(p["slug"])
-    (f / ".archify" / "fake.html").write_text("<html>not a diagram</html>")
-    with pytest.raises(ValueError, match="check did not pass"):
-        diagrams.record(p["slug"], "x", "architecture", "architecture", ".archify/fake.html", files[0][1])
-    with pytest.raises(ValueError, match="not a file in the project"):
-        diagrams.record(p["slug"], "x", "architecture", "architecture", "../../etc/passwd", files[0][1])
-    with pytest.raises(ValueError, match="Unknown diagram type"):
-        diagrams.record(p["slug"], "x", "architecture", "pie", *files[0])
-
-
-def test_diagram_endpoints(isolated, monkeypatch):
-    from app import diagrams
-    p, files = _archify_project(monkeypatch, versions=("base",))
-    e = diagrams.record(p["slug"], "How checkout works", "architecture", "architecture", *files[0])
-    app, httpd, call = _app()
-    try:
-        st, d = call("GET", f"/api/projects/{p['slug']}/diagrams")
-        assert st == 200 and d["available"] and d["items"][0]["id"] == e["id"]
-        c = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=10)
-        c.request("GET", f"/diagram/{p['slug']}/{e['id']}?token={app.token}", headers={"Host": "127.0.0.1"})
-        r = c.getresponse(); body = r.read()
-        assert r.status == 200 and b"<svg" in body
-        st, _ = call("GET", f"/diagram/{p['slug']}/ffffffffff")
-        assert st == 404
-    finally:
-        app.engine.shutdown(); httpd.shutdown()
-
-
-def test_diagrammer_only_when_available_and_on(isolated, monkeypatch):
-    from app import tools as tools_mod
-    monkeypatch.setattr(tooling, "archify_ready", lambda: False)
-    assert tools_mod.diagram_hint("architecture") == ""
-    monkeypatch.setattr(tooling, "archify_ready", lambda: True)
-    assert "diagrammer" in tools_mod.diagram_hint("architecture")
-    settings.save({"skills": {"archify": False}})
-    assert tools_mod.diagram_hint("iteration") == ""                 # switched off in Team & tools: no diagrams
-
-
-def test_archify_selftest(monkeypatch):
-    from app import tooling
-    if not (ARCHIFY_SRC / "bin" / "archify.mjs").exists() or not shutil.which("node"):
-        pytest.skip("Archify source not available")
-    monkeypatch.setenv("AITEAM_ARCHIFY", str(ARCHIFY_SRC))
-    tooling._archify_ok.clear()
-    assert tooling.archify_works() is True and tooling.archify_ready() is True
-    broken = Path(tempfile.mkdtemp()) / "archify"; (broken / "bin").mkdir(parents=True)
-    (broken / "bin" / "archify.mjs").write_text("process.exit(3)")
-    monkeypatch.setenv("AITEAM_ARCHIFY", str(broken))
-    assert tooling.archify_works() is False and tooling.archify_ready() is False
-    tooling._archify_ok.clear()

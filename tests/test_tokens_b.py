@@ -13,7 +13,7 @@ may choose extra harmless tools; the forbidden ones are Agent / Task.
 """
 import pytest
 
-from app import auth, projects, skills as skills_mod, tooling
+from app import auth, projects
 from app import engine as engine_mod
 from app.events import EventHub
 from fakeclaude import FakeClient
@@ -28,17 +28,12 @@ NEEDS = {   # what each worker uses today (prompts + the old tool lists in app/s
     "reviewer": {"Read", "Glob", "Grep", "Write", "Bash", "PowerShell", "mcp__aiteam__run_tests"},
     "challenger": {"Read", "Glob", "Grep"},
     "scout": {"Read", "Glob", "Grep", "Write", "WebSearch", "WebFetch"},
-    "diagrammer": {"Read", "Glob", "Grep", "Write", "Bash", "PowerShell", "mcp__aiteam__record_diagram"},
+    "diagrammer": {"Read", "Glob", "Grep", "mcp__aiteam__record_diagram"},
 }
 
 
 @pytest.fixture
 def agents(isolated, monkeypatch):
-    monkeypatch.setattr(tooling, "archify_ready", lambda: True)
-    monkeypatch.setattr(tooling, "archify_cmd", lambda: "archify")
-    monkeypatch.setattr(tooling, "archify_dir", lambda: isolated)
-    real = skills_mod.enabled
-    monkeypatch.setattr(skills_mod, "enabled", lambda: {**real(), "archify": True})
     slug = projects.create("Limits")["slug"]
     eng = engine_mod.Engine(EventHub(projects.history_file), client_factory=lambda o: FakeClient(o, None))
     opts = eng.session(slug).build_options()

@@ -477,7 +477,7 @@ def main():
         settings.save({"pipeline_auto": False})
     if not os.environ.get("DEMO_V08"):  # older UI/flow tests predate the 0.8.0 build gates
         settings.save({"version_cleanup": False, "tests_first": False, "light_cleanup": False, "prior_art": False,
-                   "hard_part_first": False, "real_proof": False})
+                   "hard_part_first": False, "real_proof": False, "council_auto": False, "gemini_added": True})
     hub = EventHub(projects.history_file)
     eng = engine_mod.Engine(hub, client_factory=lambda o: FakeClient(o, script))
     app = App(engine=eng, hub=hub)

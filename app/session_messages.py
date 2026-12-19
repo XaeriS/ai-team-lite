@@ -26,6 +26,13 @@ class MessagesMixin:
         for who, u, model in pending:
             usage.record_tokens(self.slug, who, u, model=model, src="partial")
 
+    def lead_share(self, n: int) -> float | None:
+        """V2-2: the lead's part of what was written in iteration n; None when it was not followed from its start."""
+        total = sum(self.iter_written.values())
+        if self.iter_n != n or total < 2000:
+            return None
+        return sum(v for k, v in self.iter_written.items() if k in const.LEADS) / total
+
     def handle(self, msg: Any) -> None:
         if not isinstance(msg, RateLimitEvent):
             self.last_activity = time.time()
@@ -50,9 +57,10 @@ class MessagesMixin:
                 self.unreported.append((worker or self.persona, msg.usage, getattr(msg, "model", "") or ""))
             lead = self.persona
             key = (worker or lead, getattr(msg, "model", "") or "")   # how much each role wrote: its share of the output
-            self.written[key] = self.written.get(key, 0) + sum(
-                len(b.text) if isinstance(b, TextBlock) else len(json.dumps(b.input or {}, default=str))
-                for b in msg.content if isinstance(b, (TextBlock, ToolUseBlock)))
+            size = sum(len(b.text) if isinstance(b, TextBlock) else len(json.dumps(b.input or {}, default=str))
+                       for b in msg.content if isinstance(b, (TextBlock, ToolUseBlock)))
+            self.written[key] = self.written.get(key, 0) + size
+            self.iter_written[key[0]] = self.iter_written.get(key[0], 0) + size
             for block in msg.content:
                 if isinstance(block, TextBlock) and block.text.strip():
                     self.last_text[worker or lead] = block.text

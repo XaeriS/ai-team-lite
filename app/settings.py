@@ -38,6 +38,11 @@ DEFAULTS = {
     # 0.8.0
     "skills": {},                    # skill key -> on/off (default on), see skills.py
     "council_members": [],           # council brain ids ([] = every usable helper brain)
+    "council_claude": ["opus", "sonnet", "haiku"],   # V2-7: Claude models on the council
+    "council_auto": True,            # V2-7: asked by itself at the big moments
+    "council_cap": 1.0,              # V2-7: USD per question at API prices; the dearest members stay out above it
+    "council_gemini_pictures": False,  # V2-7: pictures and files of projects may go to Google
+    "gemini_added": False,
     "prior_art": True,               # Scout checks the web for existing solutions before Mat
     "challenge_level": "normal",     # 0.14 (item 79): how hard Fred pushes back: gentle | normal | firm
     "tests_first": True,             # tests written and failing before the code (enforced at commit)

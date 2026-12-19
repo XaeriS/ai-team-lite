@@ -29,7 +29,7 @@ function renderSide() {
     const list = its.length ? `<h4 style="margin:0 0 6px">Iterations ${view.project.plan_approved ? '' : '<span class="pill warn">waiting for your approval</span>'}</h4><div class="itlist">${its.map(it => `<div class="itrow"><div class="itnum ${esc(it.status)}">${it.status === 'done' ? '✓' : it.n}</div>
       <div style="flex:1"><b>${esc(it.name)}</b> <span class="pill ${it.status === 'done' ? 'ok' : it.status === 'building' ? 'acc' : view.project.waiting_release === it.n ? 'warn' : ''}">${esc(it.status === 'building' ? 'in progress' : view.project.waiting_release === it.n ? 'waiting for release' : it.status)}</span>${it.commit ? ` <code class="hint">${esc(it.commit)}</code> <button type="button" data-changes="${it.n}" style="padding:1px 9px;font-size:12.5px">What changed</button>` : ''}
       ${view.project.waiting_release === it.n ? ` <button type="button" class="primary" data-release="${it.n}" style="padding:2px 10px">Release</button>` : ''}
-      <div class="hint">${esc(it.goal || '')}${(it.requirements || []).length ? ' · ' + esc(it.requirements.join(', ')) : ''}</div>
+      ${leadNote(it)}<div class="hint">${esc(it.goal || '')}${(it.requirements || []).length ? ' · ' + esc(it.requirements.join(', ')) : ''}</div>
       ${it.status !== 'done' && it.n !== its[its.length - 1].n ? `<label class="hint">When finished: <select data-after="${it.n}" style="width:auto;padding:2px 6px"><option value="continue" ${it.after !== 'pause' ? 'selected' : ''}>continue automatically</option><option value="pause" ${it.after === 'pause' ? 'selected' : ''}>pause for my release</option></select></label>` : ''}</div></div>`).join('')}</div>` : '';
     const est = view.project.estimate || {};
     const estLine = est.so_far || est.remaining ? `<p class="hint">💲 So far ${usd(est.so_far)}${est.remaining ? ` · rest of the plan about ${usd(est.remaining.low)}–${usd(est.remaining.high)}` : ''} at the providers' prices${S?.auth_mode === 'subscription' ? ' (not billed with your subscription)' : ''}.</p>` : '';
@@ -106,36 +106,50 @@ async function pollTeam() {   // CR-11: re-read the team along with every projec
 setInterval(() => { loadState().catch(() => {}); pollTeam(); }, 12000);   // both skip the redraw when nothing changed
 
 /* ------------------------------------------------------------------ code changes between iterations (item 45) */
+// V2-11: what a new version of a diagram added or lost
+const diagramChanges = x => (x.added || []).length || (x.removed || []).length ? `<div class="hint">${x.added.length ? 'New: ' + esc(x.added.join(', ')) : ''}${x.added.length && x.removed.length ? ' · ' : ''}${x.removed.length ? 'Gone: ' + esc(x.removed.join(', ')) : ''}</div>` : '';
+const diagramUrl = async (slug, id, which) => (await api(`/api/diagram-ticket?slug=${encodeURIComponent(slug)}&id=${encodeURIComponent(id)}&which=${which}`)).url;
 async function openDiagram(slug, id, which, title) {
   $('graphTitle').textContent = (which === 'compare' ? 'What changed: ' : '') + (title || 'Diagram');
-  $('graphHint').textContent = which === 'compare' ? 'Parts added, removed, moved or connected differently since the previous version.'
-    : 'Click a part to see what it connects to; use Flow to watch the path. Export saves a picture.';
-  try { $('graphFrame').src = (await api(`/api/diagram-ticket?slug=${encodeURIComponent(slug)}&id=${encodeURIComponent(id)}&which=${which}`)).url; }
+  $('graphHint').textContent = which === 'compare' ? 'Parts added, removed, moved or connected differently since the previous version.' : '';
+  try { $('graphFrame').src = await diagramUrl(slug, id, which); }
   catch (e) { alertBox('Could not open the diagram.'); return; }
   $('graphDlg').showModal();
 }
+// the sandboxed frame says whether it could draw; the app checked it before, so this is rare
+addEventListener('message', e => {
+  if (!e.data || e.data.kind !== 'aiteam-diagram' || e.data.ok) return;
+  const inPane = $('dgFrame') && e.source === $('dgFrame').contentWindow;
+  if (!inPane && e.source !== $('graphFrame').contentWindow) return;
+  const box = inPane ? $('dgProblem') : $('graphHint');
+  if (box) box.textContent = 'This diagram could not be drawn. Ask Fred to draw it again.';
+});
 async function renderDiagrams() {
-  // "How it works" diagrams drawn with Archify by the team's diagrammer (item 78)
+  // "How it works" diagrams, written as Mermaid by the team's diagrammer and drawn here (item 78, V2-11)
   const p = $('pane'), slug = cur;
   let d; try { d = await api(`/api/projects/${slug}/diagrams`); } catch (e) { p.innerHTML = '<p class="empty">Could not load the diagrams.</p>'; return; }
   if (slug !== cur || tab !== 'diagrams') return;
+  const key = JSON.stringify([slug, d]);
+  if ($('dgKey')?.value === key) return;   // nothing new: do not draw it all again
   const ask = `<div class="row" style="margin:10px 0;gap:6px"><input type="text" id="dgQ" placeholder="Ask for a diagram, e.g. How does a file get imported?" style="flex:1"><button type="button" class="primary" id="dgAsk">Ask Fred</button></div>
-    <p class="hint">Each diagram is drawn from the real code and checked, so it uses some Claude tokens.</p>`;
-  const why = !d.available ? '<p class="hint">Diagrams need the Archify drawing tool, which comes with the AI Team Lite installer. It is missing or could not draw on this PC, so diagrams are switched off; everything else works normally.</p>'
-    : '';
+    <p class="hint">Each diagram is drawn from the real code, so it uses some Claude tokens.</p>`;
   const items = (d.items || []).slice().reverse(), latest = {}, older = [];
   items.forEach(x => { if (!latest[x.topic]) latest[x.topic] = x; else older.push(x); });
   const when = x => new Date(x.created * 1000).toLocaleDateString([], {month: 'short', day: 'numeric'}) + (x.iteration ? ` · after iteration ${x.iteration}` : '');
-  const card = x => `<div class="itcard" style="margin:6px 0"><b>${esc(x.title)}</b> <span class="pill">${esc(x.kind)}</span>
-      <div class="hint">${esc(x.question || '')} ${when(x)}</div>
-      <div class="acts" style="margin-top:6px"><button class="primary" data-open="${esc(x.id)}">Open</button>${x.compare ? `<button data-cmp="${esc(x.id)}">What changed</button>` : ''}</div></div>`;
+  const card = (x, big) => `<div class="itcard" style="margin:6px 0"><b>${esc(x.title)}</b> <span class="pill">${esc(x.kind)}</span>
+      <div class="hint">${esc(x.question || '')} ${when(x)}</div>${diagramChanges(x)}
+      ${big === true ? '<iframe id="dgFrame" class="dgframe" title="Diagram" sandbox="allow-scripts"></iframe><div class="hint" id="dgProblem"></div>' : ''}
+      <div class="acts" style="margin-top:6px"><button class="primary" data-open="${esc(x.id)}">${big === true ? 'Open big' : 'Open'}</button>${x.compare ? `<button data-cmp="${esc(x.id)}">What changed</button>` : ''}</div></div>`;
   const tops = Object.values(latest).sort((a, b) => (b.topic === 'architecture') - (a.topic === 'architecture'));
-  p.innerHTML = why + (tops.length ? tops.map(card).join('') : (why ? '' : '<p class="empty">No diagram yet. Once the plan is approved, Fred asks whether to draw the overall picture; iterations that change how the app is put together update it. You can also ask for one below.</p>'))
+  const shown = tops.find(x => x.source);   // the overall picture (or the newest one) is drawn right here
+  p.innerHTML = `<input type="hidden" id="dgKey">` + (tops.length ? tops.map(x => card(x, x === shown)).join('') : '<p class="empty">No diagram yet. Once the plan is approved, the overall picture is drawn here; iterations that change how the app is put together update it. You can also ask for one below.</p>')
     + (older.length ? `<details style="margin-top:8px"><summary class="hint" style="cursor:pointer">Earlier versions (${older.length})</summary>${older.map(card).join('')}</details>` : '')
-    + (d.available && d.enabled ? ask : '');
+    + (d.available && d.enabled ? ask : '<p class="hint">New diagrams are switched off in Settings &gt; Team &amp; tools.</p>');
+  $('dgKey').value = key;
   const byId = Object.fromEntries((d.items || []).map(x => [x.id, x]));
   p.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openDiagram(slug, b.dataset.open, 'html', byId[b.dataset.open].title));
   p.querySelectorAll('[data-cmp]').forEach(b => b.onclick = () => openDiagram(slug, b.dataset.cmp, 'compare', byId[b.dataset.cmp].title));
+  if (shown) diagramUrl(slug, shown.id, 'html').then(u => { if ($('dgFrame')) $('dgFrame').src = u; }).catch(() => {});
   if ($('dgAsk')) $('dgAsk').onclick = async () => {
     const q = $('dgQ').value.trim(); if (!q) return;
     try { await api(`/api/projects/${slug}/message`, {text: `Please draw a diagram that shows: ${q}`}); $('dgQ').value = ''; alertBox('Asked Fred for the diagram. It appears here when it is ready.', true); }

@@ -104,7 +104,8 @@ try:
         expect(row).not_to_contain_text("waiting for release", timeout=10000)
         page.locator("#workDlg button[type=submit]").click()
         expect(page.locator(".m.fred").last).to_contain_text("Starting iteration 2", timeout=10000)
-        check("iteration 2 started", page.locator(".itcard", has_text="Iteration 2 of 2 started").count() == 1)
+        card = page.locator(".itcard", has_text="Iteration 2 of 2 started"); card.first.wait_for(timeout=10000)
+        check("iteration 2 started", card.count() == 1)
 
         # --- usage: one plain sentence, no token tables or dollar amounts
         page.click("#usageMeter")

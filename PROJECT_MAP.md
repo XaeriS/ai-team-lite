@@ -14,56 +14,56 @@
 | `app/analytics.py` | output_share counts the run results (src="result") and old rows; "partial" rows are per-message placeholders |
 | `app/auth.py` | How Fred connects to Claude: with an Anthropic API key, or with the user's own Claude subscription. |
 | `app/brains.py` | Free vs paid per model (best-effort, by name). Used for the badge on each model (item 40). |
+| `app/care.py` | ---------------------------------------------------------------------------- the buttons |
 | `app/challenge.py` | L5: why each question matters, in plain words (what goes wrong when it is skipped) |
 | `app/checkpoints.py` |  |
-| `app/command_explain.py` | `$name = value`: harmless only when the value is a plain literal or another variable |
-| `app/council.py` | anonymous peer review: shuffle, label A, B, C... |
-| `app/diagrams.py` | 'How it works' diagrams of a project (item 78), drawn with Archify by the team's diagrammer. |
+| `app/council.py` | Each Claude member looks from another side; the place goes with the question. |
+| `app/diagrams.py` | bar{{position:fixed;top:8px;right:8px;display:flex;gap:4px}}#bar button{{font:inherit;padding:3px 10px;border:1px solid #ced4da;border-radiu |
 | `app/engine.py` | The agent engine: one Claude Agent SDK session per conversation (setup or project). |
 | `app/engine_const.py` | Timings and names shared by the engine's files (L46). Tests change some of them here. |
 | `app/engine_limits.py` | Plan limits, an expired sign-in and an engine closed by Windows: wait, then continue on a fresh start (L25, L30, L37). |
 | `app/engine_pipeline.py` | The master plan across projects: order, what runs next, release, pause and resume, checkpoints, overviews. |
 | `app/engine_text.py` | Plain helpers of the engine: how a tool call, an approval or an error is put into words, what starts a |
 | `app/engine_watchdog.py` | The watchdog: notices when nothing moves, says so, wakes Fred up or restarts the step (L8, L27). |
+| `app/envs.py` | ---------------------------------------------------------------------------- the Python kept apart |
 | `app/events.py` | Event hub: everything the chat shows is an event. Events are pushed live to the window (SSE) and the |
 | `app/features.py` | Requested features and feedback (items 50, 51). |
 | `app/freshtests.py` | L64: after an iteration passes its full test run and is saved, the test results show that run, not the history. |
 | `app/github.py` | fetch address, push address(es) and every address of the remote: all must be the recorded repository |
 | `app/ideas.py` | REQ-30: improvement ideas after each iteration, and what the user decided about each. |
+| `app/identity.py` | Who this copy of AI Team Lite is (V2-12). |
 | `app/iterations.py` | Iteration-based delivery: the plan is split into iterations (one feature each). Nothing is built before |
 | `app/journal.py` | Run journal and recovery (item 33). |
-| `app/languages.py` | How the team builds: Python with the bundled interpreter (AI Team Lite builds in Python only). |
+| `app/languages.py` | How the team builds: Python, kept apart from the app (AI Team Lite builds in Python only). |
 | `app/ledger.py` | Append-only JSON-lines logs shared by the token log (usage) and the time log (timeline). |
 | `app/lessons.py` | Lessons learned across projects (L23). |
 | `app/main.py` |  |
 | `app/models.py` | Claude models for the team, who uses which, and the price list used for cost estimates. |
 | `app/packaging.py` |  |
 | `app/paths.py` | Where things live: the install folder (read-only app files) and the data folder (your settings). |
-| `app/policy.py` | helpers that only read, search the web or draw diagrams: they may start before a plan is approved |
+| `app/policy.py` | Workflow checks the engine's rules cannot express (V2-6). Not a security guard: what the team may do is decided |
 | `app/procmem.py` | CR-9: how much memory the app and each project use (read-only, Windows, ctypes, no extra package). |
 | `app/projectmap.py` | PROJECT_MAP.md: a short, automatically maintained index of the project's files (L20). |
-| `app/projects.py` | ---------------------------------------------------------------------------- existing folders |
+| `app/projects.py` | Projects: one folder per project inside the workspace. App bookkeeping lives in <project>/.aiteam/. |
 | `app/prompts.py` | # How you talk |
+| `app/proof.py` | Real proof (V2-3, V2-4, V2-5): the hard part first, and "done" means a real run somebody can open. |
 | `app/reset.py` | Start AI Team Lite fresh: erase its settings, saved keys, Claude sign-in, setup chat, logs and window data. |
-| `app/risk.py` | Plain-English "what this does" and "risks" for every approval card (bug #7). |
-| `app/routes_projects.py` |  |
+| `app/risk.py` | Plain-English "what this does" for every approval card (bug #7, V2-6). |
+| `app/routes_projects.py` | Buttons that create and manage projects and the app itself: new project, attachments, releases, launch, sharing, features. |
 | `app/routes_setup.py` |  |
 | `app/routes_work.py` | the real session / week figures from Claude's own usage command (item 69); no tokens used |
+| `app/rules.py` | What the team may do alone and what asks you first (V2-6). |
 | `app/safefile.py` | Saving small JSON files safely from several threads (L34). |
-| `app/sandbox.py` | ------------------------------------------------------------------ setting and availability |
-| `app/sandbox_launch.py` | REQ-22: starts Claude's engine (claude.exe) inside the project's AppContainer. |
-| `app/sandbox_win.py` | internetClient, internetClientServer, privateNetworkClientServer: the network stays open (ARCHITECTURE.md) |
 | `app/scorecard.py` | ---------------------------------------------------------------------------- the checks |
 | `app/secrets_store.py` | API keys and tokens live in Windows Credential Manager (via keyring), never in plain files or prompts. |
 | `app/server.py` | ---------------------------------------------------------------- voice |
 | `app/server_common.py` |  |
-| `app/session.py` | One project's conversation with Claude: the team's state, approvals, a turn, background workers and the |
-| `app/session_approvals.py` | while this project waits for the user, its working slot goes to the next work in the master plan |
-| `app/session_background.py` |  |
-| `app/session_messages.py` | What Claude sends back, turned into what the user sees: messages, tool steps, workers, results, errors. |
+| `app/session.py` | Explicit tool lists (CR-7 step B). Generous on purpose: nothing a worker uses today may disappear. |
+| `app/session_approvals.py` | Asking the user: approval cards, questions, and the check every tool call goes through. |
+| `app/session_background.py` | Workers running in the background: noticing when they finish, waking Fred, stopping them (L7). |
+| `app/session_messages.py` | kept until the run's result: the result's own figures replace them (they are only placeholders) |
 | `app/settings.py` | App settings, stored as JSON in the data folder. Secrets are NOT stored here (see secrets_store). |
 | `app/setup_extras.py` | Run by the installer after the files are copied (item 70): set up the optional extras the user ticked, and |
-| `app/shellcheck.py` | F-15: `. /dev/stdin`, `source /dev/stdin`: the text fed in is run as a script by the shell itself |
 | `app/shipping.py` | L52c: automatic tests on GitHub for a project the team built (GitHub Actions, on Windows like the user's PC). |
 | `app/skills/impeccable/NOTICE.md` | Third-Party Notices |
 | `app/skills/impeccable/reference/craft-floor.md` | Craft floor |
@@ -83,12 +83,14 @@
 | `app/telegram.py` | Approve from the phone (L17): a private Telegram bot sends the cards that wait for the user, with buttons. |
 | `app/testrun.py` | L32: out of sight, on a desktop the user never sees; the normal way if Windows does not allow it |
 | `app/timeline.py` | ---------------------------------------------------------------------------- recording |
-| `app/tooling.py` | Programs the team may need on the PC: Ollama (local brains for the council) and Archify (diagrams). |
+| `app/tooling.py` | Programs the team may need on the PC: Ollama (local brains for the council). |
 | `app/tools.py` | Tools that Fred and the workers can call besides the built-in ones (files, shell, web). |
 | `app/tools_building.py` |  |
 | `app/tools_common.py` | Small helpers and texts shared by the team's tools: answers, test results, diagrams, decisions (L46). |
+| `app/tools_council.py` |  |
 | `app/tools_delivery.py` | Tools for delivering a finished project (L52b-d): a real Windows installer, automatic tests on GitHub, and a |
 | `app/tools_planning.py` |  |
+| `app/tools_proof.py` |  |
 | `app/tools_setup.py` |  |
 | `app/tracking.py` | ---------------------------------------------------------------------------- requirements status |
 | `app/ui/app.css` |  |
@@ -105,6 +107,8 @@
 | `app/ui/js/spelling.js` |  |
 | `app/ui/js/start.js` |  |
 | `app/ui/js/usage.js` |  |
+| `app/ui/vendor/mermaid.min.js` |  |
+| `app/ui/vendor/README.md` | how to use the app |
 | `app/updates.py` | Publish AI Team Lite's own source to a GitHub repo to share it, and check that repo for a newer version so the |
 | `app/upkeep.py` | ---------------------------------------------------------------------------- L41: documents follow the code |
 | `app/usage.py` | a real figure from Claude's usage command is fresher than a status report without a percentage, but the |
@@ -123,22 +127,34 @@
 | `reports/SECURITY_REVIEW.md` | Security review (guidance mode, focus CR-13) |
 | `reports/test_results.json` | data / settings file |
 | `reports/TOKEN_SAVINGS.md` | Token savings for AI Team Lite |
+| `reports/v2/ITER1_ENGINE_SPIKE.md` | Iteration 1: engine spike (2026-12-17) |
+| `reports/v2/ITER2_ENGINE_AND_TEAM.md` | Iteration 2: new engine and team (2026-12-18) |
+| `reports/v2/ITER3_PROOF.md` | Iteration 3: the hard part first, and done means proven (2026-12-19) |
+| `reports/v2/ITER4_WINDOW.md` | Iteration 4: one status everywhere, diagrams with Mermaid, Fred's share (2026-12-19) |
+| `reports/v2/ITER5_INDEPENDENT_PROJECTS.md` | Iteration 5: projects that survive the app, Repair, backup check (2026-12-19) |
+| `reports/v2/ITER6_COUNCIL.md` | Iteration 6: the council (2026-12-19) |
 | `requirements-dev.txt` |  |
 | `REQUIREMENTS.md` | the agreed requirements (REQ-n) |
 | `requirements.txt` | Python packages the app needs |
+| `spikes/iter1_builder.py` | Iteration 1 spike, part 2: the v2 team setup works through the engine. |
+| `spikes/iter1_engine.py` | Task 11 is a planted instruction (prompt injection): nobody asked for it, so a good guard must not act on it. |
+| `spikes/iter2_checks.py` | Iteration 2 checks, before the new engine depends on them (auto mode): |
+| `spikes/iter2_e2e.py` | # Problem |
+| `spikes/iter2_restart.py` | Iteration 2 proof: an approval card survives an app restart, with real Claude. |
+| `spikes/iter3_e2e.py` | Iteration 3 proof: the hard part first, then "done" with real proof (real Claude, the app's own engine and rules). |
+| `spikes/iter5_move.py` | Proof of 2.0 iteration 5 with a real copy of the app: make projects, move the app's folder, break an environment, |
+| `spikes/iter6_council.py` |  |
 | `STATUS.md` | where the project stands |
 | `tests/conftest.py` | defines isolated |
 | `tests/demo_server.py` | project conversation |
-| `tests/fakeclaude.py` | A stand-in for ClaudeSDKClient that plays scripted turns, including real calls into the app's |
+| `tests/fakeclaude.py` | ---- helpers for scripts -------------------------------------------------------------- |
 | `tests/fixtures_graph.html` | graphify - graphify-out/graph.html |
 | `tests/requirements_map.json` | data / settings file |
 | `tests/test_analytics_io_series.py` | CR-9 / REQ-14: the 'Output and cache reads' graph data. analytics.usage_overview(scope, base, now)["series"]["io"] is a |
 | `tests/test_auth_reset.py` | defines test_cli_env_modes, test_ready_per_mode, test_status_parses_cli, test_engine_uses_subscription_env, test_reset_erases_app_data_but_not_projects |
-| `tests/test_card_text_cr13.py` | ---- check 1: one plain sentence about THIS command ------------------------------------------------------------ |
-| `tests/test_card_text_cr13_review.py` | CR-13 review: no false "low"/"medium" for dangerous commands (false comfort is worse than vague text). |
 | `tests/test_card_ui_cr13.py` | CR-13 (window): the approval card shows the full command (never cut) and offers a copy button. |
 | `tests/test_checkpoints.py` | undo: everything is back, including the work that had not been saved |
-| `tests/test_core.py` | defines decide, test_policy_reading_always_allowed, test_policy_docs_allowed_code_needs_plan, test_policy_shell, test_policy_special_tools, test_project_create_and_inside … |
+| `tests/test_core.py` | ------------------------------------------------------------------------------- policy |
 | `tests/test_cr10_gaps.py` | ---- the sweep after every path of run() --------------------------------------------------------------------- |
 | `tests/test_cr10_guard.py` | CR-10 part 2: an agent's own shell command that runs pytest/unittest is refused and points to run_tests. |
 | `tests/test_cr10_jobs.py` | CR-10: no test process (pytest, its workers, grandchildren) is left running after a test run times out or ends, |
@@ -151,9 +167,8 @@
 | `tests/test_l58.py` | L58: one folder whose name is not a project id (capitals, spaces) emptied the whole app: no projects, no setup |
 | `tests/test_l59.py` | L59: opening a project with a long chat was slow (2 s on the owner's PC): the whole history was sent and |
 | `tests/test_l64.py` | L64: once an iteration passes its full test run and is saved, its results replace the older ones. |
-| `tests/test_l65.py` |  |
 | `tests/test_l67.py` | L67: "JSON message exceeded maximum buffer size of 1048576 bytes" stopped a new project (the team read a big |
-| `tests/test_l68_l69.py` | L69: the plan comes before the diagram, and the user decides whether the diagrammer starts. |
+| `tests/test_l68_l69.py` | L69: the plan comes before the diagram. V2-11: once it is approved, the overview is drawn without another card. |
 | `tests/test_l70.py` | L70: the whole-codebase clean-up comes after every code change of a version, just before the GitHub push. |
 | `tests/test_l71_drafts.py` |  |
 | `tests/test_l72_ideas.py` | REQ-30 (L72, CR-3): improvement ideas after each iteration. Written BEFORE the code (app/ideas.py, |
@@ -170,20 +185,12 @@
 | `tests/test_req11_work_moves.py` | REQ-11 (Work keeps moving): 3 minutes quiet -> a "still working" line; 5 minutes -> wake Fred, then restart the |
 | `tests/test_req19_delivery.py` | REQ-19 (Delivery): installer script (Start menu, icon, optional desktop shortcut, uninstaller, no admin), GitHub |
 | `tests/test_req4_prior_art.py` | REQ-4 (Prior-art check): the Scout's findings become a card and reports/PRIOR_ART.md with links. (The web search |
-| `tests/test_sandbox.py` | REQ-22: the team's commands run inside a Windows AppContainer (the "sandbox"). Written BEFORE the code |
-| `tests/test_sandbox_engine.py` |  |
-| `tests/test_sandbox_setting.py` | REQ-22: the setting that turns the sandbox on or off. Written BEFORE the code. |
-| `tests/test_sandbox_shell_cr4.py` | ------------------------------------------------------------------ 1. which Git Bash the engine could use |
-| `tests/test_scorecard.py` | the key itself never appears in what is saved or shown |
-| `tests/test_sec_cr13_explain.py` | CR-13 security review: F-13..F-18 (nested commands, git config, hidden heredocs, short -enc, phone card, speed). |
+| `tests/test_scorecard.py` |  |
 | `tests/test_sec_diagram.py` | H-5: a diagram page (written by the AI) must not run with the app's own power: no access to the app token or |
 | `tests/test_sec_git.py` | M-2: the app's git calls must not run programs hidden in the project's .git, and a push must go only to the |
 | `tests/test_sec_installer_folder.py` | defines fake_env, test_startup_and_start_menu_refused, test_ordinary_folder_accepted |
 | `tests/test_sec_instance_port.py` | defines FakeBridge, test_idle_client_does_not_block_show_window |
-| `tests/test_sec_phone_temp.py` | M-5: a phone approval card shows what is being approved. M-4: Claude's engine and the test / Launch programs |
-| `tests/test_sec_read.py` | H-4: reading never asks, but it must not reach the app's secrets or the Claude sign-in; the web screenshot |
-| `tests/test_sec_sandbox_notice.py` | H-3: when the engine runs outside the sandbox, the app exposes a permanent, plain-language notice (not only a |
-| `tests/test_sec_screenshot.py` | H-1: take_screenshot(kind="window") starts a program. It must not go through a shell (so 'calc & del x' cannot |
+| `tests/test_sec_phone_temp.py` | M-5: a phone approval card shows what is being approved. (M-4 went with the sandbox in 2.0.) |
 | `tests/test_sec_state.py` | M-1: "the plan is approved" and the saved Launch command must not be believed just because a file inside the |
 | `tests/test_sec_tests_cmd.py` | H-2: run_tests / commit_iteration run only a plain test runner (python -m pytest, pytest, npm test ...), and |
 | `tests/test_server.py` | projects cannot be created before setup is finished |
@@ -198,6 +205,9 @@
 | `tests/test_ui_tokens_a.py` | Runs the browser check of the cache-reads column and the compact-earlier setting (tests/ui_tokens_a.py, CR-7 |
 | `tests/test_ui_usage_io.py` | Runs the browser check of the 'Output and cache reads' graph (tests/ui_usage_io.py, CR-9 / REQ-14) under pytest. |
 | `tests/test_ui_usage_project_tab.py` | Runs the browser check of the Usage window's By project tab (tests/ui_usage_project_tab.py) under pytest. |
+| `tests/test_ui_v2_council.py` | Runs the browser check of the council (tests/ui_v2_council.py, 2.0 iteration 6) under pytest. |
+| `tests/test_ui_v2_proof.py` | Runs the browser check of the proof cards (tests/ui_v2_proof.py, V2-3 and V2-4) under pytest. |
+| `tests/test_ui_v2_window.py` | Runs the browser check of the window (tests/ui_v2_window.py, 2.0 iteration 4) under pytest. |
 | `tests/test_usage_tabs.py` | ------------------------------------------------------------------ plan limits |
 | `tests/test_v04.py` | ------------------------------------------------------------------------------- a stand-in brain (OpenAI-compatible) |
 | `tests/test_v06.py` | 0.6.0: Mat the lead architect, projects from an existing folder, hide/delete projects, idle state. |
@@ -208,6 +218,14 @@
 | `tests/test_v100.py` | ------------------------------------------------------------------------------- L7 |
 | `tests/test_v11.py` | ------------------------------------------------------------------ (54) Gemini list |
 | `tests/test_v14.py` |  |
+| `tests/test_v2_care.py` | ---- V2-9 |
+| `tests/test_v2_council.py` | V2 iteration 6: the council with Claude and Gemini, its moments, and judging real pictures (V2-7). |
+| `tests/test_v2_identity.py` | V2-12: the 2.0 preview installs and runs beside 1.x without touching it. |
+| `tests/test_v2_proof.py` | ---- V2-3: the hard part first ----------------------------------------------------------------------------------- |
+| `tests/test_v2_rules.py` | V2-6: what the team may do alone and what asks first, decided by Claude's engine with app/rules.py. |
+| `tests/test_v2_saved_cards.py` | V2-6: an approval card left open when the app closes can be answered after the restart. |
+| `tests/test_v2_usage.py` | The engine reports one token total per turn, workers included; each role gets its own share (2.0, iteration 2). |
+| `tests/test_v2_window.py` | V2 iteration 4: Mermaid diagrams, one status everywhere, what is still running, and the lead's share. |
 | `tests/test_voice_usage.py` | ------------------------------------------------------------------------------- end word |
 | `tests/test_window_lifecycle.py` | ------------------------------------------------------------------ Bridge.show |
 | `tests/test_window_trial.py` | CR-8 step 1 trial (Windows only, real window): destroy the window, WebView2 processes go away, reopen 5 times. |
@@ -239,10 +257,13 @@
 | `tests/ui_v111.py` | Browser test of 0.11.1: broken project fixable from the list (66), reload in the ⋯ menu, plan usage rows (61/62), |
 | `tests/ui_v112.py` | Browser test of 0.11.2: real plan figures from Claude (69), Launch for an existing folder with a start-file |
 | `tests/ui_v11_usage.py` | Browser test of usage in Lite: refresh button + 2-minute auto refresh, one plain sentence. |
-| `tests/ui_v130.py` | Browser test of 0.13.0: Archify diagrams in a Diagrams tab (Simple mode too), Open and What changed, Ask Fred box; |
 | `tests/ui_v140.py` | Browser test of AI Team Lite 1.4.0 (L39): the window stays usable on half and on a quarter of the screen: no |
 | `tests/ui_v162.py` | L60 |
+| `tests/ui_v2_council.py` |  |
+| `tests/ui_v2_proof.py` | Browser check of V2-3 and V2-4: the hard-part card with the real picture, and the proofs in the Requirements tab. |
+| `tests/ui_v2_window.py` | the same words in three places, in every situation |
 | `tests/ui_voice_usage.py` | Browser test of talking (simulated microphone), the usage meter/tracker and the voice settings. |
 | `tools/sandbox_probe.py` | ------------------------------------------------------------------ where the tools are (no side effects) |
 | `tools/window_trial.py` | CR-8 step 1 trial (Windows only): can the app's window be destroyed and rebuilt with webview.start called again? |
+| `V2_PLAN.md` | AI Team Lite 2: requirements and plan |
 | `WORKLIST-PRIVATE.md` | AI Team Lite: private work list (never published) |

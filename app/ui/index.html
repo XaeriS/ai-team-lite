@@ -122,12 +122,19 @@
   <p id="brkMsg" class="hint" style="color:var(--bad);min-height:16px;margin:6px 0 0"></p>
 </form></dialog>
 
+<dialog id="careDlg" style="max-width:620px"><form method="dialog">
+  <div class="row"><h3 style="margin:0" id="careTitle">Project</h3><span class="sp"></span><button type="submit">Close</button></div>
+  <div id="careBody"></div>
+  <p id="careMsg" class="hint" style="color:var(--bad);min-height:16px;margin:6px 0 0"></p>
+</form></dialog>
+
 <dialog id="projDlg"><form method="dialog">
   <div class="row"><h3 style="margin:0" id="projDlgTitle">Project</h3><span class="sp"></span><button type="submit">Close</button></div>
   <p class="hint" id="projDlgInfo"></p>
   <div class="row" style="flex-wrap:wrap"><button type="button" id="hideBtn"></button><span class="hint" id="hideHint"></span></div>
   <div class="row" id="startRow" style="flex-wrap:wrap;margin-top:8px" hidden><button type="button" id="startBtn">▶ Choose how it starts</button><span class="hint" id="startHint"></span></div>
   <div class="row" style="flex-wrap:wrap;margin-top:8px"><button type="button" id="reloadBtn">🔄 Reload from its folder</button><span class="hint">Fred re-reads the folder (documents, code, history) and catches up. Nothing is deleted.</span></div>
+  <div class="row" style="flex-wrap:wrap;margin-top:8px"><button type="button" id="careBtn">🩺 Check and back up</button><span class="hint">Does it start, and is there a copy on GitHub?</span></div>
   <div class="danger-zone">
     <b style="color:var(--bad)">Delete</b>
     <div id="removeWrap" style="margin:8px 0"><button type="button" id="removeBtn">Remove from AI Team Lite, keep my files</button>
@@ -188,10 +195,18 @@
     <p class="hint" style="margin:10px 0 0">Connections, sharing and updates are in the <b>Setup &amp; connections</b> tab.</p>
   </div>
   <div data-sp="brains" hidden>
-    <p class="hint" style="margin:0 0 8px">Fred and the team always work with Claude, which picks the right model for each step. For big decisions Fred can ask a <b>council</b>: extra AI brains give their own answer, review each other anonymously, and Fred decides as chairman. Add one or two free brains here to use it.</p>
-    <h4 style="margin:12px 0 2px">Council brains</h4>
+    <p class="hint" style="margin:0 0 8px">The team always works with Claude. At the big moments a <b>council</b> of several models gives its view: each answers on its own, they review each other without knowing who wrote what, and Fred decides as chairman. For a real result they look at the pictures and vote.</p>
+    <label class="row" style="margin:6px 0"><input type="checkbox" id="setCouncilAuto" style="width:auto"> Ask the council by itself: for the architecture, the hardest part, results with pictures, and when the same thing keeps failing</label>
+    <h4 style="margin:12px 0 2px">Claude members</h4>
+    <div class="row" style="flex-wrap:wrap;gap:14px" id="setCouncilClaude"><label class="row" style="gap:6px;width:auto"><input type="checkbox" value="opus" style="width:auto"> Opus, the architect</label><label class="row" style="gap:6px;width:auto"><input type="checkbox" value="sonnet" style="width:auto"> Sonnet, the builder</label><label class="row" style="gap:6px;width:auto"><input type="checkbox" value="haiku" style="width:auto"> Haiku, the user's voice</label></div>
+    <p class="hint" style="margin:2px 0 8px">They use the same sign-in as the team.</p>
+    <label class="row" style="margin:6px 0;gap:8px">Most it may cost per question (US dollars, at API prices)<input type="number" id="setCouncilCap" min="0.05" max="50" step="0.05" style="width:90px"></label>
+    <p class="hint" style="margin:0 0 8px">Above this, the most expensive members are left out.</p>
+    <h4 style="margin:12px 0 2px">Other models</h4>
+    <label class="row" style="margin:6px 0"><input type="checkbox" id="setGeminiPics" style="width:auto"> Let Gemini look at the pictures and files of my projects too</label>
+    <p class="hint" style="margin:0 0 8px">Off: Gemini only gets questions in words. On Google's free tier, what is sent may be used to improve Google's products.</p>
     <div id="brainList"></div>
-    <details id="brainAdd" style="margin:10px 0" open><summary style="cursor:pointer"><b>+ Add a brain</b></summary>
+    <details id="brainAdd" style="margin:10px 0" open><summary style="cursor:pointer"><b>+ Add a model</b></summary>
       <div class="setgrid" style="margin-top:8px">
         <label>Provider<select id="bProv"></select></label>
         <label id="bKeyWrap">API key<input type="password" id="bKey" placeholder="paste the key" autocomplete="off"></label>
@@ -203,7 +218,7 @@
       <div id="bModelList" class="modellist"></div>
       <div class="row" style="margin-top:8px"><button type="button" class="primary" id="bAddBtn">Add and test</button><span id="bMsg" class="hint"></span></div>
     </details>
-    <p class="hint" style="margin-top:12px">Adding, switching off or removing a brain is saved immediately.</p>
+    <p class="hint" style="margin-top:12px">Adding, switching off or removing a model is saved immediately.</p>
   </div>
   <div data-sp="setup" hidden>
     <p class="hint" style="margin-top:0">Everything AI Team Lite is connected to. You can reconnect or erase each link here. This is also where the first-time setup with Fred lives.</p>

@@ -39,7 +39,7 @@ async function renderPipe() {
       ${p.launch ? '<button type="button" class="primary" data-launch>▶ Launch</button>' : ''}</div>
     ${p.iterations.map(it => `<div class="pipe-it"><div class="itnum ${it.status === 'done' ? 'done' : it.status === 'building' ? 'building' : ''}">${it.status === 'done' ? '✓' : it.n}</div>
       <div><b>${esc(it.name)}</b>${it.requirements.length ? ` <span class="hint">· ${esc(it.requirements.join(', '))}</span>` : ''}${it.who.length ? `<div class="hint">${it.who.map(w => esc(w.name + (w.task ? ': ' + w.task : ''))).join(' · ')}</div>` : ''}</div>
-      <div>${pill(it.status)}${it.commit ? ` <code class="hint">${esc(it.commit)}</code>` : ''}</div>
+      <div>${pill(it.status)}${it.commit ? ` <code class="hint">${esc(it.commit)}</code>` : ''}${it.status === 'done' && it.requirements.length ? `<div class="hint">${it.proven.length} of ${it.requirements.length} proven for real</div>` : ''}${leadNote(it)}</div>
       <div>${it.status === 'done' || it.n === p.iterations[p.iterations.length - 1].n ? '' : `<select data-after="${it.n}" title="What happens when this iteration is finished"><option value="continue" ${it.after !== 'pause' ? 'selected' : ''}>then continue</option><option value="pause" ${it.after === 'pause' ? 'selected' : ''}>then pause for me</option></select>`}</div>
       <div>${it.status === 'waiting for release' ? `<button type="button" class="primary" data-release="${it.n}">Release</button>` : it.status === 'waiting for your answer' ? '<a href="#" data-open>Answer</a>' : ''}</div></div>`).join('')}</div>`).join('')
     : '<p class="empty">No plans yet. Approved plans and their iterations appear here.</p>';
@@ -192,11 +192,11 @@ async function renderBrains() {
       <label class="row" style="gap:6px"><input type="checkbox" data-en ${b.enabled ? 'checked' : ''} style="width:auto"> <b>${esc(b.label)}</b></label>
       <span class="pill">${esc(b.badge)}</span>${!b.has_key ? '<span class="pill bad">no key</span>' : ''}${b.out_of_quota ? '<span class="pill warn">out of quota</span>' : ''}
       <span class="sp"></span><button type="button" data-test>Test</button><button type="button" class="danger" data-rm>Remove</button>
-      <span class="hint" data-msg style="width:100%"></span></div>`).join('') : '<p class="hint">No council brains yet: Fred decides on his own.</p>';
+      <span class="hint" data-msg style="width:100%"></span></div>`).join('') : '<p class="hint">No other models yet: the council is Claude only.</p>';
   $('brainList').querySelectorAll('.brainrow').forEach(row => {
     const id = row.dataset.id;
     row.querySelector('[data-en]').onchange = e => api('/api/brains/toggle', {id, enabled: e.target.checked}).then(renderBrains);
-    row.querySelector('[data-rm]').onclick = () => confirm('Remove this brain from the council?') && api('/api/brains/remove', {id}).then(renderBrains);
+    row.querySelector('[data-rm]').onclick = () => confirm('Remove this model from the council?') && api('/api/brains/remove', {id}).then(renderBrains);
     row.querySelector('[data-test]').onclick = async () => { const m = row.querySelector('[data-msg]'); m.textContent = 'Testing…'; try { const r = await api('/api/brains/test', {id}); m.textContent = (r.ok ? '✓ ' : '✗ ') + r.message; } catch (e) { m.textContent = e.message; } };
   });
   const keepProv = $('bProv').value, keepMsg = $('bMsg').innerHTML;
@@ -345,6 +345,41 @@ $('startBtn').onclick = () => { $('projDlg').close(); chooseStart(cur, view.proj
 $('reloadBtn').onclick = async () => {
   const r = await projAction('reload', {}); if (r) { $('projDlg').close(); alertBox('Fred is re-reading the project folder.', true); await refreshView(); loadState(); }
 };
+/* V2-9, V2-10: what needs attention in a project: its Python environment and its copy on GitHub */
+let CARE = null;
+async function openCare(slug, name) {
+  CARE = {slug, name}; $('careTitle').textContent = name; $('careMsg').textContent = ''; $('careBody').innerHTML = '<p class="hint">Checking…</p>';
+  if (!$('careDlg').open) $('careDlg').showModal();
+  let d; try { d = await api(`/api/projects/${slug}/care`); } catch (e) { $('careBody').innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
+  if (CARE.slug !== slug) return;
+  const env = d.items.find(i => i.kind === 'env'), b = d.backup, n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  const what = [b.files ? n(b.files, 'changed file') : '', b.commits ? n(b.commits, 'saved step') : ''].filter(Boolean).join(' and ');
+  const days = b.oldest ? Math.floor((Date.now() / 1000 - b.oldest) / 86400) : 0;
+  const where = b.repo ? `<b>${esc(b.repo)}</b>${b.private === false ? ' <span class="leadhigh">(PUBLIC: everyone can read what you send)</span>' : b.private ? ' (private)' : ''}` : '';
+  let copy;
+  if (!b.copy) copy = `<p>This project is only on this PC. If the disk breaks, it is gone.</p>` + (b.github
+    ? `<div class="row" style="gap:6px;flex-wrap:wrap"><input type="text" id="careRepo" value="${esc(b.suggested)}" maxlength="90" aria-label="Name of the new repository" style="flex:1;min-width:180px"><button type="button" class="primary" id="careSave">Make a private copy on GitHub</button></div><p class="hint">Makes a new private repository with this name in your GitHub account: only you can see it.</p>`
+    : `<button type="button" class="primary" id="careConnect">Connect GitHub with Fred</button><p class="hint">GitHub keeps a free, private copy of your projects.</p>`);
+  else if (!b.clone) copy = `<p>Its folder is connected to a Git server other than GitHub${what ? `, and ${what} are only on this PC` : ''}. Save it with the tool you use for that server.</p>`;
+  else if (!what) copy = `<p>✓ Everything is saved in ${where}.</p>`;
+  else copy = `<p>${what} only on this PC${days ? `, the oldest from ${n(days, 'day')} ago` : ''}. The copy is in ${where}.</p>` + (b.github
+    ? (b.can_push === false ? `<p class="hint">Your GitHub key may not write to this repository.</p>` : `<button type="button" class="primary" id="careSave">Save it to GitHub now</button><p class="hint">Goes to a separate branch called ai-team-backup. Nothing is published and your files stay as they are.</p>`)
+    : `<button type="button" class="primary" id="careConnect">Connect GitHub with Fred</button>`);
+  $('careBody').innerHTML = `<h4>Starting the project</h4>` + (env
+      ? `<p>${esc(env.text)}</p><button type="button" class="primary" id="careRepair">Repair</button><p class="hint">Uses a Python kept apart from AI Team Lite, so this does not come back. If the packages must be installed again, they are downloaded; that can take a few minutes.</p>`
+      : `<p>✓ Its Python environment works.</p>`)
+    + `<h4>Backup</h4>${copy}<label class="row" style="margin-top:8px;font-size:12.5px"><input type="checkbox" id="careMute" style="width:auto" ${b.muted ? 'checked' : ''}> Do not remind me about backups of this project</label>`;
+  const run = async (action, body, done) => {
+    $('careMsg').textContent = '';
+    try { await api(`/api/projects/${slug}/${action}`, body); if (done) { $('careDlg').close(); alertBox(done, true); open(slug); } else loadState(); }
+    catch (e) { $('careMsg').textContent = e.message; }
+  };
+  if ($('careRepair')) $('careRepair').onclick = () => run('repair', {}, 'Repairing. The result appears in the chat of the project.');
+  if ($('careSave')) $('careSave').onclick = () => run('backup', {name: $('careRepo')?.value.trim() || ''}, 'Saving to GitHub. The result appears in the chat of the project.');
+  if ($('careConnect')) $('careConnect').onclick = async () => { $('careDlg').close(); await open('setup'); $('input').value = 'Please help me connect GitHub, so my projects have a backup.'; $('input').focus(); };
+  $('careMute').onchange = e => run('backup-mute', {muted: e.target.checked});
+}
+$('careBtn').onclick = () => { $('projDlg').close(); openCare(cur, view.project.name); };
 let BRK = null;
 function openBroken(b) {
   BRK = b; $('brkTitle').textContent = `“${b.name}” can't be opened`; $('brkMsg').textContent = '';
@@ -354,7 +389,7 @@ function openBroken(b) {
 }
 async function brokenReload(folder) {
   $('brkMsg').textContent = '';
-  try { const p = await api(`/api/broken/${BRK.slug}/reload`, folder ? {folder} : {}); $('brokenDlg').close(); await loadState(); open(p.slug); alertBox('Reloaded: Fred is re-reading the folder.', true); }
+  try { const p = await api(`/api/broken/${BRK.slug}/reload`, folder ? {folder} : {}); $('brokenDlg').close(); await loadState(); open(p.slug); alertBox(p.moved ? 'Found it: the project continues in its new folder.' : 'Reloaded: Fred is re-reading the folder.', true); }
   catch (e) { $('brkMsg').textContent = e.message; }
 }
 $('brkReload').onclick = () => brokenReload('');
@@ -378,6 +413,8 @@ $('settingsBtn').onclick = () => {
   $('setName').value = S.settings.user_name || ''; $('setInstallerDir').value = S.settings.installer_dir || '';   // CR-6
   $('setSpell').checked = !!S.settings.spell_check;   // L38
   $('setScoreOnline').checked = S.settings.scorecard_online !== false;   // L49
+  $('setCouncilAuto').checked = S.settings.council_auto !== false; $('setCouncilCap').value = S.settings.council_cap; $('setGeminiPics').checked = !!S.settings.council_gemini_pictures;   // V2-7
+  $('setCouncilClaude').querySelectorAll('input').forEach(x => { x.checked = (S.settings.council_claude || []).includes(x.value); });
   $('setSpellLangs').innerHTML = Object.entries(S.settings.spell_all || {}).map(([k, n]) =>
     `<label class="hint"><input type="checkbox" value="${k}" ${(S.settings.spell_languages || []).includes(k) ? 'checked' : ''}> ${esc(n)}</label>`).join('');
   renderLessons();
@@ -393,6 +430,7 @@ $('setSave').onclick = async e => {
   const body = {approval_mode: $('setMode').value, max_parallel: parseInt($('setPar').value), full_test_timeout_min: parseInt($('setTestMin').value), iteration_pause: $('setIterPause').checked,
     pipeline_auto: $('setPipeAuto').checked, close_to_tray: $('setTray').checked, flash_taskbar: $('setFlash').checked, compact_earlier: $('setCompact').checked, user_name: $('setName').value.trim(), installer_dir: $('setInstallerDir').value.trim(),
     scorecard_online: $('setScoreOnline').checked,
+    council_auto: $('setCouncilAuto').checked, council_cap: parseFloat($('setCouncilCap').value), council_gemini_pictures: $('setGeminiPics').checked, council_claude: [...$('setCouncilClaude').querySelectorAll('input:checked')].map(x => x.value),
     spell_check: $('setSpell').checked, spell_languages: [...$('setSpellLangs').querySelectorAll('input:checked')].map(x => x.value)};
   try { await api('/api/settings', body); $('setDlg').close(); await loadState(); renderSide(); checkSpelling(); } catch (err) { alertBox(err.message); }
 };

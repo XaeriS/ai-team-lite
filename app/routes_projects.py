@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 import threading
 
-from . import (checkpoints, engine as engine_mod, features, github, iterations, projects, secrets_store, settings,
+from . import (care, checkpoints, engine as engine_mod, features, github, iterations, projects, secrets_store, settings,
                tools, updates, voice, winhelpers)
 from .server_common import ADOPTED_KICKOFF, EXISTING_KICKOFF, NO_ROUTE, PROJECT_KICKOFF, _scan_text
 
@@ -90,6 +90,9 @@ def post_projects(self, app, path: str, body: dict):
                 return self._json({"ok": True, **info})
         elif info["choices"]:
             return self._json({"needs_choice": True, **info})
+        problem = next((i for i in care.look(slug) if i["kind"] == "env" and i["state"] != "app"), None)
+        if problem:   # V2-9: say what is wrong instead of a black window that closes
+            return self._error(409, problem["text"] + " Click the ⚠ line under the project's name to repair it.")
         try:
             pid = winhelpers.launch_checked(info["command"], projects.project_dir(slug))
         except Exception as e:  # noqa: BLE001

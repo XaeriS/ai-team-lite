@@ -300,8 +300,8 @@ Section "Uninstall"
   DeleteRegKey HKCU "${UNINSTKEY}"
   DeleteRegKey HKCU "Software\${REGKEY}"
   ${If} $ResetFlag == "1"
-    MessageBox MB_OK "AI Team Lite was removed, along with its settings, saved keys and sign-in. Your project folders were kept." /SD IDOK
+    MessageBox MB_OK "AI Team Lite was removed, along with its settings, saved keys and sign-in. Your project folders, and the Python they use, were kept." /SD IDOK
   ${Else}
-    MessageBox MB_OK "AI Team Lite was removed. Your settings and saved keys were kept, so reinstalling picks up where you left off. Your project folders were kept." /SD IDOK
+    MessageBox MB_OK "AI Team Lite was removed. Your settings and saved keys were kept, so reinstalling picks up where you left off. Your project folders, and the Python they use, were kept." /SD IDOK
   ${EndIf}
 SectionEnd

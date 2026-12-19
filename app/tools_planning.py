@@ -9,7 +9,7 @@ import uuid
 
 from claude_agent_sdk import tool
 
-from . import brains, challenge, council, diagrams, ideas as ideas_mod, iterations, projects, proof, settings, tracking, usage
+from . import challenge, council, diagrams, ideas as ideas_mod, iterations, projects, proof, settings, tracking
 
 if TYPE_CHECKING:
     from .session import Session
@@ -49,7 +49,7 @@ def make(session: "Session") -> dict:
         wait = proof.blocked(slug)   # V2-3: the hard part comes before the architecture
         if wait:
             return text(wait, True)
-        projects.update(slug, phase="architecture", architecture_approved=False, plan_approved=False)
+        projects.update(slug, phase="architecture", architecture_approved=False, plan_approved=False, architecture_started=time.time())
         session.hub.publish(slug, {"type": "handoff", "from": "Fred", "to": "Mat", "summary": summary})
         session.hub.publish(slug, {"type": "project_list", "transient": True})
         hard = f"\nThe hard part: {proof.hard_part_note(slug)} (reports/HARD_PART.md)." if proof.hard_part(slug) else ""
@@ -67,6 +67,9 @@ def make(session: "Session") -> dict:
             decisions = normalize_decisions(args.get("decisions"))
         except ValueError as e:
             return text(f"{e} Call request_architecture_approval again.", True)
+        wait = council.undecided(slug, "architecture", (projects.load(slug) or {}).get("architecture_started") or 0)   # V2-7
+        if wait:
+            return text(wait, True)
         objections = normalize_objections(args.get("objections"))
         doc = str(args.get("architecture_markdown", "")).rstrip().split("\n## Decisions\n")[0].rstrip()
         doc = (doc or "# Architecture") + "\n\n## Decisions\n" + decisions_markdown(decisions) + "\n"
@@ -151,16 +154,7 @@ def make(session: "Session") -> dict:
             pauses = [str(it["n"]) for it in proposed if it["status"] != "done" and it.get("after") == "pause"]
             draw = ""
             if diagram_hint("architecture") and not any(d.get("topic") == "architecture" for d in diagrams.items(slug)):
-                pick = await session.ask_user("choice", {   # L69: the user decides whether the diagrammer starts now
-                    "title": "Draw the overview diagram before building starts?",
-                    "options": ["Draw it", "Skip"],
-                    "hints": ["The diagrammer draws how the app will work (a few minutes, some of your Claude plan).",
-                              "Go straight to building; the first iteration that adds parts draws it, or ask any time "
-                              "from the Diagrams tab."]})
-                if interrupted(pick):
-                    return interrupted(pick)
-                if str(pick.get("value") or "").lower().startswith("draw"):
-                    draw = " Before that:" + diagram_hint("architecture")
+                draw = " Before that:" + diagram_hint("architecture")   # V2-11: drawn without one more card
             return text(f"The user APPROVED the plan ({len([i for i in proposed if i['status'] != 'done'])} iterations). "
                         f"Start with iteration {first['n']} ({first['name']}): call start_iteration({first['n']}), then "
                         "build, test, and commit_iteration before moving on." + draw +
@@ -246,37 +240,6 @@ def make(session: "Session") -> dict:
         session.hub.publish(slug, {"type": "prior_art", "items": items, "recommendation": rec})
         return text(f"Recorded {len(items)} findings and shown to the user. Discuss what to reuse, then hand over to Mat.")
 
-    @tool("ask_council", "Ask the council about a big decision: several brains answer, review each other anonymously, "
-          "and you get all opinions and rankings back to write the final recommendation as chairman. Write your own "
-          "answer first (your_answer). scout_report: the Scout's findings if any.",
-          {"question": str, "context": str, "your_answer": str, "scout_report": str})
-    async def ask_council(args):
-        ms = council.members()
-        if not ms:
-            return text("No helper brain is switched on and reachable, so there is no council. Tell the user they can add "
-                        "brains in Settings > Brains (or use automatic detection), and decide yourself.")
-        q = str(args.get("question", ""))[:2000]
-        est = council.estimate(ms, len(str(args.get("context", ""))))
-        card_id = session.engine.new_id()
-        session.hub.publish(slug, {"type": "council", "id": card_id, "status": "working", "question": q,
-                                   "members": [brains.label(b) for b in ms], "estimate": est,
-                                   "warnings": council.privacy_warnings(ms)})
-        for b in ms:
-            session.set_role(brains.label(b), status="working", task="Council: " + q[:60], last="answering the council")
-
-        def record(who, u, extra):
-            usage.record_tokens(slug, "Council · " + who, u, model=extra.get("model", ""))
-
-        result = await session.run_blocking(lambda: council.run(q, str(args.get("context", "")),
-                                                                str(args.get("your_answer", "")), session.persona,
-                                                                str(args.get("scout_report", "")), record=record))
-        for b in ms:
-            session.set_role(brains.label(b), status="idle", task="", last="answered the council")
-        session.hub.update(slug, card_id, status="done", opinions=result["opinions"], reviews=result["reviews"],
-                           scores=result["scores"], ranked=result["ranked"], agreement=result["agreement"],
-                           failed=result["failed"])
-        return text(council.for_chairman(result))
-
     @tool("record_change_request", "After the plan was approved, record a change the user wants (CR-n) with its impact. "
           "The user approves or rejects it on a card. While the hard part is not proven, new features are parked: pass "
           "do_now_because only when it helps to prove the hard part, fixes something broken, or the user insists after you "
@@ -342,4 +305,4 @@ def make(session: "Session") -> dict:
                     "record_change_request (title, description, effort) so the user can approve it and the plan is revised. "
                     "The others were logged as No.")
 
-    return {"propose_ideas": propose_ideas, "handoff_to_architect": handoff_to_architect,"request_architecture_approval": request_architecture_approval, "return_to_fred": return_to_fred, "request_plan_approval": request_plan_approval, "record_problem": record_problem, "record_questions": record_questions, "record_challenge_review": record_challenge_review, "record_prior_art": record_prior_art, "ask_council": ask_council, "record_change_request": record_change_request}
+    return {"propose_ideas": propose_ideas, "handoff_to_architect": handoff_to_architect,"request_architecture_approval": request_architecture_approval, "return_to_fred": return_to_fred, "request_plan_approval": request_plan_approval, "record_problem": record_problem, "record_questions": record_questions, "record_challenge_review": record_challenge_review, "record_prior_art": record_prior_art, "record_change_request": record_change_request}

@@ -67,6 +67,33 @@ def _save_external(data: dict) -> None:
     _external_file().write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
+def _known_file() -> Path:
+    return paths.data_dir() / "known-projects.json"
+
+
+def known() -> dict[str, dict]:
+    """V2-10: every project that was ever in the list (slug -> name, path, created), so one whose folder disappears is
+    reported instead of silently missing."""
+    data = safefile.read_json(_known_file(), {})
+    return data if isinstance(data, dict) else {}
+
+
+def _remember(found: list[dict]) -> None:
+    with safefile.lock_for(_known_file()):
+        data = known()
+        new = {**data, **{p["slug"]: {"name": p.get("name", ""), "path": str(project_dir(p["slug"])), "created": p.get("created")}
+                          for p in found}}
+        if new != data:
+            safefile.write_json(_known_file(), new)
+
+
+def _forget_known(slug: str) -> None:
+    with safefile.lock_for(_known_file()):
+        data = known()
+        if data.pop(slug, None):
+            safefile.write_json(_known_file(), data)
+
+
 def _unique_slug(name: str, own: Path | None = None) -> str:
     """A free project id from a name. `own` is the folder being added: on Windows "VLC-Multiplayer" and
     "vlc-multiplayer" are the same folder, which must not count as taken (L58)."""
@@ -215,6 +242,7 @@ def delete(slug: str, mode: str) -> str:
         # The .aiteam folder (chat, plan, usage history) stays, so opening the folder again later brings it all back.
         reg.pop(slug)
         _save_external(reg)
+        _forget_known(slug)
         return (f"Removed from AI Team Lite. Your files in {folder} were kept; open that folder again with "
                 "\"Continue an existing folder\" to bring the project back with its history.")
     if mode == "all":
@@ -228,6 +256,7 @@ def delete(slug: str, mode: str) -> str:
             _save_external(reg)
         if folder.exists():
             raise ValueError(f"Some files could not be deleted (are they open?): {folder}")
+        _forget_known(slug)
         return f"Deleted {folder} and everything in it."
     raise ValueError("Unknown delete mode")
 
@@ -426,6 +455,10 @@ def broken() -> list[dict]:
                 reason = "Its AI Team Lite record is damaged."
         out.append({"slug": slug, "name": folder.name or slug, "path": str(folder), "reason": reason,
                     "folder_exists": folder.exists()})
+    for slug, k in known().items():   # V2-10: a project of the projects folder whose own folder disappeared
+        if slug not in external() and valid_slug(slug) and not Path(k["path"]).exists() and not project_dir(slug).exists():
+            out.append({"slug": slug, "name": k.get("name") or slug, "path": k["path"], "folder_exists": False,
+                        "reason": "Its folder was not found (moved, renamed, deleted, or on a drive that is not connected)."})
     ws = settings.workspace()
     for d in ws.iterdir() if ws.exists() else []:
         if d.name in external() or not valid_slug(d.name) or not (d / META / "project.json").exists():
@@ -438,6 +471,7 @@ def broken() -> list[dict]:
 
 def forget_broken(slug: str) -> None:
     """Remove a project that cannot be opened from AI Team Lite's list. Nothing on disk is touched."""
+    _forget_known(slug)
     reg = external()
     if slug in reg:
         reg.pop(slug)
@@ -446,6 +480,25 @@ def forget_broken(slug: str) -> None:
     f = settings.workspace() / slug / META / "project.json"
     if f.exists():  # damaged record inside the projects folder: set it aside so the folder is ignored
         f.replace(f.with_suffix(".damaged"))
+
+
+def moved_to(slug: str, folder: str) -> dict | None:
+    """V2-10: the user points to where a project's folder is now. The same project (same id, made at the same moment)
+    simply continues there, with its approvals and settings; None when that folder holds something else."""
+    if not folder or not any(b["slug"] == slug for b in broken()):
+        return None
+    target = Path(folder).expanduser().resolve()
+    was, rec = known().get(slug) or {}, safefile.read_json(target / META / "project.json")
+    if not (was.get("created") and isinstance(rec, dict) and rec.get("slug") == slug and rec.get("created") == was["created"]):
+        return None
+    reg = external()
+    reg.pop(slug, None)
+    if not (target.parent == settings.workspace().resolve() and target.name == slug):
+        reg[slug] = str(target)
+    _save_external(reg)
+    p = load(slug)
+    _remember([p])
+    return p
 
 
 def reload_broken(slug: str, folder: str = "") -> dict:
@@ -466,6 +519,7 @@ def reload_broken(slug: str, folder: str = "") -> dict:
     if slug in reg:
         reg.pop(slug)
         _save_external(reg)
+    _forget_known(slug)
     return create_from_folder(str(target))
 
 
@@ -501,6 +555,10 @@ def list_projects(include_hidden: bool = True) -> list[dict]:
             p = _load_quietly(slug)
             if p:
                 out.append(p)
+    try:
+        _remember(out)
+    except OSError as e:
+        log.warning("list of known projects not saved: %s", e)
     if not include_hidden:
         out = [p for p in out if not p.get("hidden")]
     return sorted(out, key=lambda p: -p.get("updated", 0))

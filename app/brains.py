@@ -6,6 +6,7 @@ their OpenAI-compatible chat API with the standard library (no extra packages).
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
 import time
@@ -19,7 +20,7 @@ PROVIDERS = {
     "gemini": {"name": "Google Gemini", "base": "https://generativelanguage.googleapis.com/v1beta/openai/",
                "key": "gemini_api_key", "key_url": "https://aistudio.google.com/apikey", "badge": "has a free tier",
                "privacy": "On Google's free tier, what you send may be used to improve Google's products. Do not "
-                          "send private or client data to this brain.",
+                          "send private or client data to this model.",
                "how": ["Open Google AI Studio and sign in with a Google account (free).",
                        "Click \"Get API key\" (or \"Create API key\"), then copy the key.",
                        "Paste it here and click \"Load the list of models\"."],
@@ -257,6 +258,10 @@ def base_url(provider: str) -> str:
     return PROVIDERS[provider]["base"]
 
 
+BUSY_PAUSES = (3, 8, 15)   # seconds between tries when the service is overloaded
+GEMINI_MEMBERS = ("gemini-pro-latest", "gemini-flash-latest")
+
+
 class BrainError(RuntimeError):
     pass
 
@@ -264,6 +269,16 @@ class BrainError(RuntimeError):
 # ---------------------------------------------------------------------------- configuration
 def all_brains() -> list[dict]:
     return list(settings.load().get("brains") or [])
+
+
+def add_gemini_once() -> None:
+    """V2-7: with a Gemini key, a Pro and a Flash model sit on the council. Done once, so removing them stays removed."""
+    if settings.load().get("gemini_added") or not secrets_store.has("gemini_api_key"):
+        return
+    if not any(b["provider"] == "gemini" for b in all_brains()):
+        for m in GEMINI_MEMBERS:
+            add("gemini", m)
+    settings.save({"gemini_added": True})
 
 
 def get(brain_id: str) -> dict | None:
@@ -367,7 +382,10 @@ def _http(method: str, url: str, key: str | None, body: dict | None = None, time
         raise BrainError("timed out") from None
 
 
-def chat(brain: dict, system: str, user: str, max_tokens: int = 4000, timeout: float = 120) -> tuple[str, dict]:
+def chat(brain: dict, system: str, user: str, max_tokens: int = 4000, timeout: float = 120,
+         pictures: list[tuple[str, bytes]] | None = None) -> tuple[str, dict]:
+    content = user if not pictures else [{"type": "image_url", "image_url": {
+        "url": f"data:{mime};base64,{base64.b64encode(data).decode()}"}} for mime, data in pictures] + [{"type": "text", "text": user}]
     p = PROVIDERS[brain["provider"]]
     key = _key(brain["provider"])
     if key_required(brain["provider"]) and not key:
@@ -383,13 +401,25 @@ def chat(brain: dict, system: str, user: str, max_tokens: int = 4000, timeout: f
                     tooling.ollama_start(wait=10)
             except Exception:  # noqa: BLE001
                 pass
-        data = _http("POST", base + "chat/completions", key, {
-            "model": brain["model"], "max_tokens": max_tokens, "temperature": 0.2,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}, timeout=timeout)
+        body = {"model": brain["model"], "max_tokens": max_tokens, "temperature": 0.2,
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}]}
+        end = time.time() + timeout   # for all tries together
+        for pause in (*BUSY_PAUSES, None):   # Google is often overloaded for a few seconds
+            try:
+                data = _http("POST", base + "chat/completions", key, body, timeout=max(1, end - time.time()))
+                break
+            except BrainError as e:
+                if pause is None or time.time() + pause + 5 > end or not re.search(r"HTTP (500|502|503|504)", str(e)):
+                    raise
+                time.sleep(pause)
     except BrainError as e:
         if "HTTP 429" in str(e):
             _mark_exhausted(brain["id"])
+            if brain["provider"] == "gemini" and "pro" in brain["model"]:
+                raise BrainError("out of quota for now (Pro models need a paid Google key)") from None
             raise BrainError(f"{label(brain)} is out of quota for now") from None
+        if re.search(r"HTTP (500|502|503|504)", str(e)):
+            raise BrainError(f"{p['name']} is too busy right now") from None
         raise
     text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
     u = data.get("usage") or {}
@@ -446,7 +476,8 @@ def test(brain: dict) -> tuple[bool, str]:
         return False, str(e)
 # ---------------------------------------------------------------------------- test-checked code delegation
 def summary() -> dict:
-    """The council's extra brains for Settings > Brains."""
+    """The council's extra brains for Settings > Council."""
+    add_gemini_once()
     out = [{**b, "label": label(b), "provider_name": PROVIDERS[b["provider"]]["name"],
             "badge": PROVIDERS[b["provider"]]["badge"], "tier": model_tier(b["provider"], b["model"]),
             "privacy": PROVIDERS[b["provider"]]["privacy"], "out_of_quota": exhausted_until(b["id"]) > time.time(),

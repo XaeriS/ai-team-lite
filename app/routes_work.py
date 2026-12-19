@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import threading
 
-from . import auth, brains, ideas, journal, packaging, projects, proof, safefile, secrets_store, tooling, usage, winhelpers
+from . import auth, brains, care, council, ideas, journal, packaging, projects, proof, safefile, secrets_store, tooling, usage, winhelpers
 from .server_common import ADOPTED_KICKOFF, EXISTING_KICKOFF, MAX_UPLOAD, NO_ROUTE, _ollama_get_and_add, _scan_text
 
 
@@ -119,6 +119,12 @@ def post_work(self, app, path: str, body: dict):
                 projects.forget_broken(slug)
                 app.hub.publish(slug, {"type": "project_list", "transient": True})
                 return self._json({"ok": True, "message": "Removed from AI Team Lite. Nothing on your disk was changed."})
+            p = projects.moved_to(slug, str(body.get("folder") or ""))
+            if p:   # V2-10: the same project, only its folder moved: nothing to read again
+                app.engine.forget(slug)
+                care.look(slug)
+                app.hub.publish(slug, {"type": "notice", "text": f"This project now continues in {projects.project_dir(slug)}."})
+                return self._json({**p, "moved": True})
             p = projects.reload_broken(slug, str(body.get("folder") or ""))
         except ValueError as e:
             return self._error(400, str(e))
@@ -127,6 +133,21 @@ def post_work(self, app, path: str, body: dict):
             .replace("{scan}", _scan_text(p.get("scan") or {})).replace("{diagram}", "")
         app.engine.send_message(p["slug"], kickoff, hidden=True)
         return self._json(p)
+    m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/(repair|backup|backup-mute)", path)   # V2-9, V2-10
+    if m:
+        slug, action = m.groups()
+        if not projects.load(slug) or slug == projects.SETUP_SLUG:
+            raise KeyError(slug)
+        try:
+            if action == "repair":
+                care.repair(app, slug)
+            elif action == "backup":
+                care.back_up(app, slug, str(body.get("name") or ""))
+            else:
+                care.mute(slug, bool(body.get("muted")))
+        except ValueError as e:
+            return self._error(409, str(e))
+        return self._json({"ok": True})
     m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/reload", path)
     if m:
         slug = m.group(1)
@@ -296,6 +317,7 @@ def _judge_proof(self, app, slug: str, body: dict):
     except ValueError as e:
         return self._error(400, str(e))
     app.hub.publish(slug, {"type": "docs_changed", "transient": True})
+    council.note_result(slug, key, rec["owner"]["verdict"] == "yes")
     if rec["owner"]["verdict"] == "no":
         note = rec["owner"]["note"] or "(no reason given: ask what is wrong)"
         app.engine.send_message(slug, f"[App] The user looked at the real proof of {key} ({rec['folder']}) and says it is NOT good "

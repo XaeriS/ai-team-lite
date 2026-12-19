@@ -9,7 +9,7 @@ import subprocess
 import threading
 import time
 
-from . import auth, engine as engine_mod, packaging, projects, secrets_store, settings, spelling, voice, winhelpers
+from . import auth, council, engine as engine_mod, packaging, projects, secrets_store, settings, spelling, voice, winhelpers
 from .server_common import NO_ROUTE
 
 
@@ -77,9 +77,16 @@ def post_settings(self, app, path: str, body: dict):
                 return self._error(400, "The time limit must be a whole number of minutes between 5 and 240.")
             changes["full_test_timeout_min"] = v
         for k in ("iteration_pause", "pipeline_auto", "close_to_tray", "scorecard_online", "flash_taskbar",
-                  "compact_earlier"):
+                  "compact_earlier", "council_auto", "council_gemini_pictures"):
             if isinstance(body.get(k), bool):
                 changes[k] = body[k]
+        if isinstance(body.get("council_claude"), list):   # V2-7
+            changes["council_claude"] = [x for x in council.CLAUDE_SEATS if x in body["council_claude"]]
+        if "council_cap" in body:
+            cap = body["council_cap"]
+            if isinstance(cap, bool) or not isinstance(cap, (int, float)) or not 0.05 <= cap <= 50:
+                return self._error(400, "The council's cost limit must be between 0.05 and 50 dollars.")
+            changes["council_cap"] = round(float(cap), 2)
         if isinstance(body.get("spell_check"), bool):   # L38
             changes["spell_check"] = body["spell_check"]
         if isinstance(body.get("spell_languages"), list):

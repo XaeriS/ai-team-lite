@@ -156,6 +156,7 @@ class BackgroundMixin:
                                                                 if u == info["card"]), key)
             if client is not None and hasattr(client, "stop_task"):
                 asyncio.get_running_loop().create_task(_quiet(client.stop_task(task_id)))
+            timeline.stop(self.slug, info["card"])   # or its time keeps counting in the Usage window
             self.hub.update(self.slug, info["card"], status="failed", background=False, summary="Stopped by you.")
             self.set_role(info["label"], status="idle", task="", last="stopped by you")
         self.background.clear()

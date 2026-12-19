@@ -7,12 +7,13 @@ from typing import TYPE_CHECKING
 
 from claude_agent_sdk import tool
 
-from . import iterations, projects, proof, tracking
+from . import council, iterations, projects, proof, tracking
 
 if TYPE_CHECKING:
     from .session import Session
 
 from .tools_common import interrupted, text
+from .tools_council import judge_result
 
 OUTCOMES = ("works", "partly", "fails")
 
@@ -110,6 +111,9 @@ def make(session: "Session") -> dict:
         rec = proof.write(slug, proof.HARD, files, runs, proof.as_list(args.get("inputs")), {
             "who": session.persona, "what_was_run": what, "result": result, "measures": measures,
             "meets": {"works": "yes", "partly": "partly", "fails": "no"}[outcome]})
+        judged = await judge_result(session, hp["what"], hp.get("check", ""), rec, proof.HARD, always=True)   # V2-7
+        if judged:
+            rec = proof.amend(slug, proof.HARD, rec["id"], council=judged) or rec
         answer = await session.ask_user("hardpart", {"title": hp["what"], "check": hp.get("check", ""), "outcome": outcome,
                                                      "alternatives": alternatives, "proof": rec})
         if interrupted(answer):
@@ -127,6 +131,8 @@ def make(session: "Session") -> dict:
         proof.save_hard_part(slug, status=status, rounds=rounds)
         session.hub.publish(slug, {"type": "docs_changed", "transient": True})
         said = f" The user's note: \"{note}\"." if note else ""
+        if judged:
+            said += f" The council's view: {council.verdict_text(judged)}"
         if status == "proven":
             waiting = [p["title"] for p in proof.parked(slug)]
             return text("The user saw the real result and said GO. The hard part is proven." + said +
@@ -195,10 +201,21 @@ def make(session: "Session") -> dict:
         rec = proof.write(slug, rid, files, runs, proof.as_list(args.get("inputs")), {
             "who": session._current_worker() or session.persona, "iteration": (it or {}).get("n"), "requirement_text": texts[rid],
             "what_was_run": what, "result": result, "meets": meets, "measures": proof.as_list(args.get("measures"))})
+        judged = await judge_result(session, texts[rid], "", rec, rid) if meets == "yes" else None   # V2-7
+        if judged:
+            meets = "yes" if judged["good"] else "partly"
+            rec = proof.amend(slug, rid, rec["id"], council=judged, meets=meets) or rec
+        fails = council.note_result(slug, rid, meets == "yes")
         session.hub.publish(slug, {"type": "proof", "requirement": rid, "text": texts[rid], "proof": rec})
         session.hub.publish(slug, {"type": "docs_changed", "transient": True})
+        if judged and not judged["good"]:
+            return text(f"Recorded in {rec['folder']}, but the council looked at the result and does not find it good enough, so {rid} is "
+                        f"NOT proven. {council.verdict_text(judged)}\nReport this to Fred word for word. He is the chairman: have it fixed "
+                        f"and proven again, or, if the council is wrong, call council_decision(id=\"{judged['id']}\", \"good enough\", reason). "
+                        + council.stuck(slug))
         if meets != "yes":
-            return text(f"Recorded in {rec['folder']}: {rid} is NOT met yet. Fix it, run it again and record the new proof.")
+            return text(f"Recorded in {rec['folder']}: {rid} is NOT met yet. Fix it, run it again and record the new proof."
+                        + (f" ({fails} times in a row now.) {council.stuck(slug)}" if fails > 1 else ""))
         return text(f"Recorded in {rec['folder']}: {rid} is proven for real. The user can open it.")
 
     return {"name_hard_part": name_hard_part, "show_hard_part_result": show_hard_part_result, "real_run": real_run,

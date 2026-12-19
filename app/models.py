@@ -32,6 +32,9 @@ DEFAULT_PRICES = {
     "claude-haiku-5-5": {"in": 0.10, "out": 0.50, "cache_read": 0.01, "cache_write": 0.125},
     "gemini:gemini-2.5-flash": {"in": 0.30, "out": 2.50, "cache_read": 0.0, "cache_write": 0.0},
     "gemini:gemini-2.5-flash-lite": {"in": 0.10, "out": 0.40, "cache_read": 0.0, "cache_write": 0.0},
+    # these names move to the newest model, so the price is a guess from the last one seen (2026-12-19), not a promise
+    "gemini:gemini-pro-latest": {"in": 2.0, "out": 12.0, "cache_read": 0.20, "cache_write": 0.0},
+    "gemini:gemini-flash-latest": {"in": 0.75, "out": 3.75, "cache_read": 0.075, "cache_write": 0.0},
     "ollama:*": {"in": 0.0, "out": 0.0, "cache_read": 0.0, "cache_write": 0.0},
 }
 

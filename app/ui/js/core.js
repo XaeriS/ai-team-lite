@@ -95,7 +95,8 @@ function renderPlist(ul) {
   S.projects.filter(p => showHidden || !p.hidden || p.slug === cur).forEach(p => {
     const li = document.createElement('li'); li.className = (p.slug === cur ? 'sel ' : '') + (p.hidden ? 'hid' : '');
     const sub = p.phase === 'execute' && p.progress && p.progress.building ? 'Iteration ' + p.progress.current + '/' + p.progress.total : phaseLabel(p.phase, liveState(p));
-    li.innerHTML = `<span class="nmw"><span class="nm">${esc(p.name)}${p.hidden ? ' (hidden)' : ''}</span><span class="sub">${esc(sub)}</span></span>${stateHtml(liveState(p))}`;
+    li.innerHTML = `<span class="nmw"><span class="nm">${esc(p.name)}${p.hidden ? ' (hidden)' : ''}</span><span class="sub">${esc(sub)}</span>${(p.care || []).length ? `<a href="#" class="careline" title="${esc(p.care.map(c => c.text).join('\n'))}">⚠ ${careLabel(p.care)}</a>` : ''}</span>${stateHtml(liveState(p))}`;
+    li.querySelector('.careline')?.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openCare(p.slug, p.name); });
     li.title = p.existing ? 'Started from an existing folder' : '';
     li.onclick = () => open(p.slug); ul.appendChild(li);
   });
@@ -106,6 +107,9 @@ function renderPlist(ul) {
   });
   $('hiddenBtn').hidden = !nHidden; $('hiddenBtn').textContent = showHidden ? `Hide hidden projects` : `Show hidden projects (${nHidden})`;
 }
+// V2-9, V2-10: the one line under a project's name that says something needs you
+const careLabel = list => { const env = list.find(c => c.kind === 'env');
+  return env ? (env.state === 'app' ? 'depends on the app · fix' : 'cannot start · repair') : list[0].text.startsWith('No copy') ? 'no backup · fix' : 'not backed up · fix'; };
 let showHidden = false, lsTimer = null;
 const softState = () => { clearTimeout(lsTimer); lsTimer = setTimeout(loadState, 300); };
 // CR-12: a long step (the full test run, up to the time limit in Settings) shows what is running and for how long
@@ -117,7 +121,8 @@ function longStepLine(step, nowSeconds) {
 function renderLongStep() {
   const el = $('longStep'); if (!el) return;
   const x = (S?.projects || []).find(y => y.slug === cur);
-  const step = (x && 'long_step' in x ? x.long_step : (view?.project?.slug === cur ? view.project.long_step : null)) || null;
+  const p = x && 'long_step' in x ? x : view?.project?.slug === cur ? view.project : {};
+  const step = p.step || p.long_step || null;
   const line = longStepLine(step, Date.now() / 1000);
   el.innerHTML = line ? `⏳ ${esc(line)}` : ''; el.hidden = !line;
 }
@@ -136,6 +141,8 @@ const liveState = p => {
 };
 const STATE_LABEL = {planning: 'Planning', developing: 'Developing', testing: 'Testing', reviewing: 'Reviewing', completed: 'Completed', working: 'Working', 'needs you': 'Needs you', paused: 'Paused', limit: 'Usage limit', waiting: 'Waiting', release: 'Waiting for release', idle: 'Idle'};
 const stateHtml = st => { st = st || 'idle'; return `<span class="state ${esc(st.split(' ')[0])}" title="${esc(st === 'idle' ? 'Nothing is in progress right now' : st === 'completed' ? 'All iterations are done' : st === 'needs you' ? 'Waiting for your answer in the chat' : STATE_LABEL[st])}">${esc(STATE_LABEL[st] || st)}</span>`; };
+// V2-2: how much of an iteration Fred wrote himself (he manages, so under 30 % is the target)
+const leadNote = it => it.lead_share == null ? '' : `<div class="hint ${it.lead_share > 0.3 ? 'leadhigh' : ''}" title="Fred manages the team; the workers should do the building.">Fred wrote ${Math.round(it.lead_share * 100)}%${it.lead_share > 0.3 ? ' (target: under 30%)' : ''}</div>`;
 const leadName = () => view?.project?.phase === 'architecture' ? 'Mat' : 'Fred';
 const iterLabel = (pr, phase) => pr && pr.total ? (phase === 'execute' && pr.building ? ` · iteration ${pr.current} of ${pr.total}` : ` · ${pr.done}/${pr.total} iterations done`) : '';
 // L60: after the last iteration the team may still be checking the new version (security review, fixes,

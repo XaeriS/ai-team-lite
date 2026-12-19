@@ -56,9 +56,9 @@ PLAN_KICKOFF = ("[App] You are Fred again. The user APPROVED the architecture (A
                 "that you are back, then propose the plan split into iterations with request_plan_approval, following "
                 "the architecture.")
 def diagrams_on() -> bool:
-    """The diagrammer exists only when Archify is installed and its skill is switched on (item 78)."""
-    from . import skills as _skills, tooling as _tooling
-    return _tooling.archify_ready() and bool(_skills.enabled().get("archify"))
+    """The diagrammer exists only when diagrams are switched on in Settings (item 78)."""
+    from . import diagrams as _diagrams, skills as _skills
+    return _diagrams.available() and bool(_skills.enabled().get("diagrams"))
 
 
 def diagram_hint(when: str) -> str:
@@ -69,7 +69,7 @@ def diagram_hint(when: str) -> str:
                 "'architecture', 6-12 plain-named parts) from ARCHITECTURE.md and any existing code, so the user can "
                 "see what will be built.")
     return (" If this iteration added or changed parts or connections, ask the diagrammer to update the 'architecture' "
-            "diagram (the app then shows what changed); skip it for small changes.")
+            "diagram (the app then says what changed); skip it for small changes.")
 
 
 BACK_KICKOFF = ("[App] You are Fred again. Mat handed the conversation back to you because: {reason}\n"

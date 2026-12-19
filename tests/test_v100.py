@@ -156,6 +156,7 @@ def test_progress_and_stop_background(isolated):
     assert _wait(lambda: seen["client"].stopped_tasks == ["a6775f4ddb68dc391"]), "the background worker is stopped too"
     card = next(e for e in hub.history(slug) if e["type"] == "agent")
     assert card["status"] == "failed" and card["summary"] == "Stopped by you."
+    assert not [k for k in timeline._open if k[0] == slug], "a stopped worker's time no longer counts"
     eng.shutdown()
 
 

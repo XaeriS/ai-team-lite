@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import subprocess
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -58,7 +60,6 @@ def create_repo(name: str, private: bool = True, description: str = "") -> dict:
 
 def repo_full_name(url: str) -> str:
     """'owner/repo' for an https or ssh address on exactly github.com (no password, no port), else ''."""
-    import re
     u = (url or "").strip()
     m = re.fullmatch(r"git@github\.com:(.+)", u, re.I)       # the short ssh form
     if m:
@@ -94,18 +95,20 @@ def list_issues(repo_full: str, since_number: int = 0) -> list[dict]:
     return out
 
 
-def _git(args: list[str], cwd: Path, extra_config: list[str] | None = None, timeout: int = 180) -> str:
+def _git(args: list[str], cwd: Path, extra_config: list[str] | None = None, timeout: int = 180,
+         env: dict | None = None, stdin: str | None = None, strip: bool = True) -> str:
     exe = paths.git_exe()
     if not exe:
         raise GitHubError("Git is not available.")
     cfg = list(paths.GIT_SAFE)
     for c in extra_config or []:
         cfg += ["-c", c]
-    r = subprocess.run([exe, *cfg, *args], cwd=cwd, capture_output=True, text=True, timeout=timeout, env=paths.git_env(),
+    r = subprocess.run([exe, *cfg, *args], cwd=cwd, capture_output=True, text=True, timeout=timeout,
+                       env={**paths.git_env(), **(env or {})}, encoding="utf-8", errors="replace", input=stdin or "",
                        creationflags=0x08000000 if paths.IS_WINDOWS else 0)
     if r.returncode != 0:
         raise GitHubError((r.stderr or r.stdout).strip()[-600:])
-    return r.stdout.strip()
+    return r.stdout.strip() if strip else r.stdout
 
 
 def _same_repo(a: str, b: str) -> bool:
@@ -149,6 +152,84 @@ def push(folder: Path, message: str, clone_url: str) -> str:
     basic = base64.b64encode(f"{login}:{token()}".encode()).decode()
     _git(["push", "-u", "origin", "HEAD:main"], folder, [f"http.extraHeader=Authorization: Basic {basic}"])
     return _git(["log", "-1", "--format=%h %s"], folder)
+
+
+# ---------------------------------------------------------------------------- V2-10: a copy of everything, also unfinished work
+BACKUP_BRANCH = "ai-team-backup"
+TOO_BIG = 95 * 1024 * 1024   # GitHub refuses files over 100 MB
+KEY_FILE = re.compile(r"(?i)(^|/)(\.env(\.(?!example|sample|template)[^/]*)?|id_(rsa|ed25519|ecdsa)|[^/]*\.(pem|pfx|p12|key|ppk)|"
+                      r"[^/]*(token|secret|credential|password)s?[^/]*\.(txt|json|ya?ml|ini|cfg|toml))$")
+
+
+def _changed(folder: Path) -> list[str]:
+    """Files that are not committed yet (Git's own ignore list applies)."""
+    out = _git(["status", "--porcelain=v1", "-z", "-uall", "--no-renames"], folder, strip=False)
+    return [x[3:] for x in out.split("\0") if len(x) > 3]
+
+
+def unsaved(folder: Path, since: float = 0) -> dict:
+    """{files, commits, oldest, any_work}: work that is on no server. `since`: when the last copy was made."""
+    if not (folder / ".git").exists():
+        files = [f for f in folder.iterdir() if f.name not in (".aiteam", ".gitignore", "reports")]
+        return {"files": len(files), "commits": 0, "oldest": None, "any_work": bool(files)}
+    times, changed = [], _changed(folder)
+    for name in changed:
+        try:
+            times.append((folder / name).stat().st_mtime)
+        except OSError:   # deleted: the last commit still has it
+            continue
+    files = [t for t in times if t > since]
+    try:
+        commits = [t for t in map(float, _git(["log", "--format=%ct", "HEAD", "--not", "--remotes"], folder).split()) if t > since]
+        head = True
+    except GitHubError:   # no commit yet
+        commits, head = [], False
+    return {"files": len(files), "commits": len(commits), "oldest": min(files + commits, default=None),
+            "any_work": head or any(x != ".gitignore" for x in changed)}
+
+
+def back_up(folder: Path, clone_url: str, fresh: bool = False) -> dict:
+    """Send everything, unfinished work included, to the branch ai-team-backup. Your own branches, your files and what
+    is staged stay exactly as they are, and main is never touched (a new, still empty repository gets it once).
+    Returns {commit, left_out}."""
+    info = check()
+    ident = [f"user.name={info['name']}", f"user.email={info['id']}+{info['login']}@users.noreply.github.com"]
+    basic = base64.b64encode(f"{info['login']}:{token()}".encode()).decode()
+    auth = [f"http.extraHeader=Authorization: Basic {basic}"]
+    if not (folder / ".git").exists():
+        _git(["init", "-b", "main"], folder)
+    _check_origin(folder, clone_url)
+    left_out, send = [], []
+    for name in _changed(folder):
+        f = folder / name
+        big = f.is_file() and f.stat().st_size > TOO_BIG
+        (left_out if big or KEY_FILE.search(name) else send).append(name)
+
+    def rev(what: str) -> str:
+        try:
+            return _git(["rev-parse", "--verify", "-q", what], folder)
+        except GitHubError:
+            return ""
+    head, before = rev("HEAD"), ""
+    if not fresh:
+        try:
+            _git(["fetch", "--no-tags", "origin", f"refs/heads/{BACKUP_BRANCH}"], folder, auth)
+            before = rev("FETCH_HEAD")
+        except GitHubError as e:
+            if "couldn't find remote ref" not in str(e).lower():
+                raise
+    with tempfile.TemporaryDirectory() as tmp:   # its own list of files: never the project's
+        index = {"GIT_INDEX_FILE": str(Path(tmp) / "index"), "GIT_LITERAL_PATHSPECS": "1"}
+        _git(["read-tree", head] if head else ["read-tree", "--empty"], folder, env=index)
+        if send:
+            _git(["add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"], folder, env=index, stdin="\0".join(send), timeout=900)
+        tree = _git(["write-tree"], folder, env=index)
+    parents = [c for c in dict.fromkeys((head, before)) if c]
+    commit = _git(["commit-tree", tree, *(x for c in parents for x in ("-p", c)), "-m", "Backup by AI Team Lite"], folder, ident)
+    if fresh:   # main first, so it becomes the repository's main branch
+        _git(["push", "origin", f"{head or commit}:refs/heads/main"], folder, auth, timeout=900)
+    _git(["push", "origin", f"{commit}:refs/heads/{BACKUP_BRANCH}"], folder, auth, timeout=900)
+    return {"commit": commit, "left_out": left_out}
 
 
 def repo_info(full_name: str) -> dict:

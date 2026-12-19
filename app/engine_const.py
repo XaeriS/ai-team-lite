@@ -12,7 +12,7 @@ CARD_TOOLS = {f"mcp__aiteam__{n}" for n in ("request_plan_approval", "ask_folder
                                             "start_iteration", "commit_iteration", "record_test_result",
                                             "handoff_to_architect", "request_architecture_approval", "record_problem",
                                             "record_challenge_review", "record_diagram",
-                                            "return_to_fred", "record_prior_art", "ask_council",
+                                            "return_to_fred", "record_prior_art", "ask_council", "council_decision",
                                             "record_change_request", "run_security_test", "record_questions", "connect_phone",
                                             "record_lesson", "propose_ideas", "name_hard_part", "show_hard_part_result",
                                             "record_proof")}

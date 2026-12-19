@@ -30,7 +30,7 @@ The engine runs the team's file and shell commands itself. The app decides which
 | Prompts | prompts.py, languages.py, skills.py, app/skills/* | Fred's, Mat's and the workers' instructions; bundled reviewed skills (do not edit). |
 | Delivery | iterations.py, checkpoints.py, testrun.py, scorecard.py, tracking.py, freshtests.py, packaging.py, shipping.py, github.py | Iterations and Git commits, test runs on a hidden desktop, scorecard, installer, CI, releases. |
 | Helpers | events.py, journal.py, ledger.py, usage.py, timeline.py, analytics.py, safefile.py, projectmap.py, upkeep.py, lessons.py | Event hub, recovery journal, token and time logs, safe JSON saves, project map, documents check, lessons. |
-| Extras | voice.py, spelling.py, telegram.py, council.py, brains.py, diagrams.py, tooling.py, updates.py, features.py | Speech to text on the PC, spelling, phone approvals, council, Archify diagrams, Ollama/Archify install, updates, feedback. |
+| Extras | voice.py, spelling.py, telegram.py, council.py, tools_council.py, brains.py, envs.py, care.py, diagrams.py, tooling.py, updates.py, features.py | Speech to text on the PC, spelling, phone approvals, council (Claude, Gemini, Ollama; votes on real results), projects' own Python, health check, repair and backup, Mermaid diagrams, Ollama install, updates, feedback. |
 | Secrets & settings | secrets_store.py, settings.py, auth.py, reset.py | Keys in Windows Credential Manager (service "AI Team Lite"); settings JSON; Claude sign-in or API key; reset. |
 | Windows helpers | winhelpers.py | Voice typing, screenshots, launching programs, hidden engine console, hidden test desktop. |
 

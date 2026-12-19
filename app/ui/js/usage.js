@@ -131,8 +131,8 @@ function totalsHtml(u) {
     <p class="hint" style="margin:6px 0 0">${costNote()}</p></div>`;
 }
 function breakHtml(key, title, rows) {
-  const body = rows.length ? `<table class="ut"><tr><th>${key[0].toUpperCase() + key.slice(1)}</th><th class="n">Tokens</th><th class="n">Cache reads</th><th class="n">Estimated cost</th><th class="n">Time running</th><th class="n">Waiting on you</th></tr>
-    ${rows.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${fmtTok(x.tokens)}</td><td class="n">${cacheTxt(x.cache_read)}</td><td class="n">${usd(x.cost)}</td><td class="n">${x.seconds_running ? took(x.seconds_running) : '–'}</td><td class="n">${x.seconds_waiting ? took(x.seconds_waiting) : '–'}</td></tr>`).join('')}</table>` : '<p class="hint">Nothing in this period.</p>';
+  const body = rows.length ? `<table class="ut"><tr><th>${key[0].toUpperCase() + key.slice(1)}</th><th class="n">Tokens</th>${key === 'agent' ? '<th class="n" title="Part of everything the team wrote. Fred manages: his target is under 30%.">Wrote</th>' : ''}<th class="n">Cache reads</th><th class="n">Estimated cost</th><th class="n">Time running</th><th class="n">Waiting on you</th></tr>
+    ${rows.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${fmtTok(x.tokens)}</td>${key === 'agent' ? `<td class="n">${shareTxt(x.wrote)}</td>` : ''}<td class="n">${cacheTxt(x.cache_read)}</td><td class="n">${usd(x.cost)}</td><td class="n">${x.seconds_running ? took(x.seconds_running) : '–'}</td><td class="n">${x.seconds_waiting ? took(x.seconds_waiting) : '–'}</td></tr>`).join('')}</table>` : '<p class="hint">Nothing in this period.</p>';
   return `<details class="usebreak" data-sec="${key}"${UQ.open[key] ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
 }
 // One layout for both tabs: the Overview adds the by-project breakdown, the By project tab leaves it out.

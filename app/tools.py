@@ -11,7 +11,7 @@ from claude_agent_sdk import create_sdk_mcp_server
 if TYPE_CHECKING:
     from .session import Session
 
-from . import tools_building, tools_common, tools_delivery, tools_planning, tools_proof, tools_setup
+from . import tools_building, tools_common, tools_council, tools_delivery, tools_planning, tools_proof, tools_setup
 
 # used through this module by the engine, the tracking and the tests
 add_test_result = tools_common.add_test_result
@@ -24,18 +24,18 @@ diagram_hint = tools_common.diagram_hint
 
 def build_server(session: "Session"):
     t = SimpleNamespace(**tools_setup.make(session), **tools_planning.make(session), **tools_building.make(session),
-                        **tools_delivery.make(session), **tools_proof.make(session))
+                        **tools_delivery.make(session), **tools_proof.make(session), **tools_council.make(session))
     setup_tools = [t.check_environment, t.save_setting, t.request_secret, t.ask_folder, t.ask_choice, t.github_check, t.finish_setup,
                    t.connect_phone]
     project_tools = [t.check_environment, t.save_setting, t.request_secret, t.ask_choice, t.github_check, t.github_create_repo,
                      t.github_push, t.request_plan_approval, t.take_screenshot, t.show_image, t.launch_for_user,
                      t.record_test_result, t.start_iteration, t.commit_iteration]
-    project_tools += [t.handoff_to_architect, t.complete_task, t.record_red_tests, t.record_prior_art, t.ask_council,
+    project_tools += [t.handoff_to_architect, t.complete_task, t.record_red_tests, t.record_prior_art, t.ask_council, t.council_decision,
                       t.record_change_request, t.run_security_test, t.record_finding, t.close_finding, t.clean_leftovers,
                       t.record_problem, t.record_challenge_review, t.record_diagram, t.record_questions, t.run_tests,
                       t.record_lesson, t.quality_check, t.package_app, t.add_ci, t.github_release,
                       t.propose_ideas, t.name_hard_part, t.show_hard_part_result, t.real_run, t.record_proof]
     architect_tools = [t.check_environment, t.ask_choice, t.request_architecture_approval, t.return_to_fred,
-                       t.ask_council]
+                       t.ask_council, t.council_decision]
     chosen = setup_tools if session.kind == "setup" else (architect_tools if session.persona == "Mat" else project_tools)
     return create_sdk_mcp_server(name="aiteam", version="1.0.0", tools=chosen), chosen

@@ -50,7 +50,7 @@ try:
         # --- brains in Settings
         page.click("#settingsBtn")
         page.click(".stab[data-s=brains]")
-        expect(page.locator("#brainList")).to_contain_text("No council brains yet")
+        expect(page.locator("#brainList")).to_contain_text("No other models yet")
         page.select_option("#bProv", "ollama")
         check("Ollama needs no key", page.locator("#bKeyWrap").is_hidden())
         expect(page.locator("#bLoadMsg")).to_contain_text("2 already installed", timeout=8000)

@@ -1,4 +1,4 @@
-"""Programs the team may need on the PC: Ollama (local brains for the council) and Archify (diagrams).
+"""Programs the team may need on the PC: Ollama (local brains for the council).
 
 Everything here detects first and installs only after the user approved it in the app. Downloads come only from the
 official sources, and Windows installers are checked for a valid signature from the expected publisher before they run.
@@ -193,76 +193,3 @@ def ollama_pull(model: str, progress: Progress = _noop) -> None:
 
 
 # ---------------------------------------------------------------------------- Python tools in their own venv
-# ---------------------------------------------------------------------------- Archify diagrams (item 78)
-# Archify (MIT, github.com/tt-a1i/archify) turns a typed JSON description into a validated, self-contained,
-# interactive HTML diagram. The team writes the JSON from the code; Archify checks it and draws it (no AI involved
-# in the drawing). It runs on Node.js, which the installer ships in "node\".
-def node_exe() -> str | None:
-    bundled = paths.install_dir() / "node" / ("node.exe" if paths.IS_WINDOWS else "node")
-    return str(bundled) if bundled.exists() else which("node")
-
-
-def archify_dir() -> Path | None:
-    for d in (os.environ.get("AITEAM_ARCHIFY"), paths.install_dir() / "archify"):
-        if d and (Path(d) / "bin" / "archify.mjs").exists():
-            return Path(d)
-    return None
-
-
-def archify_ready() -> bool:
-    return bool(node_exe() and archify_dir()) and archify_works()
-
-
-_archify_ok: dict = {}
-
-
-def archify_works() -> bool:
-    """Once per run: can Archify really draw on this PC? Draws its own example in a temporary folder and checks it.
-    If not, the Diagrams feature stays hidden instead of failing in the middle of a project."""
-    if not (node_exe() and archify_dir()):
-        return False
-    key = (node_exe(), str(archify_dir()))
-    if key not in _archify_ok:
-        ok = False
-        try:
-            ex = archify_dir() / "examples" / "checkout-platform.base.architecture.json"
-            with tempfile.TemporaryDirectory(prefix="aiteam-archify-") as t:
-                d = Path(t) / "selftest"; d.mkdir()
-                (d / "c.json").write_bytes(ex.read_bytes())
-                run([node_exe(), str(archify_dir() / "bin" / "archify.mjs"), "finalize", "architecture",
-                     str(d / "c.json"), str(d / "c.html")], timeout=90, cwd=d)
-                r = run([node_exe(), str(archify_dir() / "bin" / "archify.mjs"), "check", str(d / "c.html"), "--json"],
-                        timeout=60, cwd=d)
-                ok = r.returncode == 0
-        except Exception:
-            ok = False
-        _archify_ok[key] = ok
-    return _archify_ok[key]
-
-
-def archify_cmd() -> str:
-    """How the team runs it (quoted, for a shell)."""
-    return f'"{node_exe()}" "{archify_dir() / "bin" / "archify.mjs"}"'
-
-
-def _archify(args: list[str], cwd: Path, timeout: float = 120) -> subprocess.CompletedProcess:
-    return run([node_exe(), str(archify_dir() / "bin" / "archify.mjs"), *args], timeout=timeout, cwd=cwd)
-
-
-def archify_check(html: Path, project: Path | None = None) -> tuple[bool, str]:
-    """Is this a valid Archify diagram (structure and provenance)? Runs from the project folder."""
-    if not archify_ready():
-        return False, "Archify is not available"
-    r = _archify(["check", str(html), "--json"], cwd=project or html.parent, timeout=60)
-    return r.returncode == 0, (r.stdout or r.stderr)[-400:]
-
-
-def archify_compare(base: Path, head: Path, out: Path, project: Path | None = None) -> bool:
-    """Architecture only: a diagram of what changed between two versions (added / removed / moved / rerouted)."""
-    if not archify_ready():
-        return False
-    args = ["compare", "architecture", str(base), str(head), str(out)]
-    if project:
-        args += ["--repo-root", str(project)]
-    r = _archify(args, cwd=project or out.parent, timeout=120)
-    return r.returncode == 0 and out.exists()

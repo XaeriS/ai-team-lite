@@ -11,9 +11,9 @@ import json
 
 from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
 
-from . import (auth, brains, challenge, engine_const as const, journal, languages, lessons as lessons_mod, models,
+from . import (auth, brains, challenge, council, engine_const as const, journal, languages, lessons as lessons_mod, models,
                paths, projectmap, projects, prompts, proof, rules, secrets_store, settings, skills as skills_mod, timeline,
-               tooling, tools, usage)
+               tools, usage)
 from .engine_text import (OVERSIZE_NOTE, closed_by_windows, friendly_error, is_lost_conversation, is_oversize,
                           is_signin_lost, iterations_note)
 from .events import EventHub
@@ -79,6 +79,8 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
         self.user_stopped = False
         self.auto_help = {"times": [], "wake_at": 0.0, "restart_at": 0.0}  # L27: what the watchdog did by itself
         self.grants: dict[str, float] = {}       # V2-6: actions approved on a card from before a restart, once each
+        self.iter_written: dict[str, int] = {}   # V2-2: who wrote how much in the iteration being built
+        self.iter_n = 0                          # ... and which iteration that is (0: not followed from its start)
         self.handbacks: dict[str, str] = {}      # worker's tool use id -> the report it handed back
         self.looked: dict[str, float] = {}       # V2-4: file -> when the team last opened it (proof.check_evidence)
         self.ask_reasons: dict[str, str] = {}    # V2-6: why the guard hook asked, for the card that follows
@@ -95,8 +97,9 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
 
     def team_snapshot(self) -> list[dict]:
         now = time.time()
-        brain_names = [brains.label(b) for b in brains.all_brains() if b.get("enabled")]
-        names = list(const.ROLES) + brain_names
+        others = [council.label(b) for b in brains.all_brains() if b.get("enabled")]
+        brain_names = others + [b["label"] for b in council.CLAUDE_MEMBERS]   # these appear once they took part
+        names = list(const.ROLES) + others
         names += [n for n in self.team if n not in names]
         waiting = self.engine.waiting_user(self.slug)   # someone waits for the user: nobody is "stalled"
         running = {t["who"] for t in self.open_tools.values()}   # a command still running is activity
@@ -110,6 +113,9 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
             # L27: every worker (Diagrammer, Scout, Challenger...) is a worker; only the council's brains are brains
             r["kind"] = const.LEADS.get(name) or ("brain" if name in brain_names else "worker")
             out.append(r)
+        if waiting and not any(o["status"] == "question" for o in out):   # V2: the same status everywhere
+            lead = next((o for o in out if o["name"] == self.persona), out[0])
+            lead.update(status="question", task=lead.get("task") or "Waiting for your answer in the chat")
         # the lead supervising a worker that is moving (or asking) is not stalled himself
         if any(o["kind"] == "worker" and o["status"] in ("working", "question") and not o.get("stalled") for o in out):
             for o in out:
@@ -200,13 +206,11 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
                                          tools=["Read", "Glob", "Grep", "Write", "WebSearch", "WebFetch"],
                                          effort="low", maxTurns=30),
             }
-            if tooling.archify_ready() and skills_mod.enabled().get("archify"):
-                agents["diagrammer"] = AgentDefinition(  # item 78: focused, validated "how it works" diagrams
-                    description="Draws one focused, validated diagram of the project with Archify and records it.",
-                    prompt=prompts.render(prompts.DIAGRAMMER, cmd=tooling.archify_cmd(),
-                                          skill=str(tooling.archify_dir() / "SKILL.md")),
-                    model=models.for_role("Tester"),
-                    tools=["Read", "Glob", "Grep", "Write", "Bash", "PowerShell", "mcp__aiteam__record_diagram"],
+            if tools.diagrams_on():
+                agents["diagrammer"] = AgentDefinition(  # item 78, V2-11: focused "how it works" diagrams
+                    description="Draws one focused diagram of the project (Mermaid) and records it. Read-only.",
+                    prompt=prompts.render(prompts.DIAGRAMMER), model=models.for_role("Tester"),
+                    tools=["Read", "Glob", "Grep", "mcp__aiteam__record_diagram"],
                     effort="low", maxTurns=30)
         server, chosen = tools.build_server(self)
         self.tool_handlers = {t.name: t.handler for t in chosen}
@@ -235,6 +239,10 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
         decision = rules.guard(tool, inp, project=self.folder, install=paths.install_dir(), proving=proof.proving(self.slug),
                                plan_approved=bool((projects.load(self.slug) or {}).get("plan_approved")),
                                lead=self.kind != "setup" and not data.get("agent_id"))
+        if tool in const.AGENT_TOOLS and not decision and str(inp.get("subagent_type") or "") == "developer":
+            wait = council.stuck(self.slug)   # V2-7: not a fourth blind try
+            if wait:
+                decision = ("deny", wait)
         fixed = worker_input(inp) if tool in const.AGENT_TOOLS and (not decision or decision[0] == "ask") else None
         if fixed is not None:   # V2-1: foreground, and the role's model (auto mode never shows these to the app)
             inp = fixed
@@ -372,6 +380,8 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
                 self.turn_ended = time.time()
                 self.turn_started = None
                 self.open_tools.clear()
+                for card in self.agents:   # workers cut off with the turn: their clock stops too
+                    timeline.stop(self.slug, card)
                 # a worker that finished during this turn and was followed by the lead's own words: he has its report
                 self.bg_reports = [r for r in self.bg_reports if r["t"] > self.last_lead_t]
                 bg_roles = {b["label"] for b in self.background.values()}

@@ -236,7 +236,7 @@ def test_mat_architecture_flow(isolated):
     assert "not been approved" in out["early_plan"]
     assert "handoff_to_architect" in out["fred_tools"] and "request_architecture_approval" not in out["fred_tools"]
     assert out["mat_tools"] == {"check_environment", "ask_choice", "request_architecture_approval",
-                                "return_to_fred", "ask_council"}
+                                "return_to_fred", "ask_council", "council_decision"}
     assert out["mat_resume"] == "sess-1", "Mat continues the same conversation"
     handoff = [e for e in hub.history(slug) if e["type"] == "handoff"]
     assert handoff[0]["from"] == "Fred" and handoff[0]["to"] == "Mat" and handoff[0]["summary"] == "A price watcher"

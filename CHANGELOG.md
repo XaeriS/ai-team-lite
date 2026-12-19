@@ -16,6 +16,17 @@ See V2_PLAN.md. Built step by step; not released yet.
   result. You decide: go, change the goal, or stop. New ideas are parked until then.
 - **Done means proven for real.** Each requirement needs a real run you can open, made on the finished code. Passing tests
   alone show as "tested only". You can answer "not good enough", and the team hears it.
+- **One status everywhere.** The sidebar, the header and the Team tab always say the same thing, long steps show what runs
+  and for how long, and the window works at half and quarter screen. The pipeline shows how many requirements are proven.
+- **Fred delegates.** The app tells you, and Fred, when Fred wrote more than 30% of an iteration himself.
+- **Diagrams with Mermaid.** They are drawn inside the app, offline; nothing extra to install. Archify is gone.
+- **Your projects no longer depend on the app's folder.** They use their own Python, so moving or reinstalling the app
+  does not break them. The app checks every project when it starts and every 30 minutes; a Repair button fixes a broken one.
+- **Backup check.** The app says when work is not on GitHub yet and can save it to a separate branch, leaving out keys.
+- **A real council.** Claude models in three roles, and Gemini if you have a key, answer on their own and review each
+  other without names. Fred or Mat decides, and it is saved with the project. It is asked by itself for the architecture, the
+  hardest part, results with pictures (it votes "good enough" or not) and a problem that keeps failing. The card shows the cost
+  before and after; you set the limit. Gemini sees your pictures only if you allow it.
 - **Removed:** the home-made sandbox and its setting, and the text-pattern command checks.
 
 ## 1.6.7 (2026-12-07)

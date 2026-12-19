@@ -292,13 +292,6 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:  # noqa: BLE001
             logging.exception("auto share-update failed")
     threading.Thread(target=_auto_share, name="share-update", daemon=True).start()
-    def _archify_check():
-        try:
-            from app import tooling
-            logging.info("archify works: %s", tooling.archify_works())
-        except Exception:  # noqa: BLE001
-            logging.exception("archify self-test failed")
-    threading.Thread(target=_archify_check, name="archify-check", daemon=True).start()
     def _worker_sweep():
         try:
             from app import testrun
@@ -306,6 +299,9 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:  # noqa: BLE001
             logging.exception("leftover test worker sweep failed")
     threading.Thread(target=_worker_sweep, name="worker-sweep", daemon=True).start()
+
+    from app import care
+    threading.Thread(target=care.loop, args=(app,), name="care", daemon=True).start()   # V2-9, V2-10
 
     use_browser = "--browser" in argv
     if not use_browser:

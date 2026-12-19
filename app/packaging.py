@@ -25,7 +25,7 @@ import uuid
 from pathlib import Path
 from typing import Callable
 
-from . import github, iterations, paths, projects, settings, testrun
+from . import envs, github, iterations, paths, projects, settings, testrun
 
 Runner = Callable[[list[str], Path, int], tuple[int, str]]
 DATA_DIRS = ("templates", "static", "assets", "data", "ui", "web", "config", "locales", "images", "icons")
@@ -319,7 +319,7 @@ def install_tools(slug: str, missing: list[str], run: Runner | None = None) -> N
         if code != 0:
             raise PackagingError(f"Could not install {what} (full log: reports/package.log):\n{out[-800:]}")
     if not py.exists():
-        step([str(paths.bundled_python()), "-I", "-m", "venv", str(folder / ".venv")], "the project's .venv", 300)
+        step([str(envs.python()), "-I", "-m", "venv", str(folder / ".venv")], "the project's .venv", 300)
         req = folder / "requirements.txt"
         if req.is_file():
             step([str(py), "-I", "-m", "pip", "install", "-r", str(req)], "the packages in requirements.txt", 1800)

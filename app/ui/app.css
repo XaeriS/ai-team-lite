@@ -320,3 +320,12 @@ details.usebreak summary{cursor:pointer;font-weight:600;font-size:13.5px}details
 /* V2-3, V2-4: real results */
 .proof{margin-top:6px;overflow-wrap:anywhere}.proofpics{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.proofpics figure{margin:0;flex:1 1 180px;max-width:100%}.proofpics img{max-width:100%;max-height:260px;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;display:block}
 .proof pre{white-space:pre-wrap;max-height:220px;overflow:auto}.reqrow{border-bottom:1px solid var(--line);padding:6px 0;font-size:12.5px}.reqhead{display:flex;gap:8px;align-items:baseline}.reqtext{flex:1;min-width:0;overflow-wrap:anywhere}.reqrow summary,.proof summary{cursor:pointer}
+
+/* V2: diagrams in the pane, Fred's share of an iteration */
+.dgframe{width:100%;height:min(420px,50vh);border:1px solid var(--line);border-radius:10px;margin-top:8px;background:#fff}.leadhigh{color:var(--warn)}
+#longStep{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(46ch,100%)}
+.careline{display:block;font-size:11.5px;color:var(--warn);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.careline:hover{text-decoration:underline}
+#careBody h4{margin:14px 0 4px}#careBody p{margin:4px 0 8px}
+
+/* V2-7: the council */
+.op summary{cursor:pointer}.decided{border-left:3px solid var(--acc);padding-left:10px;margin-top:8px}.councilline{margin-top:6px}.councilline summary{cursor:pointer}

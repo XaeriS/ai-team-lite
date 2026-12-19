@@ -13,7 +13,7 @@ import uuid
 
 from claude_agent_sdk import tool
 
-from . import github, iterations, models, paths, projects, secrets_store, settings, winhelpers
+from . import envs, github, iterations, models, paths, projects, secrets_store, settings, winhelpers
 
 if TYPE_CHECKING:
     from .session import Session
@@ -29,7 +29,7 @@ def make(session: "Session") -> dict:
         s = settings.load()
         info = {
             "os": f"{platform.system()} {platform.release()}",
-            "python_for_projects": str(paths.bundled_python()),
+            "python_for_projects": str(envs.python()),
             "git": paths.git_exe() or "missing",
             "browser_for_screenshots": winhelpers.find_headless_browser() or "missing",
             "workspace_dir": str(settings.workspace()),
