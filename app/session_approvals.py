@@ -4,6 +4,8 @@ Part of a Session (app/session.py), kept in its own file so each file has one jo
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import threading
 import time
 from typing import Any
@@ -11,8 +13,26 @@ import uuid
 
 from claude_agent_sdk import PermissionResultAllow, PermissionResultDeny
 
-from . import engine_const as const, github, iterations, models, paths, policy, projects, risk, sandbox, scorecard, settings, shellcheck, timeline
+from . import engine_const as const, github, iterations, models, projects, risk, rules, scorecard, timeline
 from .engine_text import approval_card, interrupted_text
+
+
+def worker_input(tool_input: dict) -> dict | None:
+    """A worker launch as the app wants it, or None when it already is: the app follows each worker until it reports
+    back, so workers always run in the foreground; the model is the one Fred chose or the role's default (V2-1).
+    Applied by the guard hook (most launches never reach a card in auto mode) and again when a card approves one."""
+    inp = dict(tool_input or {})
+    role = models.WORKER_KEYS.get(str(inp.get("subagent_type", "")))
+    changes = {"run_in_background": False}
+    if role:
+        changes["model"] = models.nearest(inp.get("model") or models.for_role(role))
+    return {**inp, **changes} if any(inp.get(k) != v for k, v in changes.items()) else None
+
+
+def action_key(tool_name: str, tool_input: dict) -> str:
+    """One exact action. A command is its text (the agent words its description differently each time)."""
+    what = {"command": tool_input.get("command")} if tool_name in rules.SHELLS else tool_input
+    return hashlib.sha256((tool_name + json.dumps(what, sort_keys=True, default=str)).encode()).hexdigest()
 
 
 class ApprovalsMixin:
@@ -32,7 +52,8 @@ class ApprovalsMixin:
             answer = await fut
             return answer
         except asyncio.CancelledError:
-            self.hub.update(self.slug, item_id, status="cancelled")
+            if not self.engine.closing:   # V2-6: the app is closing: the card can be answered after the restart
+                self.hub.update(self.slug, item_id, status="cancelled")
             return {"cancelled": True}
         finally:
             self.engine.pending.pop(item_id, None)
@@ -43,15 +64,9 @@ class ApprovalsMixin:
     async def can_use_tool(self, tool_name: str, tool_input: dict, ctx: Any):
         result = await self._can_use_tool(tool_name, tool_input, ctx)
         if tool_name in const.AGENT_TOOLS and isinstance(result, PermissionResultAllow):
-            # The app follows each worker until it reports back: workers always run in the foreground.
-            # The model is the one Fred chose (if switched on) or the one the user fixed for that role.
-            inp = dict(tool_input or {})
-            role = models.WORKER_KEYS.get(str(inp.get("subagent_type", "")))
-            changes = {"run_in_background": False}
-            if role:
-                changes["model"] = models.nearest(inp.get("model") or models.for_role(role))
-            if any(inp.get(k) != v for k, v in changes.items()):
-                result = PermissionResultAllow(updated_input={**inp, **changes})
+            fixed = worker_input(tool_input or {})
+            if fixed is not None:
+                result = PermissionResultAllow(updated_input=fixed)
         return result
 
     async def _ask_user_question(self, tool_input: dict):
@@ -78,33 +93,34 @@ class ApprovalsMixin:
         return PermissionResultAllow(updated_input={**tool_input, "answers": answers})
 
     async def _can_use_tool(self, tool_name: str, tool_input: dict, ctx: Any):
+        """V2-6: the engine calls this only when its rules, auto mode or the guard hook want the user: show a card.
+        (Claude's own multiple-choice question arrives here too.)"""
         if tool_name == "AskUserQuestion":
             return await self._ask_user_question(tool_input or {})
-        if tool_name in policy.SHELL_TOOLS:   # CR-10: tests only through run_tests
-            refusal = policy.test_runner_in_shell(str((tool_input or {}).get("command") or ""))
-            if refusal:
-                return PermissionResultDeny(message=refusal)
-        s = settings.load()
         project = projects.load(self.slug) or {}
-        # L63: the project, AI Team Lite's own folder (its Python, Node, Archify) and the Windows temp folder
-        roots = shellcheck.safe_roots(self.folder, paths.install_dir()) + [str(paths.bundled_python().parent)]
-        decision, reason = policy.decide(
-            tool_name, tool_input or {}, kind=self.kind, mode=s["approval_mode"],
-            plan_approved=bool(project.get("plan_approved")),
-            inside_project=lambda p: projects.inside(self.slug, p), allowed_roots=roots)
-        if decision == "allow":
-            return PermissionResultAllow()
+        from .session import _card_key
+        hook_reason = self.ask_reasons.pop(_card_key(tool_name, tool_input or {}), "")
+        reason, level = (hook_reason, "high" if "outside" in hook_reason else "medium") if hook_reason \
+            else rules.why_asked(tool_name, tool_input or {})
         if tool_name in ("mcp__aiteam__github_push", "mcp__aiteam__github_release") and not (tool_input or {}).get("user_asked_now"):
             wait = iterations.cleanup_before_push(self.slug)   # L70: no card for a push that should wait
             if wait:
                 return PermissionResultDeny(message=wait + " If the user explicitly asked to push now, call github_push "
                                             "again with user_asked_now=true.")
+        grant = action_key(tool_name, tool_input or {})
+        if time.time() - self.grants.pop(grant, 0) < const.GRANT_MINUTES * 60:
+            return PermissionResultAllow()   # V2-6: this very action was approved on a card from before a restart
+        for ev in self.hub.history(self.slug):   # the same action asked again: the old card gives way to the new one
+            if ev.get("grant") == grant and self.engine.answerable(ev):
+                self.hub.update(self.slug, ev["id"], status="expired")
         card = approval_card(tool_name, tool_input or {}, ctx, self.folder)
+        card["grant"] = grant
         agent_id = getattr(ctx, "agent_id", None)
         who = self.persona if not agent_id else (self._current_worker() or "A worker agent")
         card["who"] = who
-        card["reason"] = reason
-        card.update(risk.explain(tool_name, tool_input or {}, self.folder, lambda p: projects.inside(self.slug, p), roots))
+        card.update(risk.explain(tool_name, tool_input or {}, self.folder, lambda p: projects.inside(self.slug, p)))
+        card["reason"] = f"it asks because {reason}"
+        card["risk"], card["risk_reason"] = level, f"It asks you because {reason}."
         if tool_name == "mcp__aiteam__github_push":   # M-2: say where the files really go
             dest = github.origin_url(self.folder) or project.get("github_clone") or project.get("github_repo") or ""
             if dest:
@@ -113,9 +129,6 @@ class ApprovalsMixin:
             warn = scorecard.push_warning(self.slug)
             if warn:
                 card["quality"] = warn
-        note = sandbox.card_note(tool_name, self.folder)   # REQ-22: one line when it runs outside the protection
-        if note:
-            card["sandbox_note"] = note
         said = (self.says_for_tool.pop(who, "") or self.last_text.pop(who, "")).strip()
         if said:
             card["says"] = said[-700:]

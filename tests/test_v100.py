@@ -485,9 +485,9 @@ def test_record_questions_tool_and_prompts(isolated):
     assert any(e["type"] == "questions" and e["real_need"] == "b" for e in hub.history(slug))
     assert "record_questions" in prompts.PROJECT and "*Why I ask:*" in prompts.PROJECT
     assert '"why"' in prompts.CHALLENGER
-    from app import policy
-    assert policy.decide("mcp__aiteam__record_questions", {}, kind="project", mode="plan", plan_approved=False,
-                         inside_project=lambda p: True, allowed_roots=[])[0] == "allow"
+    from app import rules
+    assert rules.guard("mcp__aiteam__record_questions", {}, project=sess.folder, install=sess.folder,
+                       plan_approved=False) is None
     eng.shutdown()
 
 
@@ -552,7 +552,6 @@ def test_name_can_be_changed_in_settings(isolated):
     assert "'with ' + S.settings.user_name" not in html, "the name is not shown as part of the product name"
     httpd.shutdown()
     eng.shutdown()
-
 
 
 # ------------------------------------------------------------------------------- L16: the screen in several files
@@ -781,7 +780,6 @@ def test_phone_settings_endpoints(isolated):
     assert st["connected"] is False and not secrets_store.has(telegram.TOKEN_NAME)
     httpd.shutdown()
     eng.shutdown()
-
 
 
 def test_publish_check_catches_a_telegram_key(isolated, tmp_path):

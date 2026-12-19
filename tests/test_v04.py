@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app import brains, engine as engine_mod, projects, risk, secrets_store, settings, tools, usage
+from app import brains, engine as engine_mod, projects, risk, rules, secrets_store, settings, tools, usage
 from app.events import EventHub
 from fakeclaude import FakeClient, say
 
@@ -72,16 +72,12 @@ def test_gemini_needs_key():
 def test_risk_explanations(tmp_path):
     root = tmp_path
     inside = lambda p: str(p).startswith(str(root)) or not Path(p).is_absolute()
-    e = risk.explain("PowerShell", {"command": ".venv\\Scripts\\python -m pytest -q"}, root, inside)
-    assert e["risk"] in ("low", "medium") and "tests" in e["what"].lower()
-    e = risk.explain("PowerShell", {"command": "Remove-Item -Recurse -Force build"}, root, inside)
-    assert e["risk"] == "medium" and "Deletes" in e["what"] and "checkpoint" in e["risk_reason"]   # L63: inside the project
-    e = risk.explain("PowerShell", {"command": "Remove-Item -Recurse -Force C:\\Users\\me\\Documents"}, root, inside)
-    assert e["risk"] == "high" and "Deletes" in e["what"]
-    e = risk.explain("PowerShell", {"command": "winget install Python.Python.3.12"}, root, inside)
-    assert e["risk"] == "high" and "whole PC" in e["risk_reason"]
-    e = risk.explain("Bash", {"command": "frobnicate --all"}, root, inside)
-    assert e["risk"] == "medium" and "could not recognise" in e["risk_reason"]
+    # V2-6: a command card shows the agent's own description and the exact command; the rule that asked sets the risk
+    e = risk.explain("PowerShell", {"command": "winget install x", "description": "Install Python"}, root, inside)
+    assert e["what"].startswith("Install Python.") and "exact command" in e["what"]
+    assert rules.why_asked("PowerShell", {"command": "winget  install Python.Python.3.12"})[1] == "high"
+    assert rules.why_asked("Bash", {"command": "git push origin main"}) == ("it publishes to GitHub or another remote", "medium")
+    assert rules.why_asked("Bash", {"command": "frobnicate --all"})[1] == "medium"
     (root / "main.py").write_text("a\nb\n")
     e = risk.explain("Write", {"file_path": str(root / "main.py"), "content": "x"}, root, inside)
     assert e["risk"] == "medium" and "Replaces the whole file main.py (2 lines" in e["what"]
@@ -120,7 +116,7 @@ def test_approval_card_has_explanation_and_team_updates(isolated):
         yield say("What this does: deletes the old build folder. Risk: high - files cannot be recovered.")
         ok, res, msgs, tid = await c.use_tool("Agent", {"subagent_type": "developer", "description": "Build v1", "prompt": "go"})
         seen["dev_working"] = [r for r in c.options.can_use_tool.__self__.team_snapshot() if r["name"] == "Developer"][0]["status"]
-        ok, res, inner, _ = await c.use_tool("PowerShell", {"command": "Remove-Item -Recurse build"}, parent=tid)
+        ok, res, inner, _ = await c.use_tool("PowerShell", {"command": "winget install build-tools"}, parent=tid)
         for m in inner:
             yield m
         yield msgs[0]
@@ -129,11 +125,11 @@ def test_approval_card_has_explanation_and_team_updates(isolated):
     eng.send_message(p["slug"], "go")
     assert _wait(lambda: eng.pending_for(p["slug"]))
     first = [e for e in hub.history(p["slug"]) if e["type"] == "approval"][-1]
-    assert first["tool"] == "Agent" and first["risk"] == "low" and "deletes the old build" in first["says"]
+    assert first["tool"] == "Agent" and first["risk"] == "medium" and "deletes the old build" in first["says"]   # no plan yet
     eng.respond(first["id"], {"approved": True})
     assert _wait(lambda: len([e for e in hub.history(p["slug"]) if e["type"] == "approval"]) == 2)
     card = [e for e in hub.history(p["slug"]) if e["type"] == "approval"][-1]
-    assert card["risk"] == "medium" and "Deletes" in card["what"] and card["who"] == "Developer"   # inside the project (L63)
+    assert card["risk"] == "high" and "installs" in card["risk_reason"] and card["who"] == "Developer"   # V2-6: an ask rule
     team = eng.session(p["slug"]).team_snapshot()
     dev = next(r for r in team if r["name"] == "Developer")
     assert dev["status"] == "question" and "approval" in dev["last"]
@@ -153,7 +149,7 @@ def test_worker_text_shown_on_card(isolated):
 
     async def script(i, prompt, c):
         yield say("What this does: installs requests. Risk: medium - downloads code.")
-        ok, res, msgs, _ = await c.use_tool("PowerShell", {"command": ".venv\\Scripts\\pip install requests"})
+        ok, res, msgs, _ = await c.use_tool("PowerShell", {"command": "pip install requests"})
         for m in msgs:
             yield m
 

@@ -67,7 +67,6 @@ def test_sweep_runs_after_a_test_run(monkeypatch, tmp_path):
     monkeypatch.setattr(testrun, "sweep_leftover_workers", lambda project_dir=None: calls.append(project_dir) or [])
     real = settings.load()
     monkeypatch.setattr(settings, "load", lambda: {**real, "tests_hidden_desktop": False})
-    monkeypatch.setattr(testrun.sandbox, "enabled", lambda: False)
     testrun.run("exit 0", tmp_path, timeout=30)
     assert calls, "the sweep must run after every test run"
 

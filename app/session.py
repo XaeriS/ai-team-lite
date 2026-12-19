@@ -7,11 +7,13 @@ from pathlib import Path
 import time
 from typing import TYPE_CHECKING, Any
 
-from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions
+import json
+
+from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
 
 from . import (auth, brains, challenge, engine_const as const, journal, languages, lessons as lessons_mod, models,
-               paths, projectmap, projects, prompts, secrets_store, settings, skills as skills_mod, timeline, tooling,
-               tools, usage)
+               paths, projectmap, projects, prompts, rules, secrets_store, settings, skills as skills_mod, timeline,
+               tooling, tools, usage)
 from .engine_text import (OVERSIZE_NOTE, closed_by_windows, friendly_error, is_lost_conversation, is_oversize,
                           is_signin_lost, iterations_note)
 from .events import EventHub
@@ -19,7 +21,7 @@ from .events import EventHub
 if TYPE_CHECKING:
     from .engine import Engine
 
-from .session_approvals import ApprovalsMixin
+from .session_approvals import ApprovalsMixin, worker_input
 from .session_background import BackgroundMixin
 from .session_messages import MessagesMixin
 
@@ -36,6 +38,11 @@ TEST_MCP = _BOOKKEEPING + ["mcp__aiteam__record_test_result", "mcp__aiteam__take
                            "mcp__aiteam__show_image", "mcp__aiteam__complete_task"]
 
 
+def _card_key(tool: str, tool_input: dict) -> str:
+    """Links the guard hook's reason to the card the engine asks for next (same tool, same input)."""
+    return tool + json.dumps(tool_input or {}, sort_keys=True, default=str)
+
+
 class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
     def __init__(self, engine: "Engine", slug: str):
         self.engine = engine
@@ -50,6 +57,7 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
         self.seen_usage: dict = {}   # last cumulative per-model figures of the engine process (see usage.model_deltas)
         self.seen_cost = 0.0
         self.unreported: list = []   # (who, usage, model) of this run's model calls, until its result arrives
+        self.written: dict = {}      # (who, model) -> characters written in this run (usage.split_by_role)
         self.warned: set = set()     # plan limits already warned about
         self.lock = asyncio.Lock()
         self.last_text: dict[str, str] = {}   # who -> what they said since their last action
@@ -70,6 +78,8 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
         self.watch = {"since": 0.0, "noted": 0.0, "stuck": None}  # watchdog state for the current quiet spell
         self.user_stopped = False
         self.auto_help = {"times": [], "wake_at": 0.0, "restart_at": 0.0}  # L27: what the watchdog did by itself
+        self.grants: dict[str, float] = {}       # V2-6: actions approved on a card from before a restart, once each
+        self.ask_reasons: dict[str, str] = {}    # V2-6: why the guard hook asked, for the card that follows
 
     def set_role(self, role: str, **changes) -> None:
         r = self.team.setdefault(role, {"status": "idle", "task": "", "last": "", "last_time": 0, "recent": []})
@@ -166,25 +176,25 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
                                              prompt=prompts.render(prompts.DEVELOPER, conventions=conv)
                                              + skills_mod.note_for("Developer", project, self.folder) + learned,
                                              model=models.for_role("Developer"),
-                                             tools=WORK_TOOLS + DEV_MCP, maxTurns=60),
+                                             tools=WORK_TOOLS + DEV_MCP, effort="high"),   # V2-1: no turn limit
                 "tester": AgentDefinition(description="Writes and runs tests and takes screenshots as proof.",
                                           prompt=prompts.render(prompts.TESTER, conventions=conv)
                                           + skills_mod.note_for("Tester", project, self.folder) + learned,
                                           model=models.for_role("Tester"),
-                                          tools=WORK_TOOLS + TEST_MCP, maxTurns=60),
+                                          tools=WORK_TOOLS + TEST_MCP),
                 "reviewer": AgentDefinition(description="Reviews the work against the requirements; read-only.",
                                             prompt=prompts.render(prompts.REVIEWER)
                                             + skills_mod.note_for("Reviewer", project, self.folder) + learned,
                                             model=models.for_role("Reviewer"),
                                             tools=["Read", "Glob", "Grep", "Write", "Bash", "PowerShell",
-                                                   "mcp__aiteam__run_tests"], effort="low", maxTurns=30),
+                                                   "mcp__aiteam__run_tests"]),   # V2-1: Opus, normal effort
                 "challenger": AgentDefinition(  # item 79: independent devil's advocate, never saw the chat
                     description="Reads the problem and requirements cold and returns objections, contradictions, "
                                 "unconfirmed assumptions and vague points as JSON. Read-only.",
-                    prompt=prompts.render(prompts.CHALLENGER), model=models.for_role("Reviewer"),
-                    tools=["Read", "Glob", "Grep"], effort="low", maxTurns=30),
+                    prompt=prompts.render(prompts.CHALLENGER), model=models.for_role("Challenger"),
+                    tools=["Read", "Glob", "Grep"]),
                 "scout": AgentDefinition(description="Searches the web for existing solutions (prior art).",
-                                         prompt=prompts.render(prompts.SCOUT), model=models.for_role("Reviewer"),
+                                         prompt=prompts.render(prompts.SCOUT), model=models.for_role("Scout"),
                                          tools=["Read", "Glob", "Grep", "Write", "WebSearch", "WebFetch"],
                                          effort="low", maxTurns=30),
             }
@@ -199,13 +209,35 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
         server, chosen = tools.build_server(self)
         self.tool_handlers = {t.name: t.handler for t in chosen}
         env = auth.cli_env(auth.mode())
+        # V2-6: Claude's engine decides with app/rules.py; "Always" mode and the setup chat ask for every change
+        strict = self.kind == "setup" or s.get("approval_mode") == "strict"
         return ClaudeAgentOptions(
             model=self.lead_model(), cwd=str(self.folder),
             system_prompt={"type": "preset", "preset": "claude_code", "append": system},
             mcp_servers={"aiteam": server}, agents=agents, can_use_tool=self.can_use_tool,
+            hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[self.guard_hook])]},
             max_buffer_size=const.MAX_MESSAGE_MB * 1024 * 1024,   # L67: the engine's default is 1 MB
-            permission_mode="default", resume=project.get("session_id"), env=env, setting_sources=[],
+            permission_mode="default" if strict else "auto", settings=rules.settings_json(strict),
+            resume=project.get("session_id"), env=env,
+            setting_sources=["project"],   # V2-1: the project's skills and CLAUDE.md, never the user's own settings
         )
+
+    async def guard_hook(self, data: dict, tool_use_id: Any, ctx: Any) -> dict:
+        """V2-6: file paths and the test-tool rule; commands are judged by auto mode and the ask rules."""
+        tool, inp = str(data.get("tool_name") or ""), data.get("tool_input") or {}
+        decision = rules.guard(tool, inp, project=self.folder, install=paths.install_dir(),
+                               plan_approved=bool((projects.load(self.slug) or {}).get("plan_approved")),
+                               lead=self.kind != "setup" and not data.get("agent_id"))
+        fixed = worker_input(inp) if tool in const.AGENT_TOOLS and (not decision or decision[0] == "ask") else None
+        if fixed is not None:   # V2-1: foreground, and the role's model (auto mode never shows these to the app)
+            inp = fixed
+            decision = decision or ("allow", "a worker for the team")
+        if decision and decision[0] == "ask":
+            self.ask_reasons[_card_key(tool, inp)] = decision[1]
+        out = rules.hook_output(decision)
+        if fixed is not None:
+            out["hookSpecificOutput"]["updatedInput"] = fixed
+        return out
 
     def lead_model(self) -> str:
         return models.model_id(models.for_role(self.persona))

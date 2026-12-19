@@ -3,7 +3,7 @@ tests file, release only with approval, and the clean-up that must come before t
 import asyncio
 from pathlib import Path
 
-from app import engine as engine_mod, iterations, packaging, policy, projects, settings, shipping, tools
+from app import engine as engine_mod, iterations, packaging, projects, settings, shipping, tools
 from app.events import EventHub
 from fakeclaude import FakeClient
 
@@ -26,9 +26,10 @@ def test_req19_add_ci_writes_the_github_tests_file(isolated):
 
 
 def test_req19_every_github_step_asks_the_user():
-    for t in ("mcp__aiteam__github_create_repo", "mcp__aiteam__github_push", "mcp__aiteam__github_release"):
-        assert policy.decide(t, {}, kind="project", mode="auto", plan_approved=True,
-                             inside_project=lambda p: True, allowed_roots=[])[0] == "ask"
+    from app import rules   # V2-6: an ask rule for each, in every mode
+    for strict in (False, True):
+        ask = rules.permission_settings(strict)["permissions"]["ask"]
+        assert {"mcp__aiteam__github_create_repo", "mcp__aiteam__github_push", "mcp__aiteam__github_release"} <= set(ask)
 
 
 def test_req19_release_is_held_until_the_final_cleanup_after_the_last_code_change(isolated, monkeypatch):

@@ -74,18 +74,3 @@ def test_commit_iteration_refuses_before_the_plan_is_approved(env, monkeypatch):
     assert env.ran == []
 
 
-def test_boxed_test_run_that_cannot_start_is_refused_not_run_unboxed(isolated, monkeypatch):
-    import subprocess
-    from app import sandbox, testrun
-    monkeypatch.setattr(sandbox, "enabled", lambda: True)
-    monkeypatch.setattr(sandbox, "available", lambda: True)
-    monkeypatch.setattr(sandbox, "shell_line", lambda c: c)
-    monkeypatch.setattr(sandbox, "note_unprotected", lambda *a: None)
-
-    def boom(*a, **k):
-        raise OSError("no box")
-    monkeypatch.setattr(sandbox, "start_process", boom)
-    monkeypatch.setattr(testrun, "sweep_leftover_workers", lambda *a, **k: [])  # the sweep lists processes itself
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("ran outside the sandbox"))
-    ok, out = testrun.run("python -m pytest", isolated)
-    assert ok is False and "sandbox" in out.lower() and "Traceback" not in out

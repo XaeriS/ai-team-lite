@@ -7,7 +7,7 @@
     "REQ-6": ["tests/test_iterations.py", "tests/test_v08.py"],
     "REQ-7": ["tests/test_iterations.py", "tests/test_v100.py"],
     "REQ-8": ["tests/test_v14.py", "tests/test_scorecard.py", "tests/test_v08.py"],
-    "REQ-9": ["tests/test_l65.py", "tests/test_core.py"],
+    "REQ-9": ["tests/test_v2_rules.py", "tests/test_core.py"],
     "REQ-10": ["tests/test_v100.py"],
     "REQ-11": ["tests/test_v100.py", "tests/test_v04.py"],
     "REQ-12": ["tests/test_v07.py", "tests/test_v06.py", "tests/test_v100.py"],

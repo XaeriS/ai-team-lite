@@ -2,10 +2,10 @@
 
 Interface the tests expect (all in Session.build_options(), app/session.py, and auth.cli_env):
   opts.agents[name] is an AgentDefinition with
-    effort   == "low" for reviewer, challenger, scout, diagrammer; None (no override) for developer, tester
+    effort   == "low" for scout and diagrammer; "high" for the developer; None for tester, reviewer, challenger (V2-1)
     tools    == an explicit list of tool names for every worker (never None); never contains "Agent" or "Task"
                (no worker spawns helpers today: the prompts only let Fred use the Agent tool)
-    maxTurns == 60 for developer and tester, 30 for the others
+    maxTurns == None for the builder, tester, reviewer and challenger (V2-1: no turn cap); 30 for scout, diagrammer
   auth.cli_env(mode) contains CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH="1" and CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS="1"
   in both auth modes; opts.env carries them too.
 Developer and Tester lists are checked as "must contain what they use today" (not exact equality), so the Developer
@@ -18,7 +18,7 @@ from app import engine as engine_mod
 from app.events import EventHub
 from fakeclaude import FakeClient
 
-LOW = ("reviewer", "challenger", "scout", "diagrammer")
+LOW = ("scout", "diagrammer")
 FILES = {"Read", "Glob", "Grep", "Write", "Edit"}
 SHELL = {"Bash", "PowerShell"}
 NEEDS = {   # what each worker uses today (prompts + the old tool lists in app/session.py)
@@ -55,9 +55,13 @@ def test_light_workers_use_low_effort(agents, name):
     assert agents.agents[name].effort == "low"
 
 
-@pytest.mark.parametrize("name", ("developer", "tester"))
-def test_developer_and_tester_have_no_effort_override(agents, name):
+@pytest.mark.parametrize("name", ("tester", "reviewer", "challenger"))
+def test_tester_reviewer_challenger_have_no_effort_override(agents, name):
     assert agents.agents[name].effort is None
+
+
+def test_the_builder_thinks_hard(agents):   # V2-1
+    assert agents.agents["developer"].effort == "high" and agents.agents["developer"].model == "opus"
 
 
 @pytest.mark.parametrize("name", sorted(NEEDS))
@@ -83,7 +87,7 @@ def test_no_worker_can_start_helpers(agents, name):
     assert tools is not None and not ({"Agent", "Task"} & set(tools))
 
 
-@pytest.mark.parametrize("name,turns", [("developer", 60), ("tester", 60), ("reviewer", 30), ("challenger", 30),
+@pytest.mark.parametrize("name,turns", [("developer", None), ("tester", None), ("reviewer", None), ("challenger", None),
                                         ("scout", 30), ("diagrammer", 30)])
 def test_max_turns_per_worker(agents, name, turns):
     assert agents.agents[name].maxTurns == turns

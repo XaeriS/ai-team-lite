@@ -3,6 +3,7 @@
 Part of a Session (app/session.py), kept in its own file so each file has one job (L46)."""
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -21,6 +22,7 @@ class MessagesMixin:
     def flush_usage(self) -> None:
         """Record the per-message figures of a run that ended without a result (stopped, failed) so nothing is lost."""
         pending, self.unreported = self.unreported, []
+        self.written.clear()
         for who, u, model in pending:
             usage.record_tokens(self.slug, who, u, model=model, src="partial")
 
@@ -47,6 +49,10 @@ class MessagesMixin:
                 # kept until the run's result: the result's own figures replace them (they are only placeholders)
                 self.unreported.append((worker or self.persona, msg.usage, getattr(msg, "model", "") or ""))
             lead = self.persona
+            key = (worker or lead, getattr(msg, "model", "") or "")   # how much each role wrote: its share of the output
+            self.written[key] = self.written.get(key, 0) + sum(
+                len(b.text) if isinstance(b, TextBlock) else len(json.dumps(b.input or {}, default=str))
+                for b in msg.content if isinstance(b, (TextBlock, ToolUseBlock)))
             for block in msg.content:
                 if isinstance(block, TextBlock) and block.text.strip():
                     self.last_text[worker or lead] = block.text
@@ -109,8 +115,12 @@ class MessagesMixin:
             return
         if isinstance(msg, ResultMessage):
             if getattr(msg, "model_usage", None):
+                shares = usage.split_by_role(usage.model_deltas(self.seen_usage, msg.model_usage), self.unreported,
+                                             self.written, self.persona)
                 self.unreported.clear()
-                usage.record_result(self.slug, self.persona, usage.model_deltas(self.seen_usage, msg.model_usage))
+                self.written.clear()
+                for who, deltas in shares.items():
+                    usage.record_result(self.slug, who, deltas)
             else:
                 self.flush_usage()
             total = float(msg.total_cost_usd or 0)   # cumulative for the engine process

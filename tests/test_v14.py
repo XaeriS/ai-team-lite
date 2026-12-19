@@ -1,7 +1,7 @@
 """0.14.0: Fred pushes back like a business analyst (item 79)."""
 import asyncio
 
-from app import challenge, iterations, policy, projects, settings, tools, tracking
+from app import challenge, iterations, projects, settings, tools, tracking
 from app import engine as engine_mod
 from app.events import EventHub
 from fakeclaude import FakeClient
@@ -130,13 +130,12 @@ def test_existing_folder_is_not_gated(isolated):
 
 
 def test_early_helpers_need_no_approval():
-    kw = dict(kind="project", mode="plan", plan_approved=False, inside_project=lambda p: True, allowed_roots=[])
-    assert policy.decide("Agent", {"subagent_type": "challenger"}, **kw)[0] == "allow"
-    assert policy.decide("Agent", {"subagent_type": "scout"}, **kw)[0] == "allow"
-    assert policy.decide("Agent", {"subagent_type": "developer"}, **kw)[0] == "ask"
-    assert policy.decide("mcp__aiteam__record_challenge_review", {}, **kw)[0] == "allow"
-    assert policy.decide("mcp__aiteam__record_diagram", {}, **kw)[0] == "allow"
-    assert policy.decide("Agent", {"subagent_type": "challenger"}, **{**kw, "mode": "strict"})[0] == "ask"
+    from pathlib import Path
+    from app import rules
+    g = lambda tool, inp: rules.guard(tool, inp, project=Path("C:/p"), install=Path("C:/i"), plan_approved=False)
+    assert g("Agent", {"subagent_type": "challenger"}) is None and g("Agent", {"subagent_type": "scout"}) is None
+    assert g("Agent", {"subagent_type": "developer"})[0] == "ask"
+    assert g("mcp__aiteam__record_challenge_review", {}) is None and g("mcp__aiteam__record_diagram", {}) is None
 
 
 def test_requirements_proven_by_tests(isolated):
@@ -177,7 +176,6 @@ def test_commit_flags_unproven_requirements(isolated, monkeypatch):
         assert "NOT YET PROVEN BY A TEST: REQ-2" in out and "REQ-1," not in out
     finally:
         eng.shutdown()
-
 
 
 def test_l42_l43_finding_and_cleanup_tools(isolated):

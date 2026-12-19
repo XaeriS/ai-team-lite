@@ -11,7 +11,9 @@ Measured on the owner's PC from 14 Oct to 17 Dec 2026 (AI Team Lite 1.6.x):
   notes; photo-to-3D still does not give usable prints. The same image task was done directly in Claude Code.
 - The team works with less than Claude Code itself: Sonnet for the lead and the Developer, a 60-turn limit for the
   Developer, Haiku and effort "low" for reviews, Claude Code's own skills and settings switched off.
-- The lead (Fred) wrote 90 % of all output; the Developer 2 %. Output was 0.38 % of 2,035 M tokens.
+- Output was 0.38 % of 2,035 M tokens. *Corrected 2026-12-18:* this line first said the lead wrote 90 % of all output
+  and the Developer 2 %. That was wrong: 1.6.x booked a whole turn, workers included, to the lead. The engine's own
+  transcripts show the lead wrote 17 % of the output and made 1 % of the code edits, the Developer 41 % and 88 %.
 - 846 approval cards, 324 step restarts, 55 "stuck" events, 51 engine crashes.
 - The hard part comes last: Emberpane reached "expand photo" only around iteration 75, after many features around it.
 - The home-made guard (text patterns) has open medium findings (F-14, F-16, F-17); the home-made sandbox does not

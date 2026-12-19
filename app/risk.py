@@ -1,4 +1,4 @@
-"""Plain-English "what this does" and "risks" for every approval card (bug #7).
+"""Plain-English "what this does" for every approval card (bug #7, V2-6).
 
 This is the app's own check, so a risk level is always shown even if Fred forgets to explain. Fred's own
 explanation and (optionally) a free brain's explanation are shown next to it.
@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import policy
 
 HIGH, MEDIUM, LOW = "high", "medium", "low"
 
@@ -43,16 +42,18 @@ def _rel(path: str, root: Path) -> str:
         return path
 
 
-def explain(tool: str, inp: dict, root: Path, inside_project, roots: list[str] | None = None) -> dict:
-    """Return {"what": str, "risk": low|medium|high, "risk_reason": str}."""
-    roots = roots or [str(root)]
+def explain(tool: str, inp: dict, root: Path, inside_project) -> dict:
+    """Return {"what": str, "risk": low|medium|high, "risk_reason": str}. Wording only: whether a card is shown is
+    decided by Claude's engine and app/rules.py (V2-6); the card's risk then comes from the rule that asked."""
     if tool in ("Bash", "PowerShell"):
-        e = policy.explain_command(str(inp.get("command", "")), str(root), roots)   # CR-13: this exact command
-        return {"what": e["sentence"], "risk": e["risk"], "risk_reason": e["reason"]}
+        said = str(inp.get("description") or "").strip()
+        return {"what": (said.rstrip(".") + "." if said else "Runs the command shown below.") +
+                " Read the exact command below before you approve.", "risk": MEDIUM,
+                "risk_reason": "It runs a command on your PC."}
     if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
         path = str(inp.get("file_path") or inp.get("notebook_path") or "")
         rel = _rel(path, root)
-        inside = inside_project(path) or (bool(path) and not policy._abs_paths_outside(f'"{path}"', roots))
+        inside = inside_project(path)
         exists = Path(path).exists()
         if not inside:
             return {"what": f"{'Changes' if exists else 'Creates'} {path} (outside the project folder).", "risk": HIGH,

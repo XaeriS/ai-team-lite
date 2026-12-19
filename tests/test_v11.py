@@ -539,20 +539,6 @@ def test_diagram_refused_when_invalid_or_outside(isolated, monkeypatch):
         diagrams.record(p["slug"], "x", "architecture", "pie", *files[0])
 
 
-def test_diagram_policy_exception_is_narrow(isolated):
-    from app import policy
-    proj, inst = r"C:\Users\Alex\Projects\recipes", r"C:\Users\Alex\AppData\Local\Programs\AI Team Lite"
-    inside = lambda path: str(path).lower().startswith(proj.lower())
-    dec = lambda tool, inp: policy.decide(tool, inp, kind="project", mode="plan", plan_approved=False,
-                                          inside_project=inside, allowed_roots=[proj, inst])[0]
-    assert dec("Write", {"file_path": proj + r"\.archify\architecture-x\candidate.json"}) == "allow"
-    assert dec("Write", {"file_path": proj + r"\main.py"}) == "ask"                 # no plan yet: still asks
-    run = f'"{inst}\\node\\node.exe" "{inst}\\archify\\bin\\archify.mjs" finalize architecture .archify\\a\\c.json .archify\\a\\x.html'
-    assert dec("PowerShell", {"command": run}) == "allow"
-    assert dec("PowerShell", {"command": run + "; Remove-Item -Recurse C:\\"}) == "ask"       # chaining never allowed
-    assert dec("PowerShell", {"command": f'"{inst}\\node\\node.exe" archify.mjs render architecture a.json C:\\Users\\Other\\x.html'}) == "ask"
-
-
 def test_diagram_endpoints(isolated, monkeypatch):
     from app import diagrams
     p, files = _archify_project(monkeypatch, versions=("base",))

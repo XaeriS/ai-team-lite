@@ -93,8 +93,9 @@ def test_req30_filter_new_caps_at_three_and_drops_known(isolated):
 
 # ---- the team tool -----------------------------------------------------------------------------
 def test_req30_propose_ideas_is_a_listed_tool(isolated):
-    from app import policy
-    assert "propose_ideas" in policy.ALWAYS_ALLOW or "mcp__aiteam__propose_ideas" in policy.ALWAYS_ALLOW
+    from app import rules   # V2-6: every app tool runs alone except the GitHub steps
+    assert "mcp__aiteam" in rules.permission_settings(False)["permissions"]["allow"]
+    assert "mcp__aiteam__propose_ideas" not in rules.ASK_TOOLS
     hub, eng = _engine()
     try:
         s = eng.session(projects.create("Tool list")["slug"])

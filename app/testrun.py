@@ -16,7 +16,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import paths, procmem, sandbox, settings, winhelpers
+from . import paths, procmem, settings, winhelpers
 
 log = logging.getLogger(__name__)
 LOG_DIR = Path("reports") / "test-logs"
@@ -96,8 +96,6 @@ def run(command: str, cwd: Path, timeout: int = 300) -> tuple[bool, str]:
 def _run(command: str, cwd: Path, timeout: int) -> tuple[bool, str]:
     env = {**os.environ, "PATH": paths.tool_path(), "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
     hidden_desktop = settings.load().get("tests_hidden_desktop", True)
-    if sandbox.enabled() and sandbox.available():
-        return _run_boxed(command, cwd, env, timeout, hidden_desktop)
     if hidden_desktop:
         # L32: out of sight, on a desktop the user never sees; the normal way if Windows does not allow it
         try:
@@ -121,31 +119,6 @@ def _run(command: str, cwd: Path, timeout: int) -> tuple[bool, str]:
         finally:
             job.close()
             procmem.forget(p.pid)
-
-
-def _run_boxed(command: str, cwd: Path, env: dict, timeout: int, hidden_desktop: bool) -> tuple[bool, str]:
-    """REQ-22: the test command inside the project's container (on the hidden desktop when that is on).
-    When the container cannot be set up the run is refused (never run unboxed while the sandbox is on)."""
-    try:
-        proc = sandbox.start_process(sandbox.shell_line(command), cwd, cwd, env=env, merge=True,
-                                     desktop=winhelpers.TEST_DESKTOP if hidden_desktop else None)
-    except OSError as e:
-        sandbox.note_unprotected(cwd, str(e))
-        return False, ("The tests were not run: the safe box (sandbox) could not be started, and the sandbox is on. "
-                       "Fix the sandbox or turn it off in the settings.")
-    job = winhelpers.KillJob(getattr(proc, "pid", 0))   # CR-10
-    procmem.register_folder(cwd, getattr(proc, "pid", 0), "tests")
-    try:
-        out, err = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        job.kill()
-        proc.kill()
-        out, err = proc.communicate()
-        return False, (out or "") + (err or "") + f"\nTests timed out after {timeout} s." + TIMEOUT_HINT
-    finally:
-        job.close()
-        procmem.forget(getattr(proc, "pid", 0))
-    return proc.returncode == 0, (out or "") + (err or "")
 
 
 def save_log(folder: Path, label: str, command: str, output: str) -> str:

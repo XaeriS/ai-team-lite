@@ -35,3 +35,7 @@ FRESH_MARKERS = ("start_iteration(", "Continue iteration", "user released iterat
 CONTINUE_TEXT = ("[App] The Claude plan's usage limit has reset. Continue the work exactly where you stopped; do not "
                  "redo steps that were already finished. Tell the user in one line what you are resuming.")
 MAX_MESSAGE_MB = 50   # L67: largest message accepted from Claude's engine (its default, 1 MB, stopped a project)
+
+# V2-6: an approval card left open when the app closed
+SAVED_CARD_HOURS = 24   # can be answered this long
+GRANT_MINUTES = 60      # a yes lets that exact action run once, within this time

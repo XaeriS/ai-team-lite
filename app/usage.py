@@ -299,6 +299,43 @@ def model_deltas(seen: dict, model_usage: dict) -> dict:
     return out
 
 
+def _split(total: int, weights: dict[str, float]) -> dict[str, int]:
+    """Whole numbers in proportion to the weights that add up to exactly `total`."""
+    whole = sum(weights.values())
+    exact = {w: total * v / whole for w, v in weights.items()}
+    out = {w: int(x) for w, x in exact.items()}
+    for w in sorted(exact, key=lambda w: exact[w] - out[w], reverse=True)[:total - sum(out.values())]:
+        out[w] += 1
+    return out
+
+
+def split_by_role(deltas: dict, calls: list, written: dict, lead: str) -> dict[str, dict]:
+    """The engine reports one total per model for a whole turn, workers included. Share it among the roles that made
+    the calls: input and cache by each role's own messages, output by how much each role wrote (the messages' output
+    figures are placeholders). The shares always add up to the engine's total; without any message it is the lead's.
+    calls: (who, usage, model) per model call; written: (who, model) -> characters."""
+    keys = {"in": "input_tokens", "cache_read": "cache_read_input_tokens", "cache_write": "cache_creation_input_tokens"}
+    out: dict[str, dict] = {}
+    for model, figures in deltas.items():
+        mine = [(who, u or {}) for who, u, m in calls if m and (m == model or model.startswith(m) or m.startswith(model))]
+        chars: dict[str, float] = {}
+        for (who, m), n in written.items():
+            if m and n and (m == model or model.startswith(m) or m.startswith(model)):
+                chars[who] = chars.get(who, 0) + n
+        counts: dict[str, float] = {}
+        for who, _ in mine:
+            counts[who] = counts.get(who, 0) + 1
+        for field, total in figures.items():
+            weights = dict(chars) if field == "out" else {}
+            if field != "out":
+                for who, u in mine:
+                    weights[who] = weights.get(who, 0) + int(u.get(keys[field]) or 0)
+            weights = {w: v for w, v in weights.items() if v > 0} or counts or {lead: 1}
+            for who, n in _split(total, weights).items():
+                out.setdefault(who, {}).setdefault(model, dict.fromkeys(figures, 0))[field] = n
+    return out
+
+
 def cost_delta(seen_cost: float, cost: float) -> float:
     """Same for the cumulative total_cost_usd: only the increment (the whole figure after a restart)."""
     return cost - seen_cost if cost >= seen_cost else cost

@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from app import sandbox, settings, testrun
+from app import settings, testrun
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="job objects are a Windows feature")
 
@@ -58,21 +58,6 @@ def _command(tmp_path, mode):
 def _fallback(monkeypatch):
     real = settings.load()
     monkeypatch.setattr(settings, "load", lambda: {**real, "tests_hidden_desktop": False})
-    monkeypatch.setattr(sandbox, "enabled", lambda: False)
-
-
-def _boxed(monkeypatch):
-    real = settings.load()
-    monkeypatch.setattr(settings, "load", lambda: {**real, "tests_hidden_desktop": False})
-    monkeypatch.setattr(sandbox, "enabled", lambda: True)
-    monkeypatch.setattr(sandbox, "available", lambda: True)
-    monkeypatch.setattr(sandbox, "shell_line", lambda c: c)
-    monkeypatch.setattr(sandbox, "note_unprotected", lambda *a, **k: None)
-
-    def start(line, *a, **k):
-        return subprocess.Popen(line, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                creationflags=0x08000000)
-    monkeypatch.setattr(sandbox, "start_process", start)
 
 
 def _check(tmp_path, mode, timeout):
@@ -98,13 +83,3 @@ def test_fallback_normal_finish_leaves_no_grandchild(tmp_path, monkeypatch):
     assert ok is True
 
 
-def test_sandbox_timeout_leaves_no_grandchild(tmp_path, monkeypatch):
-    _boxed(monkeypatch)
-    ok, out = _check(tmp_path, "wait", 5)
-    assert ok is False and "timed out" in out
-
-
-def test_sandbox_normal_finish_leaves_no_grandchild(tmp_path, monkeypatch):
-    _boxed(monkeypatch)
-    ok, _ = _check(tmp_path, "exit", 30)
-    assert ok is True

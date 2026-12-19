@@ -126,7 +126,7 @@ def test_question_while_card_waits_goes_to_fred(isolated):
         c.secret_result = result
         for m in msgs:
             yield m
-        ok, result, msgs, _ = await c.use_tool("PowerShell", {"command": "mkdir out"})
+        ok, result, msgs, _ = await c.use_tool("PowerShell", {"command": "winget install out"})
         c.approval_result = result
         for m in msgs:
             yield m

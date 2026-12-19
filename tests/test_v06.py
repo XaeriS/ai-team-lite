@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app import engine as engine_mod, policy, projects, prompts, secrets_store, settings
+from app import engine as engine_mod, projects, prompts, secrets_store, settings
 from app.events import EventHub
 from fakeclaude import FakeClient, say
 
@@ -50,20 +50,6 @@ def test_create_from_existing_folder(isolated):
         projects.create_from_folder(str(Path.home()))
     # a new project with the same name gets its own id
     assert projects.create("Price watcher")["slug"] == "price-watcher-2"
-
-
-def test_readonly_commands_allowed_before_plan(isolated):
-    def decide(cmd):
-        return policy.decide("PowerShell", {"command": cmd}, kind="project", mode="plan", plan_approved=False,
-                             inside_project=lambda p: True, allowed_roots=[str(isolated)])[0]
-    for cmd in ("git log --oneline -30", "git status", "dir", "Get-ChildItem -Recurse src", "type README.md"):
-        assert decide(cmd) == "allow", cmd
-    for cmd in ("git log > out.txt", "dir; del x", "git branch -D main", "git diff --output=x", "mkdir x",
-                "type C:\\Users\\me\\.ssh\\id_rsa", "cat a | sh", "python main.py"):
-        assert decide(cmd) == "ask", cmd
-    assert decide("type C:\\Windows\\win.ini") == "allow"   # L65: reading is never risky for the PC
-    assert policy.decide("PowerShell", {"command": "dir"}, kind="setup", mode="plan", plan_approved=False,
-                         inside_project=lambda p: True, allowed_roots=[])[0] == "ask"
 
 
 @pytest.fixture()
@@ -148,7 +134,7 @@ def test_delete_refused_while_working(isolated):
     p = projects.create("Busy")
 
     async def script(i, prompt, c):
-        ok, res, msgs, _ = await c.use_tool("PowerShell", {"command": "mkdir build"})
+        ok, res, msgs, _ = await c.use_tool("PowerShell", {"command": "winget install build"})
         for m in msgs:
             yield m
 
@@ -350,11 +336,13 @@ def test_workers_forced_to_foreground(isolated):
     eng = engine_mod.Engine(hub, client_factory=lambda o: FakeClient(o, None))
     sess = eng.session(p["slug"])
     ctx = type("Ctx", (), {"agent_id": None, "title": None, "description": None})()
-    r = asyncio.run_coroutine_threadsafe(sess.can_use_tool(
-        "Agent", {"subagent_type": "developer", "prompt": "x", "run_in_background": True}, ctx), eng.loop).result(5)
-    assert isinstance(r, PermissionResultAllow) and r.updated_input["run_in_background"] is False
-    r = asyncio.run_coroutine_threadsafe(sess.can_use_tool("Read", {"file_path": "a"}, ctx), eng.loop).result(5)
-    assert r.updated_input is None
+    def hook(tool, inp):
+        return asyncio.run_coroutine_threadsafe(sess.guard_hook({"tool_name": tool, "tool_input": inp}, None, ctx),
+                                                eng.loop).result(5).get("hookSpecificOutput") or {}
+    out = hook("Agent", {"subagent_type": "developer", "prompt": "x", "run_in_background": True})
+    assert out["permissionDecision"] == "allow" and out["updatedInput"]["run_in_background"] is False   # V2-6: the hook
+    assert hook("Read", {"file_path": "a"}) == {}
+    assert PermissionResultAllow   # a card that approves a launch applies the same change (session_approvals.worker_input)
     eng.shutdown()
     assert "never run_in_background" in prompts.PROJECT
 

@@ -35,16 +35,20 @@ def test_engine_applies_models(isolated):
     eng = engine_mod.Engine(hub, client_factory=lambda o: FakeClient(o, None))
     sess = eng.session(p["slug"])
 
-    def allow(inp):
-        return asyncio.run_coroutine_threadsafe(sess.can_use_tool("Agent", inp, CTX), eng.loop).result(5).updated_input
+    def allow(inp):   # V2-6: the guard hook sets the model (auto mode does not show worker launches to the app)
+        out = asyncio.run_coroutine_threadsafe(sess.guard_hook({"tool_name": "Agent", "tool_input": inp}, None, CTX),
+                                               eng.loop).result(5)
+        return out["hookSpecificOutput"].get("updatedInput") or inp
 
     assert allow({"subagent_type": "developer", "prompt": "x", "model": "haiku"})["model"] == "haiku"
-    assert allow({"subagent_type": "reviewer", "prompt": "x"})["model"] == "haiku", "default for the role"
+    assert allow({"subagent_type": "reviewer", "prompt": "x"})["model"] == "opus", "default for the role (V2-1)"
+    assert allow({"subagent_type": "tester", "prompt": "x"})["model"] == "sonnet"
     assert allow({"subagent_type": "developer", "prompt": "x", "model": "claude-opus-5-5"})["model"] == "opus"
-    settings.save({"model_auto": False, "role_models": {"Developer": "opus"}})  # old settings are ignored in Lite
-    assert allow({"subagent_type": "developer", "prompt": "x"})["model"] == "sonnet"
+    settings.save({"model_auto": False, "role_models": {"Developer": "sonnet"}})  # old settings are ignored
+    assert allow({"subagent_type": "developer", "prompt": "x"})["model"] == "opus"
     opts = sess.build_options()
-    assert opts.model == "claude-sonnet-5-5" and opts.agents["developer"].model == "sonnet"
+    assert opts.model == "claude-opus-5-5" and opts.agents["developer"].model == "opus"
+    assert opts.agents["challenger"].model == "opus" and opts.agents["scout"].model == "sonnet"
     projects.update(p["slug"], phase="architecture")
     assert sess.build_options().model == "claude-opus-5-5", "Mat starts on Opus"
     eng.shutdown()

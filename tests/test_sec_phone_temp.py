@@ -1,9 +1,8 @@
-"""M-5: a phone approval card shows what is being approved. M-4: Claude's engine and the test / Launch programs
-do not share one writable folder."""
+"""M-5: a phone approval card shows what is being approved. (M-4 went with the sandbox in 2.0.)"""
 from pathlib import Path
 from types import SimpleNamespace
 
-from app import engine_text, risk, sandbox, telegram
+from app import engine_text, risk, telegram
 
 ROOT = Path("C:/proj/demo")
 
@@ -12,8 +11,7 @@ def _card(tool, inp, rk=None):
     """The card as the app builds it (engine_text.approval_card + risk.explain), as the phone would get it."""
     card = engine_text.approval_card(tool, inp, SimpleNamespace(), ROOT)
     card["who"] = "Fred"
-    card.update(risk.explain(tool, inp, ROOT, lambda p: str(p).replace("\\", "/").startswith("C:/proj/demo"),
-                             [str(ROOT)]))
+    card.update(risk.explain(tool, inp, ROOT, lambda p: str(p).replace("\\", "/").startswith("C:/proj/demo")))
     if rk:
         card["risk"] = rk
     return card
@@ -79,51 +77,6 @@ def _under(path, root):
         return True
     except ValueError:
         return False
-
-
-def test_engine_and_test_containers_have_different_temp_folders(isolated):
-    proj = isolated / "proj"
-    proj.mkdir()
-    a, b = sandbox.temp_dir(proj), sandbox.engine_temp_dir(proj)
-    assert a != b
-    assert not _under(a, b) and not _under(b, a)
-
-
-def test_the_test_container_cannot_write_the_engine_temp_folder_and_back(isolated):
-    proj = isolated / "proj"
-    proj.mkdir()
-    tests_rw = _rw(sandbox.access_list(proj))
-    engine_rw = _rw(sandbox.engine_access_list(proj, config=False))
-    assert not any(_under(sandbox.engine_temp_dir(proj), r) for r in tests_rw)
-    assert not any(_under(sandbox.temp_dir(proj), r) for r in engine_rw)
-    assert sandbox.engine_temp_dir(proj) in engine_rw
-
-
-def test_nobody_in_a_box_can_write_the_folder_python_loads_sitecustomize_from(isolated):
-    proj = isolated / "proj"
-    proj.mkdir()
-    site = sandbox.site_dir(proj)
-    for entries in (sandbox.access_list(proj), sandbox.engine_access_list(proj, config=True)):
-        assert not any(_under(site, r) for r in _rw(entries)), "a box can rewrite sitecustomize.py"
-
-
-def test_the_engine_is_started_with_its_own_temp_folder(isolated, monkeypatch):
-    proj = isolated / "proj"
-    proj.mkdir()
-    monkeypatch.setattr(sandbox, "enabled", lambda: True)
-    monkeypatch.setattr(sandbox, "prepare", lambda *a, **k: "S-1-15-2-1")
-    monkeypatch.setattr(sandbox, "_allow_engine_folder", lambda *a, **k: None)
-    monkeypatch.setattr(sandbox, "shell_problem", lambda p: "")
-    cmd = sandbox.engine_command([str(isolated / "claude.exe"), "--x"], proj)
-    assert "--" in cmd and cmd[3] == str(sandbox.engine_temp_dir(proj))
-    assert cmd[3] != str(sandbox.temp_dir(proj))
-
-
-def test_test_programs_get_the_test_temp_folder_not_the_engines(isolated):
-    proj = isolated / "proj"
-    proj.mkdir()
-    env = sandbox.box_env(proj, {})
-    assert env["TEMP"] == str(sandbox.temp_dir(proj)) != str(sandbox.engine_temp_dir(proj))
 
 
 # ------------------------------------------------------------------ masking

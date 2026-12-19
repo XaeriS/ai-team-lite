@@ -6,6 +6,13 @@ Each version is on the [Releases page](https://github.com/XaeriS/ai-team-lite/re
 See V2_PLAN.md. Built step by step; not released yet.
 - **Runs beside 1.x.** The preview is called "AI Team Lite 2 Preview": its own window, data folder, Claude sign-in,
   saved keys, Start menu entry and uninstaller, so 1.x keeps working untouched while 2.0 is built.
+- **New engine and team.** Claude's own auto mode and the app's rules decide what runs alone. Installs, Windows
+  settings, GitHub and files outside the project ask on a card. Opus is the default for Fred, Mat, the Developer, the
+  Reviewer and the challenger. Fred manages and checks; he cannot change the project's code.
+- **Approval cards survive a restart.** A card open when the app closes can be answered for a day; a yes runs exactly
+  that action, once.
+- **Usage shows who really used the tokens.** A turn's tokens were all counted as Fred's; each role now gets its share.
+- **Removed:** the home-made sandbox and its setting, and the text-pattern command checks.
 
 ## 1.6.7 (2026-12-07)
 - **Less memory in the tray.** With "keep running in the tray" on, closing the window now frees it; "Open" in the tray

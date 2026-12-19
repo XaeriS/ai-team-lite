@@ -50,10 +50,6 @@ def hide_engine_console(force: bool = False) -> bool:
 
     async def open_process(*args, **kwargs):
         kwargs["creationflags"] = int(kwargs.get("creationflags") or 0) | CREATE_NO_WINDOW
-        if args and paths.IS_WINDOWS and kwargs.get("cwd"):
-            # REQ-22: the engine of a project runs inside that project's sandbox (unchanged if it cannot)
-            from . import sandbox
-            args = (await anyio.to_thread.run_sync(sandbox.engine_command, args[0], kwargs["cwd"]), *args[1:])
         proc = await original(*args, **kwargs)
         if kwargs.get("cwd"):
             from . import procmem   # CR-9: memory per project
@@ -406,14 +402,8 @@ def screenshot_command(command: str, cwd: Path, out: Path, wait_seconds: float =
 
 # ---------------------------------------------------------------------------- launching
 def _start_app_unregistered(command: str, cwd: Path):
-    """REQ-22: the project's app starts inside the project's sandbox when it is on; the normal way when it is off
-    or the sandbox cannot be set up (then the approval cards say so). Returns (process, boxed)."""
-    from . import sandbox
-    if sandbox.enabled() and sandbox.available():
-        try:
-            return sandbox.start_process(sandbox.shell_line(command), cwd, cwd, capture=False, new_console=True), True
-        except OSError as e:
-            sandbox.note_unprotected(cwd, str(e))
+    """The project's app in its own window. Returns (process, boxed); boxed is always False since 2.0 (no sandbox
+    on Windows: V2_PLAN.md)."""
     flags = NEW_CONSOLE if paths.IS_WINDOWS else 0
     return subprocess.Popen(command, cwd=str(cwd), shell=True, creationflags=flags,
                             start_new_session=not paths.IS_WINDOWS), False

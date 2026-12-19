@@ -18,8 +18,9 @@ CLAUDE = {
               "good_for": "simple, quick steps: small fixes, re-running tests, checks, summaries"},
 }
 ROLES = ["Fred", "Mat", "Developer", "Tester", "Reviewer"]
-# What "Let Fred choose" starts from for each role (Fred may pick another model per brief)
-AUTO_DEFAULTS = {"Fred": "sonnet", "Mat": "opus", "Developer": "sonnet", "Tester": "sonnet", "Reviewer": "haiku"}
+# V2-1 (owner, 2026-12-17): the most capable model for the lead, the builder, the reviewer and the challenger
+AUTO_DEFAULTS = {"Fred": "opus", "Mat": "opus", "Developer": "opus", "Tester": "sonnet", "Reviewer": "opus",
+                 "Challenger": "opus", "Scout": "sonnet"}
 WORKER_KEYS = {"developer": "Developer", "tester": "Tester", "reviewer": "Reviewer"}
 
 # USD per million tokens: input, output, cache read, cache write. Checked 2026-10-10 against the providers'
@@ -54,11 +55,9 @@ def guide() -> str:
     """Instructions for Fred about which model to give each brief."""
     return "\n".join([
         "- Claude models: " + ", ".join(f'"{k}" ({v["good_for"]})' for k, v in CLAUDE.items()) + ".",
-        "- You choose the model for each worker brief with the Agent tool's model parameter, to balance quality "
-        "and usage: the cheapest model that can do the step well. Defaults: Developer "
-        f'"{for_role("Developer")}", Tester "{for_role("Tester")}", Reviewer "{for_role("Reviewer")}".',
-        "- Escalate: if a step fails (tests keep failing, the reviewer rejects twice), give the retry to a "
-        "stronger model and say so in one line. Go back to the cheaper model for the next ordinary step.",
+        "- Defaults: Developer " f'"{for_role("Developer")}", Tester "{for_role("Tester")}", Reviewer '
+        f'"{for_role("Reviewer")}". Keep them: quality first. Only a purely mechanical step (re-running a check, '
+        "renaming) may go to a cheaper model with the Agent tool's model parameter.",
     ])
 
 

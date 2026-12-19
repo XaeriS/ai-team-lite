@@ -48,7 +48,6 @@ DEFAULTS = {
     "flash_taskbar": True,           # REQ-28: flash the taskbar button while a project waits for me
     "full_test_timeout_min": 20,    # CR-10: time limit of a full test run, in minutes
     "compact_earlier": True,        # CR-7: the engine compacts the conversation earlier (fewer tokens)
-    "sandbox_enabled": True,         # REQ-22: the team's commands run in a Windows AppContainer (app/sandbox.py)
     "ollama_stop_on_exit": False,    # stop Ollama when AI Team Lite closes (only if AI Team Lite started it)
     "auto_resume": False,            # resume interrupted work automatically at start
     "user_name": "",

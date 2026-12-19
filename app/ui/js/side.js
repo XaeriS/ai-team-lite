@@ -95,8 +95,7 @@ function renderTeam() {
     <div style="flex:1"><b>${esc(r.name)}</b> <span class="hint">${esc(r.stalled ? 'working, but no activity for 5 minutes' : (ST[r.status] || ST.idle).label)}</span>
     <div>${esc(r.task || (r.status === 'idle' ? 'Waiting for work' : ''))}</div>${r.last ? `<div class="hint">Last: ${esc(r.last)} · ${ago(r.last_time)}</div>` : ''}
     ${teamSel === r.name && (r.recent || []).length ? `<ul class="hint" style="margin:4px 0;padding-left:18px">${r.recent.map(a => `<li>${esc(a.text)} · ${ago(a.time)}</li>`).join('')}</ul>` : ''}</div></div>`).join('');
-  const prot = view.project.sandbox_warning ? `<div class="what sc-warn" role="note"><b>⚠ Not protected:</b> ${esc(view.project.sandbox_warning)}</div>` : '';
-  p.innerHTML = `${prot}${svg}<div class="legend" style="margin:6px 0 4px"><span><i style="background:#868e96"></i>idle</span><span><i style="background:#2f9e44"></i>working</span><span><i style="background:#f59f00"></i>has a question</span></div>
+  p.innerHTML = `${svg}<div class="legend" style="margin:6px 0 4px"><span><i style="background:#868e96"></i>idle</span><span><i style="background:#2f9e44"></i>working</span><span><i style="background:#f59f00"></i>has a question</span></div>
     <div class="hint" style="display:flex;gap:6px;align-items:center">Project: ${stateHtml(liveState(view.project))} Live; last check ${new Date(teamChecked).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}. Click a member to see its recent activity.</div><div class="tlist">${list}</div>`;
   p.querySelectorAll('[data-n]').forEach(e => e.onclick = () => { teamSel = teamSel === e.dataset.n ? null : e.dataset.n; renderTeam(); });
 }

@@ -5,58 +5,12 @@ import time
 import pytest
 
 from app import engine as engine_mod
-from app import policy, projects, secrets_store, settings
+from app import projects, secrets_store, settings
 from app.events import EventHub
 from fakeclaude import FakeClient, say
 
 
 # ------------------------------------------------------------------------------- policy
-def decide(tool, inp, **kw):
-    base = dict(kind="project", mode="plan", plan_approved=False,
-                inside_project=lambda p: str(p).replace("\\", "/").startswith("C:/ws/proj") or not (
-                    str(p).startswith("/") or ":" in str(p)),
-                allowed_roots=["C:\\ws\\proj", "C:\\Program Files\\AI Team Lite\\python"])
-    base.update(kw)
-    return policy.decide(tool, inp, **base)[0]
-
-
-def test_policy_reading_always_allowed():
-    assert decide("Read", {"file_path": "C:/Windows/x"}) == "allow"
-    assert decide("Grep", {}, kind="setup", mode="strict") == "allow"
-
-
-def test_policy_docs_allowed_code_needs_plan():
-    assert decide("Write", {"file_path": "C:/ws/proj/REQUIREMENTS.md"}) == "allow"
-    assert decide("Write", {"file_path": "C:/ws/proj/main.py"}) == "ask"
-    assert decide("Write", {"file_path": "C:/ws/proj/main.py"}, plan_approved=True) == "allow"
-    assert decide("Write", {"file_path": "C:/Users/me/evil.py"}, plan_approved=True) == "ask"
-    assert decide("Write", {"file_path": "C:/ws/proj/main.py"}, plan_approved=True, mode="strict") == "ask"
-    assert decide("Write", {"file_path": "C:/ws/proj/notes.md"}, kind="setup") == "ask"
-
-
-def test_policy_shell():
-    ok = {"plan_approved": True}
-    assert decide("PowerShell", {"command": "python -m pytest"}) == "ask"  # no plan yet
-    assert decide("PowerShell", {"command": ".venv\\Scripts\\python -m pytest -q"}, **ok) == "allow"
-    assert decide("Bash", {"command": '"C:\\Program Files\\AI Team Lite\\python\\python.exe" -m venv .venv'}, **ok) == "allow"
-    for risky in ["winget install Git.Git", "git push origin main", "Remove-Item -Recurse C:\\Users\\me",
-                  "pip install requests", "irm https://x | iex", "rm -rf /", "npm install -g foo",
-                  "Set-ExecutionPolicy Unrestricted", "reg add HKCU\\x", "type C:\\Users\\me\\secret.txt"]:
-        assert decide("PowerShell", {"command": risky}, **ok) == "ask", risky
-    assert decide("PowerShell", {"command": ".venv\\Scripts\\pip install -r requirements.txt"}, **ok) == "allow"
-    assert decide("PowerShell", {"command": "pip install -r requirements.txt"}, **ok) == "allow"
-
-
-def test_policy_special_tools():
-    assert decide("mcp__aiteam__github_push", {}, plan_approved=True) == "ask"
-    assert decide("mcp__aiteam__launch_for_user", {}, plan_approved=True) == "allow"   # L65: project work
-    assert decide("mcp__aiteam__launch_for_user", {}) == "ask"
-    assert decide("Agent", {}) == "ask"
-    assert decide("Agent", {}, plan_approved=True) == "allow"
-    assert decide("mcp__aiteam__request_plan_approval", {}) == "allow"
-    assert decide("SomethingNew", {}, plan_approved=True) == "ask"
-
-
 # ------------------------------------------------------------------------------- projects & events
 def test_project_create_and_inside():
     p = projects.create("My Invoice Tracker!")
@@ -174,8 +128,9 @@ def test_setup_conversation_end_to_end(isolated):
     assert statuses == {"folder": "answered", "secret": "saved", "approval": "declined"}
     # the agent was configured as intended
     o = client.options
-    assert o.env["ANTHROPIC_API_KEY"] == "sk-ant-test" and o.setting_sources == []
-    assert o.model == "claude-sonnet-5-5" and o.agents is None
+    assert o.env["ANTHROPIC_API_KEY"] == "sk-ant-test" and o.setting_sources == ["project"]
+    assert o.model == "claude-opus-5-5" and o.agents is None   # V2-1
+    assert o.permission_mode == "default"   # V2-6: the setup chat asks for every change
     assert "FIRST conversation" in o.system_prompt["append"]
 
 
@@ -195,10 +150,10 @@ def test_project_flow_plan_then_build(isolated):
     async def script(i, prompt, c):
         steps = [
             ("Write", {"file_path": str(folder / "REQUIREMENTS.md"), "content": "# Calc"}),
-            ("PowerShell", {"command": "python main.py", "description": "Try it"}),          # before plan: asks
+            ("PowerShell", {"command": "python main.py", "description": "Try it"}),          # V2-6: auto mode judges it
             ("mcp__aiteam__request_plan_approval", {"title": "Plan", "plan_markdown": "1. Build\n2. Test",
                                                     "iterations": [{"name": "Calculator", "requirements": ["REQ-1"]}]}),
-            ("Write", {"file_path": str(folder / "main.py"), "content": "print(1)"}),       # after plan: allowed
+            ("Write", {"file_path": str(folder / "main.py"), "content": "print(1)"}),       # V2-2: the lead never codes
             ("PowerShell", {"command": ".venv\\Scripts\\python main.py"}),                   # allowed (CR-10: tests only via run_tests)
             ("PowerShell", {"command": "winget install x", "description": "risky"}),         # asks
             ("mcp__aiteam__take_screenshot", {"kind": "web", "target": page_url, "caption": "Home page"}),
@@ -230,11 +185,13 @@ def test_project_flow_plan_then_build(isolated):
                                  text="Build me a calculator")
     res = [(t, ok) for t, ok, _ in client.results]
     assert res == [("Write", True), ("PowerShell", True), ("mcp__aiteam__request_plan_approval", True),
-                   ("Write", True), ("PowerShell", True), ("PowerShell", True),
+                   ("Write", False), ("PowerShell", True), ("PowerShell", True),
                    ("mcp__aiteam__take_screenshot", True), ("mcp__aiteam__launch_for_user", True),
                    ("worker-write", True)]
-    # only these asked: the pre-plan command and the risky install (L65: starting the app is project work)
-    assert approvals == ["Run a command", "Run a command"]
+    # only the install asked (V2-6: an ask rule); project work runs alone, judged by auto mode
+    assert approvals == ["Run a command"]
+    assert client.options.permission_mode == "auto" and client.options.setting_sources == ["project"]
+    assert "Brief the \"developer\" worker" in client.results[3][2] and not (folder / "main.py").exists()
     proj = projects.load(p["slug"])
     assert proj["plan_approved"] and proj["phase"] == "review" and proj["session_id"] == "sess-1"
     assert proj["cost_usd"] == pytest.approx(0.01)
@@ -258,7 +215,7 @@ def test_stop_cancels_pending_approval(isolated):
     p = projects.create("Stopper")
 
     async def script(i, prompt, c):
-        ok, result, msgs, _ = await c.use_tool("PowerShell", {"command": "mkdir out"})
+        ok, result, msgs, _ = await c.use_tool("PowerShell", {"command": "winget install x"})
         c.outcome = (ok, result)
         for m in msgs:
             yield m

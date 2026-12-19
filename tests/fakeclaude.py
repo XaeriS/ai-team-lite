@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import itertools
+import json
+import re
+from pathlib import Path
 
 from claude_agent_sdk import (
     AssistantMessage,
     PermissionResultAllow,
+    PermissionResultDeny,
     ResultMessage,
     SystemMessage,
     TextBlock,
@@ -78,7 +82,13 @@ class FakeClient:
                                         usage={"input_tokens": 2000, "output_tokens": 400}, message_id=f"m{tid}"))
         msgs = []
         ctx = type("Ctx", (), {"agent_id": "a1" if parent else None, "title": None, "description": None})()
-        decision = await self.options.can_use_tool(name, inp, ctx)
+        verdict = await self.engine_verdict(name, inp, agent_id="a1" if parent else None)
+        if verdict == "ask":
+            decision = await self.options.can_use_tool(name, inp, ctx)
+        elif verdict == "allow":
+            decision = PermissionResultAllow()
+        else:
+            decision = PermissionResultDeny(message=verdict.removeprefix("deny:"))
         allowed = isinstance(decision, PermissionResultAllow)
         self.permission_log.append((name, "allow" if allowed else "deny"))
         result = getattr(decision, "message", "")
@@ -89,3 +99,52 @@ class FakeClient:
             result = "ok"
         msgs.append(UserMessage(content=[ToolResultBlock(tid, result, is_error=not allowed)]))
         return allowed, result, msgs, tid
+
+    async def engine_verdict(self, name, inp, agent_id=None) -> str:
+        """What Claude's engine does before it asks the app (V2-6), simplified: the PreToolUse hooks, then the
+        deny / ask / allow rules from the settings, then the mode (auto mode's safety model is taken as "allow").
+        Returns "allow", "ask" or "deny:<message>"."""
+        for matcher in (self.options.hooks or {}).get("PreToolUse", []):
+            for hook in matcher.hooks:
+                out = (await hook({"tool_name": name, "tool_input": inp, **({"agent_id": agent_id} if agent_id else {})}, None, None) or {}).get("hookSpecificOutput") or {}
+                d = out.get("permissionDecision")
+                if out.get("updatedInput"):
+                    inp.clear()
+                    inp.update(out["updatedInput"])
+                if d == "allow":
+                    return "allow"
+                if d == "deny":
+                    return "deny:" + str(out.get("permissionDecisionReason") or "")
+                if d == "ask":
+                    return "ask"
+        perms = json.loads(self.options.settings or "{}").get("permissions", {})
+        for kind in ("deny", "ask", "allow"):
+            if any(rule_matches(r, name, inp, self.options.cwd) for r in perms.get(kind, [])):
+                return "deny:denied by a rule" if kind == "deny" else kind
+        return "allow" if self.options.permission_mode == "auto" else "ask"
+
+
+def rule_matches(rule: str, name: str, inp: dict, cwd) -> bool:
+    """The engine's permission-rule syntax, as far as the app's rules use it."""
+    m = re.fullmatch(r"([\w-]+)(?:\((.*)\))?", rule)
+    if not m:
+        return False
+    tool, spec = m.group(1), m.group(2)
+    if spec is None:
+        return name == tool or (tool.startswith("mcp__") and tool.count("__") == 1 and name.startswith(tool + "__"))
+    if name != tool:
+        return False
+    if spec.endswith(":*"):
+        return " ".join(str(inp.get("command") or "").split()).lower().startswith(spec[:-2].lower())
+    path = str(inp.get("file_path") or inp.get("notebook_path") or inp.get("path") or "")
+    if not path:
+        return False
+    if not spec.endswith("**") or not spec.startswith(("./", "//")):
+        return False
+    folder = spec[2:-2].rstrip("/")   # "./**" -> "", "//C:/x/**" -> "C:/x"
+    base = (Path(cwd) / folder) if spec.startswith("./") else Path(folder)
+    try:
+        Path(path if Path(path).is_absolute() else Path(cwd) / path).resolve().relative_to(base.resolve())
+        return True
+    except (ValueError, OSError):
+        return False

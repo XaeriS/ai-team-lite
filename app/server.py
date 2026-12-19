@@ -12,7 +12,7 @@ import time
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import (__version__, auth, brains, challenge, checkpoints, engine as engine_mod, features, iterations, journal,
-               paths, procmem, projects, routes_projects, routes_setup, routes_work, sandbox, scorecard, secrets_store, settings,
+               paths, procmem, projects, routes_projects, routes_setup, routes_work, scorecard, secrets_store, settings,
                skills as skills_mod, spelling, telegram, tooling, tools, tracking, updates, usage, voice)
 from .engine import Engine
 from .events import EventHub
@@ -96,7 +96,7 @@ class App:
                                            "pipeline_auto", "voice_end_word", "voice_silence_seconds", "voice_review",
                                            "voice_auto_listen", "voice_model", "voice_language", "auto_resume",
                                            "close_to_tray", "scorecard_online", "flash_taskbar",
-                                           "sandbox_enabled", "installer_dir", "full_test_timeout_min")}
+                                           "installer_dir", "full_test_timeout_min")}
             | {"workspace_dir": str(settings.workspace()), "spell_check": bool(s.get("spell_check", True)),
                "spell_languages": spelling.languages(), "spell_all": spelling.LANGUAGES},
             "github_connected": secrets_store.has("github_token"),
@@ -140,7 +140,6 @@ class App:
              "detail": self.engine.project_detail_state(slug, p), "long_step": self.engine.long_step(slug)}
         p["launch"] = engine_mod.launch_info(slug, p)
         p["estimate"] = iterations.cost_estimate(slug)
-        p["sandbox_warning"] = sandbox.sandbox_status(projects.project_dir(slug))["warning"]   # H-3
         return {"project": p, "history": history, "history_from": start, "busy": self.engine.is_busy(slug) or p["state"] == "working",
                 "team": self.engine.session(slug).team_snapshot(), "progress": iterations.progress(slug),
                 "docs": {"requirements": projects.read_doc(slug, "REQUIREMENTS.md"),
@@ -151,11 +150,11 @@ class App:
                 "screenshots": self._screens(slug), "seq": self.hub.seq}
 
     def _history(self, slug: str) -> list[dict]:
-        """The chat; cards still pending from an earlier run show as expired."""
+        """The chat; cards still pending from an earlier run show as expired, except approvals (V2-6: still answerable)."""
         live = self.engine.pending_for(slug)
         full = self.hub.history(slug)
         for ev in full:
-            if ev.get("status") == "pending" and ev.get("id") not in live:
+            if ev.get("status") == "pending" and ev.get("id") not in live and not self.engine.answerable(ev):
                 ev["status"] = "expired"
         return full
 

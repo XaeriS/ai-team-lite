@@ -74,8 +74,6 @@ def test_commit_iteration_uses_the_full_limit(env, monkeypatch):
 def test_timeout_message_tells_the_agent_what_to_do(tmp_path, monkeypatch):
     real = settings.load()
     monkeypatch.setattr(settings, "load", lambda: {**real, "tests_hidden_desktop": False})
-    from app import sandbox
-    monkeypatch.setattr(sandbox, "enabled", lambda: False)
     ok, out = testrun.run(f'"{sys.executable}" -c "import time; time.sleep(20)"', tmp_path, timeout=2)
     assert ok is False
     assert "Do not run the tests from a shell" in out

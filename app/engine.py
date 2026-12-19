@@ -1,8 +1,8 @@
 """The agent engine: one Claude Agent SDK session per conversation (setup or project).
 
 - Fred is the main agent. Worker agents (developer, tester, reviewer) are SDK subagents he starts.
-- Every tool call goes through `can_use_tool`, which applies policy.py and, when needed, shows an approval
-  card in the chat and waits for the user.
+- Claude's engine decides what runs alone (app/rules.py and auto mode); when the user must decide, it calls
+  `can_use_tool`, which shows an approval card in the chat and waits. A card survives an app restart.
 - Everything the user should see becomes an event on the EventHub.
 """
 from __future__ import annotations
@@ -53,6 +53,7 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
         self.closed_at: dict[str, float] = {}      # L37: when Windows last closed the engine, per project
         self.listeners: list[Callable[..., None]] = []  # e.g. the Telegram bridge (L17): notify(event, **details)
         self.telegram = None
+        self.closing = False                       # V2-6: cards open while the app closes stay open
         self._send_lock = threading.RLock()
         self.loop = asyncio.new_event_loop()
         self.thread = threading.Thread(target=self.loop.run_forever, name="agent-loop", daemon=True)
@@ -176,7 +177,7 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
     def respond(self, item_id: str, payload: dict) -> bool:
         entry = self.pending.get(item_id)
         if not entry:
-            return False
+            return self._respond_saved(item_id, payload)
         fut, slug, kind = entry
         public = {k: v for k, v in payload.items() if k != "value"} if kind == "secret" else dict(payload)
         if payload.get("interrupted"):
@@ -198,6 +199,34 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
                 fut.set_result(payload)
 
         self.loop.call_soon_threadsafe(resolve)
+        return True
+
+    def answerable(self, ev: dict) -> bool:
+        """V2-6: an approval card left open when the app closed can still be answered, for a day."""
+        return bool(ev.get("type") == "approval" and ev.get("status") == "pending" and ev.get("grant")
+                    and ev.get("id") not in self.pending and time.time() - (ev.get("ts") or 0) < const.SAVED_CARD_HOURS * 3600)
+
+    def _respond_saved(self, item_id: str, payload: dict) -> bool:
+        """The user answers a card from before a restart. Nobody waits for it any more, so Fred is told; a yes lets
+        exactly that action run once without a new card (anything else still asks)."""
+        with self._send_lock:
+            found = next(((p["slug"], ev) for p in projects.list_projects() for ev in self.hub.history(p["slug"])
+                          if ev.get("id") == item_id and self.answerable(ev)), None)
+            if not found:
+                return False
+            slug, ev = found
+            yes = bool(payload.get("approved"))
+            note = str(payload.get("note") or "").strip()
+            self.hub.update(slug, item_id, status="approved" if yes else "declined", note=note)
+            if yes:
+                self.session(slug).grants[ev["grant"]] = time.time()
+        action = f"{ev.get('title')}\n{ev.get('details') or ''}"
+        text = ("[App] AI Team Lite was closed while an approval card was open. The user has now answered it: "
+                + ("APPROVED. If that action is still needed, do exactly it now, unchanged: it runs once without asking "
+                   "again. Then continue where you stopped." if yes else
+                   "DECLINED. Do not do it. Tell the user in one line what that means for the work, then continue.")
+                + (f" The user's note: {note}" if note else "") + f"\nThe action: {action}")
+        self.send_message(slug, text, hidden=True)
         return True
 
     def stop(self, slug: str) -> None:
@@ -250,6 +279,8 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
         return {i for i, (_f, s, _k) in self.pending.items() if s == slug}
 
     def shutdown(self) -> None:
+        self.closing = True
+
         async def close_all():
             for s in self.sessions.values():
                 await s._drop_client()

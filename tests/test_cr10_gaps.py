@@ -1,10 +1,9 @@
 """CR-10 gaps not covered by test_cr10_sweep.py / test_cr10_guard.py:
-- the sweep runs after EVERY path of testrun.run (pass, fail, timeout, exception; plain and boxed)
+- the sweep runs after EVERY path of testrun.run (pass, fail, timeout, exception)
 - a timed-out run really leaves no child process behind
 - the sweep is robust and its log names what it stopped
 - every worker brief says: tests only through run_tests, and a timeout is never worked around from a shell
-- the shell guard is applied to the Bash and PowerShell tools alike."""
-import asyncio
+- the shell guard (tests/test_v2_rules.py) knows both shell tools."""
 import logging
 import subprocess
 import sys
@@ -13,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from app import paths, policy, prompts, session_approvals, settings, testrun
+from app import paths, policy, prompts, settings, testrun
 
 PROJECT = Path("C:/proj/demo")
 VENV_PY = str(PROJECT / ".venv" / "Scripts" / "python.exe")
@@ -33,10 +32,9 @@ def _fake(monkeypatch, procs):
 
 @pytest.fixture
 def plain(monkeypatch):
-    """No hidden desktop, no sandbox: the normal Popen path."""
+    """No hidden desktop: the normal Popen path."""
     real = settings.load()
     monkeypatch.setattr(settings, "load", lambda: {**real, "tests_hidden_desktop": False})
-    monkeypatch.setattr(testrun.sandbox, "enabled", lambda: False)
 
 
 @pytest.fixture
@@ -67,39 +65,6 @@ def test_sweep_after_exception_in_run(monkeypatch, sweeps, tmp_path):
     with pytest.raises(RuntimeError):
         testrun.run("x", tmp_path, timeout=5)
     assert sweeps, "the sweep must also run when the run itself blows up"
-
-
-def test_sweep_after_boxed_run_and_boxed_timeout(monkeypatch, sweeps, tmp_path):
-    class P:
-        pid = 0
-        returncode = 0
-        def __init__(self, timeout_first): self.first = timeout_first
-        def communicate(self, timeout=None):
-            if self.first:
-                self.first = False
-                raise subprocess.TimeoutExpired("x", timeout)
-            return ("", "")
-        def kill(self): pass
-    for timed_out in (False, True):
-        sweeps.clear()
-        monkeypatch.setattr(testrun.sandbox, "enabled", lambda: True)
-        monkeypatch.setattr(testrun.sandbox, "available", lambda: True)
-        monkeypatch.setattr(testrun.sandbox, "shell_line", lambda c: c)
-        monkeypatch.setattr(testrun.sandbox, "start_process", lambda *a, **k: P(timed_out))
-        testrun.run("x", tmp_path, timeout=5)
-        assert sweeps, f"boxed run (timeout={timed_out}) must be followed by a sweep"
-
-
-def test_sweep_after_boxed_start_refused(monkeypatch, sweeps, tmp_path):
-    def refuse(*a, **k):
-        raise OSError("no box")
-    monkeypatch.setattr(testrun.sandbox, "enabled", lambda: True)
-    monkeypatch.setattr(testrun.sandbox, "available", lambda: True)
-    monkeypatch.setattr(testrun.sandbox, "shell_line", lambda c: c)
-    monkeypatch.setattr(testrun.sandbox, "start_process", refuse)
-    monkeypatch.setattr(testrun.sandbox, "note_unprotected", lambda *a: None)
-    ok, _ = testrun.run("x", tmp_path, timeout=5)
-    assert ok is False and sweeps
 
 
 def test_sweep_is_given_the_project_folder(plain, sweeps, tmp_path):
@@ -227,21 +192,6 @@ def test_fred_brief_says_use_run_tests_not_shell():
 
 
 # ---- the shell guard for Bash and PowerShell alike -----------------------------------------------------------
-
-class _Stub(session_approvals.ApprovalsMixin):
-    slug = "demo"
-
-
-def _call(tool, command):
-    return asyncio.run(_Stub()._can_use_tool(tool, {"command": command}, None))
-
-
-@pytest.mark.parametrize("tool", sorted(policy.SHELL_TOOLS))
-def test_guard_denies_test_runs_for_every_shell_tool(tool):
-    res = _call(tool, ".venv\\Scripts\\python -m pytest -q")
-    assert type(res).__name__ == "PermissionResultDeny"
-    assert "run_tests" in res.message
-
 
 def test_shell_tools_are_bash_and_powershell():
     assert {"Bash", "PowerShell"} <= set(policy.SHELL_TOOLS)
