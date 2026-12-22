@@ -63,10 +63,10 @@ class Team:
         return self.call("name_hard_part", {"what": "Widen one photo", "why": "No model was tried on this PC.",
                                             "check": "the wider photo looks natural", "requirements": ["REQ-1"]}, {"value": answer})
 
-    def show(self, decision="go", outcome="works", **more):
+    def show(self, decision="go", outcome="works", note="nice", **more):
         args = {"outcome": outcome, "what_was_run": "The model on one photo", "result": "The sides were filled in",
                 "evidence": ["experiments/out.png"], "measures": ["40 s"], **more}
-        return self.call("show_hard_part_result", args, {"decision": decision, "note": "nice"})
+        return self.call("show_hard_part_result", args, {"decision": decision, "note": note})
 
     def settle(self, decision="go", outcome="works", **more):
         self.name_it()
@@ -106,6 +106,40 @@ def test_no_architecture_and_no_plan_before_the_hard_part(team):
 def test_the_user_can_disagree_with_the_hard_part(team):
     out, _ = team.name_it("The colours worry me more")
     assert "The colours worry me more" in out and not proof.hard_part(team.slug)
+
+
+def test_a_long_hard_part_is_said_shorter_not_cut(team):
+    """Iteration 9, live: the card ended with "It works when: ... the user judges by ey."."""
+    args = {"what": "Widen one photo", "why": "Never tried.", "check": "word " * 120}
+    out, err = team.call("name_hard_part", args, {"value": "Prove it first"})
+    assert err and "check" in out and not proof.hard_part(team.slug)
+
+
+def test_the_owners_note_reaches_the_team_whole(team):
+    """Iteration 9, live: a note with five points arrived cut at "(4) beach: extra coo"."""
+    assert proof.NOTE_MAX >= 4000
+    rec_note = "a point to fix, " * 60 + "the last one"
+    out, err = team.settle(decision="change", note=rec_note)
+    assert not err and "the last one" in out
+    assert "the last one" in (team.folder / "reports" / "HARD_PART.md").read_text(encoding="utf-8")
+    js = (Path(proof.__file__).parent / "ui" / "js" / "chat.js").read_text(encoding="utf-8")
+    assert js.count('<textarea data-note rows="2" maxlength="4000"') == 2
+
+
+def test_another_long_round_waits_until_the_user_has_seen_the_result(team):
+    """Iteration 9, live: a third round of hours began and the user had not seen the second."""
+    def launch():
+        out = asyncio.run_coroutine_threadsafe(team.s.guard_hook({"tool_name": "Agent", "tool_input": {
+            "subagent_type": "developer", "prompt": "again"}}, None, None), team.eng.loop).result(10)
+        return out["hookSpecificOutput"]
+    team.name_it()
+    assert launch()["permissionDecision"] == "allow"
+    proof.save_hard_part(team.slug, started=time.time() - 3 * 3600)
+    no = launch()
+    assert no["permissionDecision"] == "deny" and "3 hours ago" in no["permissionDecisionReason"]
+    assert launch()["permissionDecision"] == "allow"      # nothing to show yet: said once, not stuck
+    team.name_it()
+    assert not proof.hard_part(team.slug)["show_first"]    # a new goal starts again
 
 
 def test_no_hard_part_is_confirmed_by_the_user(team):
@@ -369,3 +403,14 @@ REQ-6 plain too
                             "- When it is tiny, then it says so.")
     assert got["REQ-2"] == "Errors." and got["REQ-3"] == "Heading" and got["REQ-5"] == "plain" and got["REQ-6"] == "plain too"
     assert "REQ-4" in got
+
+
+def test_finished_work_is_never_planned_again(isolated):
+    """Iteration 9, live: "Iterations 1 to 5 ... and its clean-up" (already done) came back as new work to do."""
+    slug = projects.create("Old app")["slug"]
+    old = {"name": "Everything up to 1.0 and its clean-up", "already_done": True}
+    its = iterations.propose(slug, [old, {"name": "New method"}])
+    assert [(i["name"], i["status"]) for i in its][0] == (old["name"], "done") and its[1]["status"] == "planned"
+    its = iterations.propose(slug, [old, {"name": "Better method"}])
+    assert [i["name"] for i in its if i["status"] != "done"][0] == "Better method"
+    assert sum(i["name"] == old["name"] for i in its) == 1

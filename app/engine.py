@@ -293,6 +293,7 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
             asyncio.run_coroutine_threadsafe(close_all(), self.loop).result(timeout=10)
         except Exception:
             pass
+        winhelpers.end_leftovers(everything=True)
         journal.clean_exit()
         if settings.load().get("ollama_stop_on_exit"):
             tooling.ollama_stop_if_started()

@@ -1,4 +1,4 @@
-"""2.0 iteration 8: the preview's installer stays away from 1.x and from other folders; the carried-over parts."""
+"""2.0 iteration 8: a preview's installer stays away from 1.x and from other folders; the carried-over parts."""
 import re
 from pathlib import Path
 
@@ -7,6 +7,15 @@ import pytest
 from app import identity, paths, reset, secrets_store, settings, updates, voice
 
 NSI = (Path(__file__).resolve().parent.parent / "installer" / "ai-team.nsi").read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def preview(monkeypatch):
+    """This copy as a preview beside 1.x."""
+    monkeypatch.setattr(identity, "PREVIEW", True)
+    monkeypatch.setattr(identity, "APP_NAME", "AI Team Lite 2 Preview")
+    monkeypatch.setattr(paths, "APP_NAME", "AI Team Lite 2 Preview")
+    monkeypatch.setattr(reset, "NAME", "AI Team Lite 2 Preview")
 
 
 def test_installer_refuses_a_folder_with_something_else_in_it():
@@ -39,7 +48,7 @@ def test_a_silent_installation_downloads_no_ollama():
     assert 'StrCpy $WantOllama "0"' in NSI and "${NSD_Check} $BoxOllama" not in NSI
 
 
-def test_preview_never_publishes_itself(isolated, monkeypatch):
+def test_preview_never_publishes_itself(preview, isolated, monkeypatch):
     called = []
     monkeypatch.setattr(updates.github, "create_repo", lambda *a, **k: called.append(1))
     monkeypatch.setattr(updates.github, "repo_info", lambda *a, **k: called.append(1))
@@ -52,7 +61,7 @@ def test_preview_never_publishes_itself(isolated, monkeypatch):
     assert updates.auto_push_if_owner_updated() is False and not called
 
 
-def test_reset_of_the_preview_leaves_1x_alone(monkeypatch, tmp_path):
+def test_reset_of_the_preview_leaves_1x_alone(preview, monkeypatch, tmp_path):
     monkeypatch.delenv("AITEAM_HOME", raising=False)
     monkeypatch.setattr(paths, "IS_WINDOWS", True)
     monkeypatch.setenv("APPDATA", str(tmp_path))
@@ -66,7 +75,7 @@ def test_reset_of_the_preview_leaves_1x_alone(monkeypatch, tmp_path):
     assert not two.exists() and (one / "settings.json").exists() and (shared / "settings.json").exists()
 
 
-def test_speech_model_is_taken_from_1x(monkeypatch, tmp_path):
+def test_speech_model_is_taken_from_1x(preview, monkeypatch, tmp_path):
     monkeypatch.delenv("AITEAM_HOME", raising=False)
     monkeypatch.setattr(paths, "IS_WINDOWS", True)
     monkeypatch.setenv("APPDATA", str(tmp_path))

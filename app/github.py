@@ -188,10 +188,20 @@ def unsaved(folder: Path, since: float = 0) -> dict:
             "any_work": head or any(x != ".gitignore" for x in changed)}
 
 
+def _too_big_in_history(folder: Path, head: str, sent: str) -> list[str]:
+    """Files in the saved steps that GitHub refuses (it checks every step, also files that were deleted later)."""
+    known = [f"^{sent}"] if sent else []
+    objects = _git(["rev-list", "--objects", head, *known, "--not", "--remotes=origin"], folder, timeout=600)
+    sizes = _git(["cat-file", "--batch-check=%(objecttype) %(objectsize) %(rest)"], folder, stdin=objects + "\n", timeout=600)
+    rows = [x.split(" ", 2) for x in sizes.splitlines()]
+    return sorted({r[2] for r in rows if len(r) == 3 and r[0] == "blob" and int(r[1]) > TOO_BIG})
+
+
 def back_up(folder: Path, clone_url: str, fresh: bool = False) -> dict:
     """Send everything, unfinished work included, to the branch ai-team-backup. Your own branches, your files and what
     is staged stay exactly as they are, and main is never touched (a new, still empty repository gets it once).
-    Returns {commit, left_out}."""
+    When an earlier step holds a file GitHub refuses, only today's state is sent, without the steps before it.
+    Returns {commit, left_out, history_too_big}."""
     info = check()
     ident = [f"user.name={info['name']}", f"user.email={info['id']}+{info['login']}@users.noreply.github.com"]
     basic = base64.b64encode(f"{info['login']}:{token()}".encode()).decode()
@@ -224,12 +234,20 @@ def back_up(folder: Path, clone_url: str, fresh: bool = False) -> dict:
         if send:
             _git(["add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"], folder, env=index, stdin="\0".join(send), timeout=900)
         tree = _git(["write-tree"], folder, env=index)
-    parents = [c for c in dict.fromkeys((head, before)) if c]
+        heavy = _too_big_in_history(folder, head, before) if head else []
+        if heavy:
+            rows = [x.split("\t", 1) for x in _git(["ls-tree", "-r", "-l", "-z", tree], folder, strip=False).split("\0") if x]
+            still = [name for meta, name in rows if meta.split()[3].isdigit() and int(meta.split()[3]) > TOO_BIG]
+            if still:
+                _git(["rm", "--cached", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"], folder, env=index, stdin="\0".join(still))
+                left_out += still
+                tree = _git(["write-tree"], folder, env=index)
+    parents = [c for c in dict.fromkeys(("" if heavy else head, before)) if c]
     commit = _git(["commit-tree", tree, *(x for c in parents for x in ("-p", c)), "-m", "Backup by AI Team Lite"], folder, ident)
-    if fresh:   # main first, so it becomes the repository's main branch
+    if fresh and not heavy:   # main first, so it becomes the repository's main branch
         _git(["push", "origin", f"{head or commit}:refs/heads/main"], folder, auth, timeout=900)
     _git(["push", "origin", f"{commit}:refs/heads/{BACKUP_BRANCH}"], folder, auth, timeout=900)
-    return {"commit": commit, "left_out": left_out}
+    return {"commit": commit, "left_out": left_out, "history_too_big": heavy}
 
 
 def repo_info(full_name: str) -> dict:

@@ -51,6 +51,23 @@ def proving(slug: str) -> bool:
     return hard_part(slug).get("status") == "proving"
 
 
+SHOW_AFTER = 2 * 3600   # iteration 9, live: a third round of hours began without the owner seeing the second
+
+
+def show_first(slug: str) -> str:
+    """After hours on the hard part: why another round waits until the owner has seen what there is. Said once per goal,
+    so a team with nothing to show yet is not stuck."""
+    hp = hard_part(slug)
+    if hp.get("status") != "proving" or hp.get("show_first") or time.time() - (hp.get("started") or time.time()) < SHOW_AFTER:
+        return ""
+    save_hard_part(slug, show_first=True)
+    hours = (time.time() - hp["started"]) / 3600
+    return (f"The user agreed to this proof {hours:.0f} hours ago and has seen no result yet. Another round costs them time and "
+            "usage, so it is their decision: open the best results there are and call show_hard_part_result (\"partly\" is fine), "
+            "with one more round as an alternative and its cost in hours. Only when there is nothing to look at yet: tell the "
+            "user so in two sentences, then start the worker again.")
+
+
 def core_open(slug: str) -> bool:
     """V2-5: the core goal is not proven, so nothing new is planned around it."""
     return bool(settings.load().get("hard_part_first", True)) and hard_part(slug).get("status") not in SETTLED
@@ -359,12 +376,15 @@ def council_overruled(slug: str, key: str, rec_id: str, good: bool, reason: str)
     return True
 
 
+NOTE_MAX = 4000   # iteration 9: at 500 the owner's own words reached the team cut in the middle of a word
+
+
 def owner_verdict(slug: str, key: str, rec_id: str, verdict: str, note: str = "") -> dict:
     if verdict not in ("yes", "no"):
         raise ValueError("The answer must be yes or no.")
     rec = next((r for r in records(slug, key) if r["id"] == rec_id), None)
     if not rec:
         raise ValueError("This proof was not found.")
-    rec["owner"] = {"verdict": verdict, "note": _line(note, 500), "time": time.time()}
+    rec["owner"] = {"verdict": verdict, "note": _line(note, NOTE_MAX), "time": time.time()}
     safefile.write_json(projects.project_dir(slug) / rec["folder"] / "proof.json", rec)
     return rec

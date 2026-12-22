@@ -2,10 +2,18 @@
 
 Each version is on the [Releases page](https://github.com/XaeriS/ai-team-lite/releases) with its installer.
 
-## 2.0.0 (preview, in progress)
-See V2_PLAN.md. Built step by step; not released yet.
-- **Runs beside 1.x.** The preview is called "AI Team Lite 2 Preview": its own window, data folder, Claude sign-in,
-  saved keys, Start menu entry and uninstaller, so 1.x keeps working untouched while 2.0 is built.
+## 2.0.0 (2026-12-20)
+- **Takes over from 1.x.** Install it in the same folder: your projects, settings, sign-in and saved keys stay. At its first
+  start 2.0 puts a copy of the 1.x settings in "1.x-backup" in its settings folder.
+- **Better after a first real job.** Your notes on cards reach the team whole (up to 4,000 characters). The council sees all
+  results, by name and with what was measured. Another long round on the hardest part waits until you have seen the last one.
+  Usage is no longer counted again after a restart. Finished work is not planned twice. Programs the team started end when
+  you close the app.
+- **Backup also works when an old step holds a file too big for GitHub.** Today's state is saved, and the app says that the
+  earlier steps are not. For a public repository the button says that everyone can read it.
+- **Projects with a long history start again.** They stopped with "The Claude engine is missing", because the team's
+  instructions had become longer than Windows accepts on a command line. They now go through a file.
+- **The installer closes what still runs from its folder.** It could not see those programs before.
 - **New engine and team.** Claude's own auto mode and the app's rules decide what runs alone. Installs, Windows
   settings, GitHub and files outside the project ask on a card. Opus is the default for Fred, Mat, the Developer, the
   Reviewer and the challenger. Fred manages and checks; he cannot change the project's code.

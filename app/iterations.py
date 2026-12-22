@@ -37,7 +37,7 @@ def normalize(raw) -> list[dict]:
         out.append({"name": str(it["name"]).strip()[:120], "goal": str(it.get("goal", "")).strip()[:600],
                     "requirements": [str(r)[:40] for r in reqs][:20], "kind": kind,
                     # existing folder: work that was finished before AI Team Lite, shown as done (nothing to rebuild)
-                    "already_done": bool(it.get("already_done")) and kind == "feature"})
+                    "already_done": bool(it.get("already_done"))})
     return out
 
 
@@ -48,12 +48,13 @@ CLEANUP_ITERATION = {"name": "Clean-up before the version", "kind": "cleanup", "
 def propose(slug: str, raw) -> list[dict]:
     """Keep finished iterations, replace the rest with the new proposal (numbering continues)."""
     new = normalize(raw)
-    if settings.load().get("version_cleanup", True) and not any(i["kind"] == "cleanup" for i in new):
+    if settings.load().get("version_cleanup", True) and not any(i["kind"] == "cleanup" and not i["already_done"] for i in new):
         new.append(dict(CLEANUP_ITERATION))
     done = [it for it in load(slug) if it.get("status") == "done"]
     default = "pause" if settings.load().get("iteration_pause") else "continue"
     flags = [it.pop("already_done", False) for it in new]   # finished before AI Team Lite (existing folder)
-    before = [it for it, f in zip(new, flags) if f]
+    # iteration 9: with finished iterations on record, "already done" work is theirs, not one more step to build
+    before = [] if done else [it for it, f in zip(new, flags) if f]
     todo = [it for it, f in zip(new, flags) if not f]
     its = done + [{"n": len(done) + i, "status": "done", "existing": True, "after": "continue", **it}
                   for i, it in enumerate(before, 1)]

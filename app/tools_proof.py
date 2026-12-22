@@ -42,6 +42,9 @@ def _evidence(session: "Session", args: dict, since: float) -> tuple[list, list,
     return files, runs, problems
 
 
+MAX_WORDS = 500   # characters per part of the hard-part card
+
+
 def make(session: "Session") -> dict:
     slug = session.slug
 
@@ -52,7 +55,12 @@ def make(session: "Session") -> dict:
           "uncertain: needed=false with the reason in why; the user confirms that too.",
           {"what": str, "why": str, "check": str, "requirements": list, "needed": bool})
     async def name_hard_part(args):
-        what, why, check = (" ".join(str(args.get(k) or "").split())[:500] for k in ("what", "why", "check"))
+        what, why, check = (" ".join(str(args.get(k) or "").split()) for k in ("what", "why", "check"))
+        # iteration 9: cutting a long text ended the user's card, and the goal the council judges by, in the middle of a word
+        long = [k for k, v in (("what", what), ("why", why), ("check", check)) if len(v) > MAX_WORDS]
+        if long:
+            return text(f"Too long for the user's card: {', '.join(long)}. Say each in plain words, at most {MAX_WORDS} characters; "
+                        "put the details in the Developer's brief.", True)
         needed = args.get("needed") is not False and str(args.get("needed")).lower() != "false"
         if not why or (needed and not (what and check)):
             return text("Give what, why and check (or needed=false with the reason in why).", True)
@@ -75,7 +83,7 @@ def make(session: "Session") -> dict:
             return text(f"The user did not agree: \"{value or '(closed the question)'}\". Talk it through, then call "
                         "name_hard_part again.")
         reqs = [str(r).strip().upper() for r in args.get("requirements") or []][:12]
-        hp = proof.save_hard_part(slug, what=what or "none", why=why, check=check, requirements=reqs, started=time.time(),
+        hp = proof.save_hard_part(slug, what=what or "none", why=why, check=check, requirements=reqs, started=time.time(), show_first=False,
                                   status="proving" if needed else "none")
         session.hub.publish(slug, {"type": "docs_changed", "transient": True})
         if not needed:
@@ -121,7 +129,7 @@ def make(session: "Session") -> dict:
         decision = str(answer.get("decision") or "")
         if decision not in ("go", "change", "stop"):
             return text("The user closed the card without deciding. Ask what they think of the result, then show it again.")
-        note = " ".join(str(answer.get("note") or "").split())[:500]
+        note = " ".join(str(answer.get("note") or "").split())[:proof.NOTE_MAX]
         proof.owner_verdict(slug, proof.HARD, rec["id"], "yes" if decision == "go" else "no", note)
         rounds = list(hp.get("rounds") or []) + [{
             "time": time.time(), "outcome": outcome, "what_was_run": what, "result": result, "measures": measures,

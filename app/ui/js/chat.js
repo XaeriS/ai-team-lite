@@ -490,7 +490,7 @@ function hardPartCard(ev) {
     ${proofHtml(ev.proof)}
     ${(ev.alternatives || []).length ? `<div style="margin-top:6px"><b>Other ways to get there</b><ul class="obj">${ev.alternatives.map(a => `<li>${esc(a.option)}${a.cost ? `<div class="hint">Cost: ${esc(a.cost)}</div>` : ''}${a.privacy ? `<div class="hint">Privacy: ${esc(a.privacy)}</div>` : ''}</li>`).join('')}</ul></div>` : ''}
     ${pend ? `<div class="hint" style="margin-top:6px">Look at the result yourself. Nothing else is built until you decide.</div>
-      <input type="text" data-note maxlength="500" aria-label="Your note" placeholder="What do you think of it? (optional; say what to change if you change the goal)">
+      <textarea data-note rows="2" maxlength="4000" aria-label="Your note" placeholder="What do you think of it? (optional; say what to change if you change the goal)"></textarea>
       <div class="acts"><button ${ev.outcome === 'works' ? 'class="primary"' : ''} data-d="go">${go}</button><button ${ev.outcome === 'works' ? '' : 'class="primary"'} data-d="change">Change the goal</button><button data-d="stop">Stop the project</button></div>`
       : (said ? `<div class="hint">Your decision: <b>${said}</b>${ev.note ? ' · “' + esc(ev.note) + '”' : ''}</div>` : '')}</div>`);
   wireProof(n);
@@ -507,7 +507,7 @@ function reqRow(r) {
   return `<div class="reqrow" data-r="${esc(r.id)}"><div class="reqhead"><b>${esc(r.id)}</b><span class="reqtext">${esc(r.text)}</span><span class="pill ${failing ? 'bad' : c}">${failing ? 'test failing' : t}</span></div>
     ${!r.proven && p && r.why_not ? `<div class="hint">${esc(r.why_not)}</div>` : ''}
     ${p ? `<details><summary>See the proof</summary>${proofHtml(p)}${judged}
-      <input type="text" data-note maxlength="500" aria-label="What is wrong with the proof of ${esc(r.id)}" placeholder="If it is not good enough: what is wrong?">
+      <textarea data-note rows="2" maxlength="4000" aria-label="What is wrong with the proof of ${esc(r.id)}" placeholder="If it is not good enough: what is wrong?"></textarea>
       <div class="acts"><button data-v="yes" data-id="${esc(p.id)}">Good enough</button><button data-v="no" data-id="${esc(p.id)}">Not good enough</button></div></details>` : ''}</div>`;
 }
 async function renderReq() {

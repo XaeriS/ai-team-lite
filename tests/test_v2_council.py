@@ -231,3 +231,21 @@ def test_a_busy_google_is_asked_again_and_errors_are_plain(isolated, monkeypatch
     with pytest.raises(brains.BrainError, match="paid Google key"):
         brains.chat({"id": "p", "provider": "gemini", "model": "gemini-pro-latest"}, "s", "u")
     assert len(seen) == n + 1 and brains.exhausted_until("p")
+
+
+def test_the_council_sees_every_result_by_name_and_what_was_measured(team, sit):
+    """Iteration 9, live: with 3 inputs and 9 results the members saw 4 unnamed results and voted on 'the missing ones'."""
+    seen = []
+
+    def ask(b, system, user, pictures=()):
+        seen.append((user, len(pictures)))
+        return '{"good_enough": true, "why": "fine", "worst": "none"}', {}
+    ms = council.members()[:1]
+    ins = [png(team.folder / f"in{i}.png") for i in range(3)]
+    outs = [png(team.folder / f"case{i}.png") for i in range(9)]
+    council.judge("Widen photos", "natural", outs, ins, ask=ask, ms=ms, about="Left: the original\n- 0 pixels changed")
+    prompt, n = seen[-1]
+    assert n == 11 and all(f"RESULT (case{i}.png)" in prompt for i in range(9))
+    assert "0 pixels changed" in prompt and "not shown" not in prompt
+    council.judge("Widen photos", "natural", outs * 2, ins, ask=ask, ms=ms)
+    assert seen[-1][1] == council.MAX_PICTURES and "6 more results exist" in seen[-1][0]

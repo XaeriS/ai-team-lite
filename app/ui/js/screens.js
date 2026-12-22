@@ -363,7 +363,7 @@ async function openCare(slug, name) {
   else if (!b.clone) copy = `<p>Its folder is connected to a Git server other than GitHub${what ? `, and ${what} are only on this PC` : ''}. Save it with the tool you use for that server.</p>`;
   else if (!what) copy = `<p>✓ Everything is saved in ${where}.</p>`;
   else copy = `<p>${what} only on this PC${days ? `, the oldest from ${n(days, 'day')} ago` : ''}. The copy is in ${where}.</p>` + (b.github
-    ? (b.can_push === false ? `<p class="hint">Your GitHub key may not write to this repository.</p>` : `<button type="button" class="primary" id="careSave">Save it to GitHub now</button><p class="hint">Goes to a separate branch called ai-team-backup. Nothing is published and your files stay as they are.</p>`)
+    ? (b.can_push === false ? `<p class="hint">Your GitHub key may not write to this repository.</p>` : `<button type="button" class="primary" id="careSave">${b.private === false ? 'Save it where everyone can read it' : 'Save it to GitHub now'}</button><p class="hint">Goes to a separate branch called ai-team-backup. ${b.private === false ? 'This repository is public, so everyone can read that branch too: your files, notes and pictures.' : 'Your files stay as they are.'}</p>`)
     : `<button type="button" class="primary" id="careConnect">Connect GitHub with Fred</button>`);
   $('careBody').innerHTML = `<h4>Starting the project</h4>` + (env
       ? `<p>${esc(env.text)}</p><button type="button" class="primary" id="careRepair">Repair</button><p class="hint">Uses a Python kept apart from AI Team Lite, so this does not come back. If the packages must be installed again, they are downloaded; that can take a few minutes.</p>`

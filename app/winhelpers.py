@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 from . import identity, paths
@@ -34,6 +35,39 @@ def start_voice_typing() -> bool:
 
 # ---------------------------------------------------------------------------- no flashing windows (L32)
 CREATE_NO_WINDOW = 0x08000000
+_engines: list = []   # (engine process, its KillJob)
+
+
+def end_leftovers(everything: bool = False) -> None:
+    """Iteration 9: a test run of 2 GB went on after its engine was closed. What an engine started ends with it:
+    called when an engine was let go (only the closed ones) and when the app closes (everything). When the app itself
+    is killed, Windows closes the jobs and so ends them too."""
+    for item in list(_engines):
+        proc, job = item
+        if everything or proc.returncode is not None:
+            _engines.remove(item)
+            job.close()
+
+
+def instructions_from_files(cmd: list) -> list:
+    """Windows starts nothing with more than 32,767 characters on its command line, and a project with a long history went
+    over that with the team's instructions alone. Long instructions go to a file that the engine reads when it starts."""
+    out = list(cmd)
+    for i in range(len(out) - 1):
+        if out[i] in ("--system-prompt", "--append-system-prompt") and len(str(out[i + 1])) > 2000:
+            text = str(out[i + 1]).encode("utf-8")
+            folder = paths.data_dir() / "instructions"
+            folder.mkdir(parents=True, exist_ok=True)
+            for old in folder.glob("*"):   # read long ago
+                try:
+                    if time.time() - old.stat().st_mtime > 86400:
+                        old.unlink()
+                except OSError:
+                    pass
+            f = folder / f"{uuid.uuid4().hex}.txt"
+            f.write_bytes(text)
+            out[i], out[i + 1] = out[i] + "-file", str(f)
+    return out
 
 
 def hide_engine_console(force: bool = False) -> bool:
@@ -50,10 +84,14 @@ def hide_engine_console(force: bool = False) -> bool:
 
     async def open_process(*args, **kwargs):
         kwargs["creationflags"] = int(kwargs.get("creationflags") or 0) | CREATE_NO_WINDOW
+        if args and isinstance(args[0], list):
+            args = (instructions_from_files(args[0]), *args[1:])
         proc = await original(*args, **kwargs)
         if kwargs.get("cwd"):
             from . import procmem   # CR-9: memory per project
             procmem.register_folder(kwargs["cwd"], getattr(proc, "pid", 0), "engine")
+        if isinstance(getattr(proc, "pid", None), int) and paths.IS_WINDOWS:
+            _engines.append((proc, KillJob(proc.pid)))
         return proc
 
     open_process.hides_console = True

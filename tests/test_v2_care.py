@@ -203,6 +203,26 @@ def test_backup_takes_everything_and_touches_nothing(work, hub):
     assert git(hub, "show", "ai-team-backup:main.py") == "print(3)" and git(hub, "show", "ai-team-backup~1:main.py")
 
 
+@pytest.mark.parametrize("still_there", [False, True])
+def test_a_file_too_big_in_an_earlier_step_does_not_stop_the_backup(work, hub, monkeypatch, still_there):
+    monkeypatch.setattr(github, "TOO_BIG", 1000)
+    (work / "old.dll").write_bytes(b"x" * 5000)
+    git(work, "add", "-A")
+    git(work, "commit", "-m", "with the big file")
+    if not still_there:
+        git(work, "rm", "old.dll")
+        git(work, "commit", "-m", "without it")
+    head = git(work, "rev-parse", "HEAD")
+    for fresh in (True, False):                                       # a new repository, then again later
+        (work / "main.py").write_text(f"print({fresh})")
+        got = github.back_up(work, str(hub), fresh)
+        assert got["history_too_big"] == ["old.dll"] and got["left_out"] == (["old.dll"] if still_there else [])
+        assert git(hub, "show", "ai-team-backup:main.py") == f"print({fresh})"
+    sent = git(hub, "rev-list", "--objects", "--all")
+    assert "old.dll" not in sent and "main.py" in sent
+    assert git(work, "rev-parse", "HEAD") == head and (work / "old.dll").exists() == still_there
+
+
 def test_backup_button_makes_a_private_repository(srv, work, hub):
     d = srv.call("GET", "/api/projects/shop/care")[1]
     assert d["backup"]["copy"] is False and d["backup"]["github"] is True

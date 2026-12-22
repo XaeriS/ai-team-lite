@@ -160,6 +160,9 @@ def back_up(app, slug: str, new_repo: str = "") -> None:
         if got["left_out"]:
             text += (" Left out, because they look like keys or are too big for GitHub: "
                      f"{', '.join(got['left_out'][:10])}{' and more' if len(got['left_out']) > 10 else ''}.")
+        if got["history_too_big"]:
+            text += (" It holds everything as it is today, but not the earlier steps: one of them contains a file that is too "
+                     f"big for GitHub ({got['history_too_big'][0]}). The earlier steps stay on this PC.")
         return text
     _in_background(app, slug, "Saving the project to GitHub", work)
 

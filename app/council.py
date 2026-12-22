@@ -50,7 +50,7 @@ OTHER_SEATS = {"pro": ("the sceptic", "look for what is wrong, unproven or assum
                "": ("the pragmatist", "compare with the cheapest and the ready-made alternatives")}
 ANSWER_TOKENS = 900       # what a member writes per round, for the estimate (thinking included)
 PICTURE_TOKENS = 1600
-MAX_PICTURES = 6
+MAX_PICTURES = 14         # iteration 9: at 6, two inputs left room for 4 of 9 results and members judged "the missing ones"
 MAX_SIDE = 1568           # pixels: what the models look at anyway
 FAILS = {"tests": 3, "proof": 2}
 
@@ -310,16 +310,20 @@ def parse_verdict(text: str) -> dict | None:
 
 
 def judge(asked: str, check: str, results: list[Path], inputs: list[Path] = (), output: str = "", ask: Callable | None = None,
-          record: Callable | None = None, ms: list[dict] | None = None) -> dict:
+          record: Callable | None = None, ms: list[dict] | None = None, about: str = "") -> dict:
     """The members look at the real result and vote. When they do not agree, each looks once more after reading the
     others' verdicts. Returns {votes: [{who, role, good, why, worst, changed}], yes, no, good, agreement, failed, cost}."""
     ms = members() if ms is None else ms
     call = _Round(ask, record)
     given, came = list(inputs)[:2], list(results)
+    hidden = max(0, len(came) - (MAX_PICTURES - len(given)))
     came = came[:MAX_PICTURES - len(given)]
     shown = [picture(p) for p in (*given, *came)]
-    names = [f"Picture {i}: {'INPUT' if i <= len(given) else 'RESULT'}" for i in range(1, len(shown) + 1)]
+    names = [f"Picture {i}: {'INPUT' if i <= len(given) else 'RESULT'} ({p.name})" for i, p in enumerate((*given, *came), 1)]
+    if hidden:
+        names.append(f"{hidden} more results exist but are not shown to you: do not hold that against the result.")
     prompt = (f"What was asked: {asked}\nIt is right when: {check or 'it does what was asked'}\n" + "\n".join(names)
+              + (f"\n\nHow the pictures were made, and what was measured:\n{about[:3000]}" if about.strip() else "")
               + (f"\n\nRESULT, what the program printed or wrote:\n{output[:6000]}" if output.strip() else ""))
 
     def look(b, extra=""):

@@ -10,10 +10,10 @@ Unicode true
 !endif
 ; Identity comes from app/identity.py (build.sh passes it); these defaults must match it (a test checks).
 !ifndef APPNAME
-  !define APPNAME "AI Team Lite 2 Preview"
+  !define APPNAME "AI Team Lite"
 !endif
 !ifndef REGKEY
-  !define REGKEY "AITeamLite2Preview"
+  !define REGKEY "AITeamLite"
 !endif
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${REGKEY}"
 !define WEBVIEW2 "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
@@ -72,7 +72,12 @@ Page custom ExtrasPageShow ExtrasPageLeave
   ; stop AI Team Lite and its Claude engine if they run from this folder (otherwise its files stay locked)
   nsExec::Exec `taskkill /F /T /IM "${APPNAME}.exe"`
   Pop $0
-  nsExec::Exec `powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Process python,pythonw,claude,msedgewebview2,node -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '$INSTDIR\*' } | Stop-Process -Force"`
+  ; the installer is a 32-bit program: only the 64-bit PowerShell (Sysnative) can see where 64-bit programs run from
+  StrCpy $1 "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+  ${IfNot} ${FileExists} "$1"
+    StrCpy $1 "powershell"
+  ${EndIf}
+  nsExec::Exec `"$1" -NoProfile -ExecutionPolicy Bypass -Command "Get-Process python,pythonw,claude,msedgewebview2,node -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '$INSTDIR\*' } | Stop-Process -Force"`
   Pop $0
   Sleep 2500
 !macroend

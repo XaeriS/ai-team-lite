@@ -13,7 +13,7 @@ from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
 
 from . import (auth, brains, challenge, council, engine_const as const, journal, languages, lessons as lessons_mod, models,
                paths, projectmap, projects, prompts, proof, rules, secrets_store, settings, skills as skills_mod, timeline,
-               tools, usage)
+               tools, usage, winhelpers)
 from .engine_text import (OVERSIZE_NOTE, closed_by_windows, friendly_error, is_lost_conversation, is_oversize,
                           is_signin_lost, iterations_note)
 from .events import EventHub
@@ -240,7 +240,7 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
                                plan_approved=bool((projects.load(self.slug) or {}).get("plan_approved")),
                                lead=self.kind != "setup" and not data.get("agent_id"))
         if tool in const.AGENT_TOOLS and not decision and str(inp.get("subagent_type") or "") == "developer":
-            wait = council.stuck(self.slug)   # V2-7: not a fourth blind try
+            wait = council.stuck(self.slug) or proof.show_first(self.slug)   # V2-7: not a fourth blind try
             if wait:
                 decision = ("deny", wait)
         fixed = worker_input(inp) if tool in const.AGENT_TOOLS and (not decision or decision[0] == "ask") else None
@@ -296,8 +296,9 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
                 await self.client.disconnect()
             except Exception:
                 pass
+            winhelpers.end_leftovers()
         self.client = None
-        self.seen_usage, self.seen_cost = {}, 0.0   # a new engine process starts counting from 0
+        self.seen_usage, self.seen_cost = {}, 0.0   # read back from the project at the next result (engine_totals)
 
     async def turn(self, text: str, hidden: bool = False) -> None:
         await self.stop_listening()   # the turn reads the engine's messages itself from here on

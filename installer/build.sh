@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="${BUILD:-$ROOT/../build}"
 VERSION="$(python3 -c "import re;print(re.search(r'__version__ = \"(.+?)\"', open('$ROOT/app/__init__.py').read()).group(1))")"
-# name and registry key from app/identity.py (the 2.0 preview installs beside 1.x)
+# name and registry key from app/identity.py
 IDENT="$(python3 -c "import runpy,sys;i=runpy.run_path(sys.argv[1]);print(i['APP_NAME']+'|'+i['REG_KEY'])" "$ROOT/app/identity.py")"
 APPNAME="${IDENT%%|*}"; REGKEY="${IDENT##*|}"
 PY_URL="https://github.com/astral-sh/python-build-standalone/releases/download/20251014/cpython-3.12.12+20251014-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
@@ -26,7 +26,7 @@ uv pip install --target "$SP" --python-platform x86_64-pc-windows-msvc --python-
 python3 -c "import zipfile,sys;zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$BUILD/dl/mingit.zip" "$STAGE/git"
 python3 -c "import shutil,sys;shutil.copytree(sys.argv[1],sys.argv[2],ignore=shutil.ignore_patterns('__pycache__'))" "$ROOT/app" "$STAGE/app"
 cp "$ROOT/README.md" "$STAGE/README.txt" 2>/dev/null || true
-OUT="$BUILD/${APPNAME// /-}-Setup-$VERSION.exe"     # AI-Team-Lite-Setup-x.y.z.exe once the preview ends
+OUT="$BUILD/${APPNAME// /-}-Setup-$VERSION.exe"     # AI-Team-Lite-Setup-x.y.z.exe
 makensis -V2 -DVERSION="$VERSION" -DSTAGE="$STAGE" -DOUTFILE="$OUT" -DAPPNAME="$APPNAME" -DREGKEY="$REGKEY" \
   "$ROOT/installer/ai-team.nsi"
 ls -la "$OUT"

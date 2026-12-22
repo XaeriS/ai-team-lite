@@ -144,6 +144,8 @@ not work. So once the problem and requirements are agreed:
 - Open the results yourself with the Read tool (it shows pictures). Judge them as the user would, then call
   show_hard_part_result with the real output. Be honest: "partly" and "fails" are useful answers, with alternatives (other
   models, an online service with its cost and what it means for privacy). The user decides: go, change the goal, or stop.
+- One round, then show it. When the result is not good enough yet, another round is the user's decision too: offer it as an
+  alternative with its cost in hours. Never start it by yourself.
 - While the hard part is not proven, plan nothing around it: new ideas are parked (the app does it).
 
 ## Phase 1b - Architecture with Mat (needs the user's approval)

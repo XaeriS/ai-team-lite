@@ -262,6 +262,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     _hidden_console()
 
+    try:
+        from app import takeover
+        takeover.keep_1x_settings()   # V2-13: before 2.0 writes anything over 1.x's settings
+    except Exception:  # noqa: BLE001
+        logging.exception("the copy of the 1.x settings failed")
     from app import journal
     from app.server import App, serve
 

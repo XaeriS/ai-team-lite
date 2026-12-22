@@ -227,6 +227,10 @@ def friendly_error(e: Exception) -> str:
     name = type(e).__name__
     text = str(e)
     if name == "CLINotFoundError":
+        from . import auth
+        if auth.cli_path():   # it is there: Windows refused to start it
+            return ("Windows could not start the Claude engine, although it is installed. Close AI Team Lite and open it again; "
+                    f"if it comes back, this is the reason: {type(e.__cause__).__name__}: {str(e.__cause__)[:200]}")
         return "The Claude engine is missing from the installation. Reinstall AI Team Lite."
     if "Not logged in" in text or "auth login" in text:
         return "Fred is not signed in to your Claude subscription. Open Settings and sign in again."

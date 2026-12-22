@@ -125,6 +125,12 @@ class MessagesMixin:
                                              f"{entry['label'].lower()} limit."})
             return
         if isinstance(msg, ResultMessage):
+            if not self.seen_usage and not self.seen_cost:
+                # iteration 9: a new engine process that resumes a conversation goes on from that conversation's totals;
+                # counting them from 0 booked the whole conversation again after every restart
+                was = (projects.load(self.slug) or {}).get("engine_totals") or {}
+                if msg.session_id and was.get("session") == msg.session_id:
+                    self.seen_usage, self.seen_cost = dict(was.get("models") or {}), float(was.get("cost") or 0)
             if getattr(msg, "model_usage", None):
                 shares = usage.split_by_role(usage.model_deltas(self.seen_usage, msg.model_usage), self.unreported,
                                              self.written, self.persona)
@@ -141,6 +147,7 @@ class MessagesMixin:
             changes = {}
             if msg.session_id:
                 changes["session_id"] = msg.session_id
+                changes["engine_totals"] = {"session": msg.session_id, "models": self.seen_usage, "cost": total}
             if cost:
                 p = projects.load(self.slug) or {}
                 changes["cost_usd"] = round(float(p.get("cost_usd") or 0) + cost, 4)

@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 80 file(s) in `reports`, `tests`
+**Tests:** 83 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -17,7 +17,7 @@
 | `app/care.py` | ---------------------------------------------------------------------------- the buttons |
 | `app/challenge.py` | L5: why each question matters, in plain words (what goes wrong when it is skipped) |
 | `app/checkpoints.py` |  |
-| `app/council.py` | Each Claude member looks from another side; the place goes with the question. |
+| `app/council.py` | The council (V2-7), after Andrej Karpathy's llm-council: several models answer the same question on their own, review |
 | `app/diagrams.py` | bar{{position:fixed;top:8px;right:8px;display:flex;gap:4px}}#bar button{{font:inherit;padding:3px 10px;border:1px solid #ced4da;border-radiu |
 | `app/engine.py` | The agent engine: one Claude Agent SDK session per conversation (setup or project). |
 | `app/engine_const.py` | Timings and names shared by the engine's files (L46). Tests change some of them here. |
@@ -32,7 +32,7 @@
 | `app/github.py` | fetch address, push address(es) and every address of the remote: all must be the recorded repository |
 | `app/ideas.py` | REQ-30: improvement ideas after each iteration, and what the user decided about each. |
 | `app/identity.py` | Who this copy of AI Team Lite is (V2-12). |
-| `app/iterations.py` | Iteration-based delivery: the plan is split into iterations (one feature each). Nothing is built before |
+| `app/iterations.py` | existing folder: work that was finished before AI Team Lite, shown as done (nothing to rebuild) |
 | `app/journal.py` | Run journal and recovery (item 33). |
 | `app/languages.py` | How the team builds: Python, kept apart from the app (AI Team Lite builds in Python only). |
 | `app/ledger.py` | Append-only JSON-lines logs shared by the token log (usage) and the time log (timeline). |
@@ -41,17 +41,18 @@
 | `app/models.py` | Claude models for the team, who uses which, and the price list used for cost estimates. |
 | `app/packaging.py` |  |
 | `app/paths.py` | Where things live: the install folder (read-only app files) and the data folder (your settings). |
+| `app/phone_outbox.py` | What the phone should show, kept on disk so nothing is lost (V2-8). |
 | `app/policy.py` | Workflow checks the engine's rules cannot express (V2-6). Not a security guard: what the team may do is decided |
 | `app/procmem.py` | CR-9: how much memory the app and each project use (read-only, Windows, ctypes, no extra package). |
 | `app/projectmap.py` | PROJECT_MAP.md: a short, automatically maintained index of the project's files (L20). |
 | `app/projects.py` | Projects: one folder per project inside the workspace. App bookkeeping lives in <project>/.aiteam/. |
 | `app/prompts.py` | # How you talk |
-| `app/proof.py` | Real proof (V2-3, V2-4, V2-5): the hard part first, and "done" means a real run somebody can open. |
+| `app/proof.py` | ---------------------------------------------------------------------------- the hard part (V2-3, V2-5) |
 | `app/reset.py` | Start AI Team Lite fresh: erase its settings, saved keys, Claude sign-in, setup chat, logs and window data. |
 | `app/risk.py` | Plain-English "what this does" for every approval card (bug #7, V2-6). |
 | `app/routes_projects.py` | Buttons that create and manage projects and the app itself: new project, attachments, releases, launch, sharing, features. |
 | `app/routes_setup.py` |  |
-| `app/routes_work.py` | the real session / week figures from Claude's own usage command (item 69); no tokens used |
+| `app/routes_work.py` | Buttons that steer the work: pause and resume, messages, interrupted projects, answers to cards, the council. |
 | `app/rules.py` | What the team may do alone and what asks you first (V2-6). |
 | `app/safefile.py` | Saving small JSON files safely from several threads (L34). |
 | `app/scorecard.py` | ---------------------------------------------------------------------------- the checks |
@@ -79,9 +80,9 @@
 | `app/skills.py` | Community skills the team may use (reviewed copies in app/skills, see SOURCES.md). |
 | `app/spelling.py` | Spelling help for what the user types to Fred (L38). Words are checked against the dictionaries of the chosen |
 | `app/statusicon.py` | REQ-28: one colour for the taskbar / tray icon from the states of all projects. |
+| `app/takeover.py` | V2-13: 2.0 takes over from 1.x in place: same folder, settings, Claude sign-in, saved keys and projects list, because it has |
 | `app/taskbar_win.py` | ---------------------------------------------------------------- window |
-| `app/phone_outbox.py` | What the phone should show, kept on disk so nothing is lost (V2-8). |
-| `app/telegram.py` | Approve from the phone (L17): a private Telegram bot sends the cards that wait for the user, with buttons. |
+| `app/telegram.py` | ---------------------------------------------------------------------------- what a card looks like on the phone |
 | `app/testrun.py` | L32: out of sight, on a desktop the user never sees; the normal way if Windows does not allow it |
 | `app/timeline.py` | ---------------------------------------------------------------------------- recording |
 | `app/tooling.py` | Programs the team may need on the PC: Ollama (local brains for the council). |
@@ -91,7 +92,7 @@
 | `app/tools_council.py` |  |
 | `app/tools_delivery.py` | Tools for delivering a finished project (L52b-d): a real Windows installer, automatic tests on GitHub, and a |
 | `app/tools_planning.py` |  |
-| `app/tools_proof.py` |  |
+| `app/tools_proof.py` | iteration 9: cutting a long text ended the user's card, and the goal the council judges by, in the middle of a word |
 | `app/tools_setup.py` |  |
 | `app/tracking.py` | ---------------------------------------------------------------------------- requirements status |
 | `app/ui/app.css` |  |
@@ -110,13 +111,14 @@
 | `app/ui/js/usage.js` |  |
 | `app/ui/vendor/mermaid.min.js` |  |
 | `app/ui/vendor/README.md` | how to use the app |
-| `app/updates.py` | Publish AI Team Lite's own source to a GitHub repo to share it, and check that repo for a newer version so the |
+| `app/updates.py` | A real key is a prefix followed by a long run of token characters. Requiring that run (24+) means the scan |
 | `app/upkeep.py` | ---------------------------------------------------------------------------- L41: documents follow the code |
 | `app/usage.py` | a real figure from Claude's usage command is fresher than a status report without a percentage, but the |
-| `app/voice.py` | Hands-free talking: AI Team Lite listens through the microphone, turns speech into text on this PC |
-| `app/winhelpers.py` | ---------------------------------------------------------------------------- voice typing |
+| `app/voice.py` | ---------------------------------------------------------------------------- L11: say why listening failed |
+| `app/winhelpers.py` | Windows helpers: voice typing, screenshots, launching programs. Each has a fallback for other systems |
 | `ARCHITECTURE.md` | how it is built (approved decisions) |
 | `CHANGELOG.md` | What changed |
+| `installer/build_local.py` | Build the installer on this Windows PC from an installed AI Team Lite, without downloading anything (releases are still |
 | `PLAN.md` | the plan and its iterations |
 | `README.md` | how to use the app |
 | `reports/CLEANUP.md` | Clean-up (no behaviour change) |
@@ -134,6 +136,9 @@
 | `reports/v2/ITER4_WINDOW.md` | Iteration 4: one status everywhere, diagrams with Mermaid, Fred's share (2026-12-19) |
 | `reports/v2/ITER5_INDEPENDENT_PROJECTS.md` | Iteration 5: projects that survive the app, Repair, backup check (2026-12-19) |
 | `reports/v2/ITER6_COUNCIL.md` | Iteration 6: the council (2026-12-19) |
+| `reports/v2/ITER7_TELEGRAM.md` | Iteration 7: Telegram that works (V2-8) |
+| `reports/v2/ITER8_INSTALLER.md` | Iteration 8: carried-over parts and the 2.0 installer |
+| `reports/v2/ITER9_EMBERPANE.md` | Iteration 9: a first real job (Emberpane's "Expand photo"), and the switch from 1.x |
 | `requirements-dev.txt` |  |
 | `REQUIREMENTS.md` | the agreed requirements (REQ-n) |
 | `requirements.txt` | Python packages the app needs |
@@ -145,11 +150,15 @@
 | `spikes/iter3_e2e.py` | Iteration 3 proof: the hard part first, then "done" with real proof (real Claude, the app's own engine and rules). |
 | `spikes/iter5_move.py` | Proof of 2.0 iteration 5 with a real copy of the app: make projects, move the app's folder, break an environment, |
 | `spikes/iter6_council.py` |  |
+| `spikes/iter7_phone.py` | Proof of 2.0 iteration 7 with the real app in its own process and a stand-in for Telegram on this PC (real network calls, nothing leaves the |
+| `spikes/iter8_installed.py` | ---------------------------------------------------------------- side by side |
+| `spikes/iter9_emberpane.py` | Iteration 9, acceptance test 1: the installed 2.0 does a real job (Emberpane's "expand photo"). |
 | `STATUS.md` | where the project stands |
 | `tests/conftest.py` | defines isolated |
 | `tests/demo_server.py` | project conversation |
 | `tests/fakeclaude.py` | ---- helpers for scripts -------------------------------------------------------------- |
 | `tests/fixtures_graph.html` | graphify - graphify-out/graph.html |
+| `tests/helpers_v2_phone.py` | Shared by the phone tests and the live check. |
 | `tests/requirements_map.json` | data / settings file |
 | `tests/test_analytics_io_series.py` | CR-9 / REQ-14: the 'Output and cache reads' graph data. analytics.usage_overview(scope, base, now)["series"]["io"] is a |
 | `tests/test_auth_reset.py` | defines test_cli_env_modes, test_ready_per_mode, test_status_parses_cli, test_engine_uses_subscription_env, test_reset_erases_app_data_but_not_projects |
@@ -163,7 +172,7 @@
 | `tests/test_cr10_sweep.py` | CR-10 part 2: leftover pytest workers are swept at app start and after every test run. Written BEFORE the code. |
 | `tests/test_installer_button.py` | ---------------------------------------------------------------- the state rules |
 | `tests/test_iterations.py` | replanning keeps the finished iteration and numbers continue |
-| `tests/test_l47_probe.py` | ---- saved results of the real run on this PC ---- |
+| `tests/test_l47_probe.py` | L47 / REQ-22: sandbox investigation. The probe tool, its saved results, and the options report. |
 | `tests/test_l52.py` |  |
 | `tests/test_l58.py` | L58: one folder whose name is not a project id (capitals, spaces) emptied the whole app: no projects, no setup |
 | `tests/test_l59.py` | L59: opening a project with a long chat was slow (2 s on the owner's PC): the whole history was sent and |
@@ -220,8 +229,11 @@
 | `tests/test_v11.py` | ------------------------------------------------------------------ (54) Gemini list |
 | `tests/test_v14.py` |  |
 | `tests/test_v2_care.py` | ---- V2-9 |
-| `tests/test_v2_council.py` | V2 iteration 6: the council with Claude and Gemini, its moments, and judging real pictures (V2-7). |
-| `tests/test_v2_identity.py` | V2-12: the 2.0 preview installs and runs beside 1.x without touching it. |
+| `tests/test_v2_council.py` | ---- who sits there |
+| `tests/test_v2_identity.py` | V2-12 and V2-13: as a preview, 2.0 stays apart from 1.x; the finished 2.0 has 1.x's identity and takes over in place. |
+| `tests/test_v2_installer.py` | 2.0 iteration 8: a preview's installer stays away from 1.x and from other folders; the carried-over parts. |
+| `tests/test_v2_leftovers.py` | 2.0 iteration 9: programs the team started end with the engine that started them, not after the app was closed. |
+| `tests/test_v2_phone.py` |  |
 | `tests/test_v2_proof.py` | ---- V2-3: the hard part first ----------------------------------------------------------------------------------- |
 | `tests/test_v2_rules.py` | V2-6: what the team may do alone and what asks first, decided by Claude's engine with app/rules.py. |
 | `tests/test_v2_saved_cards.py` | V2-6: an approval card left open when the app closes can be answered after the restart. |

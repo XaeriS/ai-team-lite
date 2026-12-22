@@ -64,14 +64,16 @@ async def judge_result(session: "Session", asked: str, check: str, rec: dict, to
     if not results and not (always and output.strip()):
         return None
     ms, private = council.may_see_files(council.members())
-    size, n = len(asked) + len(check) + min(len(output), 6000), len(results) + len(inputs)
+    size, n = len(asked) + len(check) + min(len(output), 6000), min(council.MAX_PICTURES, len(results) + len(inputs[:2]))
+    about = "\n".join([str(rec.get("what_was_run") or ""), *(f"- {m}" for m in rec.get("measures") or [])])
     ms, costly = council.within_cap(ms, size, n)
     if not ms:
         return None
     card = _left({"kind": "judge", "question": f"Is this good enough? {asked}", "estimate": council.estimate(ms, size, n),
                   "pictures": [Path(p).relative_to(folder).as_posix() for p in (*inputs[:2], *results)][:council.MAX_PICTURES]}, costly, private)
     try:
-        card_id, j = await _sit(session, ms, card, lambda record: council.judge(asked, check, results, inputs, output, record=record, ms=ms))
+        card_id, j = await _sit(session, ms, card, lambda record: council.judge(asked, check, results, inputs, output, record=record, ms=ms,
+                                                                                          about=about))
     except Exception:  # noqa: BLE001  (the work goes on without the council's opinion)
         log.exception("the council could not judge %s", topic)
         return None

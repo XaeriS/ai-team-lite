@@ -230,13 +230,21 @@ def test_figure_going_down_counts_in_full(isolated):
     eng.shutdown()
 
 
-def test_new_connect_resets_the_baseline(isolated):
+def test_a_resumed_conversation_is_not_counted_again(isolated):
+    """Iteration 9, live: 45 dollars' worth showed as 159 after three restarts; the engine's totals go on after a resume."""
     import asyncio
     slug, sess, eng = _session()
     sess.handle(_cum(2, 0.2))
     asyncio.run(sess._drop_client())
-    sess.handle(_cum(2, 0.2))
-    assert [r["in"] for r in _res_rows()] == [200, 200]
+    sess.handle(_cum(3, 0.3))
+    assert [r["in"] for r in _res_rows()] == [200, 100]
+    assert projects.load(slug)["cost_usd"] == pytest.approx(0.30, abs=1e-4)
+    asyncio.run(sess._drop_client())
+    other = _cum(4, 0.4)
+    other.session_id = "another conversation"
+    sess.handle(other)                                   # a fresh conversation starts from 0
+    assert [r["in"] for r in _res_rows()] == [200, 100, 400]
+    assert projects.load(slug)["cost_usd"] == pytest.approx(0.70, abs=1e-4)
     eng.shutdown()
 
 
