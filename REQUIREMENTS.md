@@ -55,6 +55,13 @@ Still to do (from WORKLIST-PRIVATE.md), in the owner's order:
 
 - **REQ-29 One message draft per project (CR-2, change request).** When I type in the message box and click another project in the list, then the box shows that project's own unsent text (empty if none) and my text stays with the first project. When I return, then my text and the files and screenshots I attached are there again. When I send, then only that project's draft is cleared. Open question: should drafts survive closing the app?
 - **REQ-30 Improvement ideas after each iteration (CR-3, change request).** When an iteration is finished, then Fred shows a table of up to 3 interesting features or improvements that are not already in the requirements, the plan or the parked list: idea, why it helps, effort, with a Yes and a No button per row. When I click Yes, then it becomes a new requirement through a change request. When I click No, then it is not proposed again. When I decide, then the decision (idea, Yes or No, date, optional reason) is saved in the project (reports/IDEAS.md and a log). When there is no new idea worth proposing, then nothing is shown. An idea already decided is never shown twice.
+- **REQ-31 Ideas inbox (CR-14, change request).** The "Requested features" list becomes one inbox of my own ideas, for AI Team Lite, any existing project or a new project.
+  - When I add an idea in the window, then I choose what it is for (AI Team Lite, one of my projects, or a new project) and it is saved at once with its date, with no analysis and no plan usage.
+  - When I open an idea to review it, then Fred challenges it with the usual checklist (does something already do it, who uses the result, second copy of the truth, upkeep, sensitive data, smallest version) and recommends do it, a simpler alternative or drop it, with his reasons.
+  - When I choose "Act on it" on a new-app idea, then a new project starts with its Problem card filled from the idea and the challenge. When I choose it on a change idea, then a change request is opened on the linked project and approved on the usual card.
+  - When I choose "Not now", then the idea stays in the inbox. When I choose "Drop", then it is archived with my reason and never proposed again.
+  - When the idea is empty or a duplicate, then it is refused with the reason. When its linked project was deleted, then I am asked to re-link it or make it a new app.
+  - REQ-30 (Fred's ideas after each iteration) and the parked list per project stay as they are, and an idea from them can be sent to this inbox. Telegram capture is out of scope for now (the owner will design it later).
 
 ## Out of scope
 - Languages other than Python for the apps the team builds.
@@ -136,3 +143,4 @@ Still to do (from WORKLIST-PRIVATE.md), in the owner's order:
   - When the team waits for my answer or approval, then the status is "Idle (waiting for your input)"; when all work of a version is done, "Completed"; Paused and Usage limit stay.
   - When the window is open, then the status of every project is re-read every 10-15 seconds, and at once after the connection to the app was lost and came back.
   - When I look at the sidebar, the header and the Team panel, then they show the same state (one source), never "Idle" next to a working role.
+- **CR-14 (2026-12-22, approved): Ideas inbox.** Capture my ideas now in the window, review them later with Fred's challenge, then act (new project or change request), keep for later or drop. See REQ-31. Touches architecture (a store shared by all projects, a Telegram command, starting a project from an idea): goes to Mat first. The clean-up of iteration 49 is paused and redone after it.
