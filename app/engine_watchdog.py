@@ -3,6 +3,7 @@
 Part of the Engine (app/engine.py), kept in its own file so each file has one job (L46)."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from typing import TYPE_CHECKING
@@ -30,6 +31,11 @@ class WatchdogMixin:
         for slug in list(self.sessions):
             self.watch_check(slug, now=now)
 
+    def _close_idle(self, sess: Session, now: float) -> None:
+        if not sess.rests() or now - max(sess.last_activity, sess.turn_ended) < const.IDLE_CLOSE:
+            return
+        asyncio.run_coroutine_threadsafe(sess.close_idle_client(), self.loop)
+
     def watch_check(self, slug: str, now: float | None = None, asked: bool = False) -> dict:
         """Look at a project's work. Nothing new for 3 minutes while it works: a short "still working" line saying
         what is running. Nothing at all for 5 minutes (no tokens, no tool running): say so plainly, ask Fred to check
@@ -42,6 +48,7 @@ class WatchdogMixin:
         working = sess.busy or bool(sess.background) or bool(sess.bg_reports)
         if not working or self.waiting_user(slug) or slug in self.limit_timers or (projects.load(slug) or {}).get("paused"):
             self._watch_reset(sess, moving=False)
+            self._close_idle(sess, now)
             return {"state": "idle" if not working else "waiting"}
         step = self.long_step(slug)
         if step:   # CR-12: a long step (the full tests) is no sign of trouble: never nudge it

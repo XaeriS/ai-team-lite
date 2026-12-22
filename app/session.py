@@ -290,6 +290,20 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
         self.client_key = key
         return self.client
 
+    def rests(self) -> bool:
+        """An engine is open, and nothing in this project needs it now."""
+        return self.client is not None and not (self.busy or self.lock.locked() or self.background or self.bg_reports
+                                                or self.pending_kickoff or self.engine.queued.get(self.slug)
+                                                or self.engine.waiting_user(self.slug))
+
+    async def close_idle_client(self) -> None:
+        """Give the memory back after a while without work. The conversation is saved: the next message resumes it.
+        An engine that still runs something the team started (a preview, a server) stays open, or that would stop too."""
+        if not self.rests() or await asyncio.to_thread(winhelpers.engine_runs_programs, self.folder) or not self.rests():
+            return
+        async with self.lock:   # a message arriving now waits a moment, then opens a new engine
+            await self._drop_client()
+
     async def _drop_client(self):
         if self.client is not None:
             try:

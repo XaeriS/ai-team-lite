@@ -13,6 +13,8 @@ Each version is on the [Releases page](https://github.com/XaeriS/ai-team-lite/re
   earlier steps are not. For a public repository the button says that everyone can read it.
 - **Projects with a long history start again.** They stopped with "The Claude engine is missing", because the team's
   instructions had become longer than Windows accepts on a command line. They now go through a file.
+- **Less memory when nothing runs.** The Claude engine of a project (about 470 MB) is closed after 10 minutes without work,
+  unless something it started still runs. Your next message continues the same conversation.
 - **The installer closes what still runs from its folder.** It could not see those programs before.
 - **New engine and team.** Claude's own auto mode and the app's rules decide what runs alone. Installs, Windows
   settings, GitHub and files outside the project ask on a card. Opus is the default for Fred, Mat, the Developer, the

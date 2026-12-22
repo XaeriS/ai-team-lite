@@ -29,6 +29,8 @@ QUIET_STUCK = 300       # L8: nothing at all for 5 minutes (no tokens, no tool r
 COMMAND_STUCK = 1200    # a single command running for 20 minutes without any output is treated as stuck too
 AUTO_HELP_MAX = 3       # L27: automatic wake-ups / restarts per project per hour; after that the user decides
 WATCHDOG_TICK = 30
+IDLE_CLOSE = 600        # 2.0: an engine without work for 10 minutes is closed (it holds about 470 MB); the next message
+                        # opens it again in the same conversation
 LIMIT_CHECK_SECONDS = 900   # L25: reset time unknown -> look at the plan's figures again every 15 minutes
 PRIORITY_ORDER = {"high": 0, "normal": 1, "low": 2}
 PIPELINE_KICK_SECONDS = 1800   # never nudge the same iteration twice within this time

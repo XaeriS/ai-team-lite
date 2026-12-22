@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Callable
 
 TRANSIENT = {"busy", "activity_live", "docs_changed", "project_list"}  # not saved to history
+KEEP_PARSED = 3
 
 
 class EventHub:
@@ -66,7 +67,11 @@ class EventHub:
         if hit and hit[0] == key:
             return [dict(ev) for ev in hit[1]]
         items = self._parse(f)
-        self._parsed[slug] = (key, items)
+        with self._cond:   # only the chats used last stay in memory: a long one takes 10 to 20 MB
+            self._parsed.pop(slug, None)
+            self._parsed[slug] = (key, items)
+            for old in list(self._parsed)[:-KEEP_PARSED]:
+                del self._parsed[old]
         return [dict(ev) for ev in items]
 
     @staticmethod

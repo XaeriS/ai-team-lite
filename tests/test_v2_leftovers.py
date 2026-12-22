@@ -5,7 +5,7 @@ import time
 import anyio
 import pytest
 
-from app import paths, winhelpers
+from app import paths, winhelpers  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not paths.IS_WINDOWS, reason="Windows job objects")
 
@@ -48,4 +48,21 @@ def test_what_an_engine_started_ends_with_it():
         winhelpers.end_leftovers(everything=True)        # the app closes
         assert gone(child_b)
         await b.wait()
+    anyio.run(run)
+
+
+def test_an_engine_with_a_running_program_is_told_apart_from_an_idle_one(tmp_path):
+    winhelpers.hide_engine_console()
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+
+    async def run():
+        idle = await anyio.open_process([sys._base_executable, "-c", "print(1,flush=True);import time;time.sleep(60)"], cwd=tmp_path / "a")
+        busy = await anyio.open_process([sys._base_executable, "-c", ENGINE], cwd=tmp_path / "b")
+        await idle.stdout.receive()
+        await busy.stdout.receive()
+        assert not winhelpers.engine_runs_programs(tmp_path / "a") and winhelpers.engine_runs_programs(tmp_path / "b")
+        winhelpers.end_leftovers(everything=True)
+        await idle.wait()
+        await busy.wait()
     anyio.run(run)

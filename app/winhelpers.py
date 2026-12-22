@@ -35,7 +35,7 @@ def start_voice_typing() -> bool:
 
 # ---------------------------------------------------------------------------- no flashing windows (L32)
 CREATE_NO_WINDOW = 0x08000000
-_engines: list = []   # (engine process, its KillJob)
+_engines: list = []   # (engine process, its KillJob, its project folder)
 
 
 def end_leftovers(everything: bool = False) -> None:
@@ -43,10 +43,17 @@ def end_leftovers(everything: bool = False) -> None:
     called when an engine was let go (only the closed ones) and when the app closes (everything). When the app itself
     is killed, Windows closes the jobs and so ends them too."""
     for item in list(_engines):
-        proc, job = item
+        proc, job, _folder = item
         if everything or proc.returncode is not None:
             _engines.remove(item)
             job.close()
+
+
+def engine_runs_programs(folder) -> bool:
+    """Is something that this project's engine started still running (besides the engine and its invisible console)?"""
+    same = lambda a: os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(str(folder)))
+    return any(job.programs() - {proc.pid} for proc, job, where in list(_engines)
+               if where and same(where) and proc.returncode is None)
 
 
 def instructions_from_files(cmd: list) -> list:
@@ -91,7 +98,7 @@ def hide_engine_console(force: bool = False) -> bool:
             from . import procmem   # CR-9: memory per project
             procmem.register_folder(kwargs["cwd"], getattr(proc, "pid", 0), "engine")
         if isinstance(getattr(proc, "pid", None), int) and paths.IS_WINDOWS:
-            _engines.append((proc, KillJob(proc.pid)))
+            _engines.append((proc, KillJob(proc.pid), str(kwargs.get("cwd") or "")))
         return proc
 
     open_process.hides_console = True
@@ -146,6 +153,28 @@ class KillJob:
         if paths.IS_WINDOWS and self.pid:
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(self.pid)], capture_output=True,
                            creationflags=NO_WINDOW)
+
+    def programs(self) -> set[int]:
+        """The processes in the job now, without the consoles Windows adds."""
+        if not self.job:
+            return set()
+        k = ctypes.WinDLL("kernel32")
+        k.OpenProcess.restype = ctypes.c_void_p
+
+        class Ids(ctypes.Structure):
+            _fields_ = [("assigned", ctypes.c_uint32), ("listed", ctypes.c_uint32), ("ids", ctypes.c_size_t * 1024)]
+        got = Ids()
+        k.QueryInformationJobObject(ctypes.c_void_p(self.job), 3, ctypes.byref(got), ctypes.sizeof(got), None)
+        out = set()
+        for pid in got.ids[:got.listed]:
+            h = k.OpenProcess(0x1000, False, ctypes.c_uint32(pid))   # PROCESS_QUERY_LIMITED_INFORMATION
+            name, size = ctypes.create_unicode_buffer(1024), ctypes.c_uint32(1024)
+            if h:
+                k.QueryFullProcessImageNameW(ctypes.c_void_p(h), 0, name, ctypes.byref(size))
+                k.CloseHandle(ctypes.c_void_p(h))
+            if not name.value.lower().endswith("\\conhost.exe"):
+                out.add(pid)
+        return out
 
     def close(self) -> None:
         """Closing the job ends anything the run left behind."""
