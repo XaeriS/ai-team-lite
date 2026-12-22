@@ -1,16 +1,25 @@
 ## Goal
-Add CR-13 (approval cards describe the exact change in plain words) before the version is cleaned up and released.
+Turn the "Requested features" page into an **Ideas** inbox. Each idea is for AI Team Lite, one of your projects, or a new project. You add ideas at once with no plan usage. Later you review each one with Fred, then act on it, keep it for later, or drop it (REQ-31, CR-14, architecture section "Ideas inbox").
 
 ## What will be built
-- **Iteration 48 (now): Clean-up.** The clean-up pass already started on iteration 47's code. I let it finish and keep its result, but I do NOT commit it yet.
-- **Iteration 49 (new): CR-13.** A plain one-sentence explanation of the real command or file change on every approval card (PC, project, phone), the full command shown and copyable, one consistent risk level with its reason, and an honest "cannot be explained, high risk" for obfuscated or very long commands.
-- **Then:** a short second clean-up of the files CR-13 changed, clean_leftovers, quality_check, and commit of 48 together with 49's clean-up.
+- **Iteration 50: the Ideas list.** Your existing list gets a backup copy, then its old statuses are converted (new -> inbox, approved/planned/built -> acted, rejected -> dropped). The add box gets a "For:" picker. Empty and duplicate ideas are refused. Each project gets a fixed ID, so renaming a project doesn't break its ideas. Only the app writes the file, so two saves can't overwrite each other. The page is renamed "Ideas", with filters by target, status and Mine / Feedback. Not now, and Drop with a confirmation and your reason.
+- **Iteration 51: review and act.** A Review button opens a separate "Ideas" chat where Fred challenges one idea and saves his recommendation on it. "Act on it" either starts a new project with its Problem card pre-filled, or opens a change request card in the chosen project. A deleted project asks you to re-link. Ideas you dropped are never proposed again after an iteration (REQ-30).
+- **Then: Clean-up before the version.** This replaces the paused iteration 49: one clean-up over everything, including iteration 48, followed by the leftover sweep and the quality check.
 
 ## How it is tested
-Tests first from the CR-13 checks: for a set of sample commands (git status piped to Select-String, a copy outside the project, a plain file edit, an obfuscated one) the card text names the folder, files and effect, shows the full command, has one risk level that does not contradict its reason. Browser screenshot of the new card next to the old one.
+Tests are written first from the REQ-31 checks. Then real runs:
+- Your real feature-requests.json is converted on a copy, and I show you the before and after.
+- An idea is added for each kind of target, and a duplicate and an empty idea are refused.
+- The window and Fred's tool save at the same moment, and nothing is lost.
+- A project is renamed and then deleted, to check the link.
+- A real review of one idea, with a screenshot of the Ideas page and its recommendation.
+- "Act on it" creates a real project whose Problem card is filled in.
+
+## What you will try at the end
+Add three ideas (one for AI Team Lite, one for a project, one new app), review one with Fred, act on it, drop another.
 
 ## Risks
-Explaining arbitrary shell commands is a best guess; wrong "low risk" text would be worse than vague text. So the explanation is built from what the policy code already recognizes, and anything unrecognized is shown as "not understood" with high risk.
+Converting the existing statuses could mislabel old requests: a backup is saved first, and the conversion is checked on a copy. Plan usage is high (87% of the week): each iteration is about one developer and one tester pass. I'll ask before each large step whether to go now or wait for the reset.
 
 ## Iterations
 | # | Iteration | Requirements | Status |
@@ -141,6 +150,6 @@ Explaining arbitrary shell commands is a best guess; wrong "low risk" text would
 |  | [x] Plain one-sentence explanation of the real command or file change, built from what the policy recognizes; unrecognized or obfuscated means 'not understood' and  | app/policy.py, app/session_approvals.py | |
 |  | [x] One consistent risk level with its one reason (no contradictions) | app/policy.py | |
 |  | [x] Cards (PC, project, phone) show the full command, copyable, and the new text | app/ui/js/core.js, app/ui/js/chat.js, app/ui/app.css, app/phone.py | |
-| 49 | **Clean-up before the version** - Whole-codebase clean-up after CR-13, no behaviour change, all tests passing | - | done (5ee5d5f) |
-|  | [x] Security test of the version | app/ | |
-|  | [x] Whole-codebase clean-up, no behaviour change | app/command_explain.py, app/risk.py, app/policy.py | |
+| 49 | **Ideas list: targets, statuses and safe saving (CR-14)** - The Requested features page becomes Ideas: For picker (AI Team Lite / project / new), converted statuses after a backup, duplicate and empty refused, stable project ids, one writer with a lock, filters, Not now and Drop. | REQ-31 | planned |
+| 50 | **Ideas review and Act on it (CR-14)** - Review in a separate Ideas chat with record_idea_review; Act on it creates a project with a pre-filled Problem card or a change request card; re-link for deleted projects; REQ-30 skips dropped ideas. | REQ-31, REQ-30 | planned |
+| 51 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
