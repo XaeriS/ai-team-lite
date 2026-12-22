@@ -150,6 +150,10 @@ Converting the existing statuses could mislabel old requests: a backup is saved 
 |  | [x] Plain one-sentence explanation of the real command or file change, built from what the policy recognizes; unrecognized or obfuscated means 'not understood' and  | app/policy.py, app/session_approvals.py | |
 |  | [x] One consistent risk level with its one reason (no contradictions) | app/policy.py | |
 |  | [x] Cards (PC, project, phone) show the full command, copyable, and the new text | app/ui/js/core.js, app/ui/js/chat.js, app/ui/app.css, app/phone.py | |
-| 49 | **Ideas list: targets, statuses and safe saving (CR-14)** - The Requested features page becomes Ideas: For picker (AI Team Lite / project / new), converted statuses after a backup, duplicate and empty refused, stable project ids, one writer with a lock, filters, Not now and Drop. | REQ-31 | planned |
+| 49 | **Ideas list: targets, statuses and safe saving (CR-14)** - The Requested features page becomes Ideas: For picker (AI Team Lite / project / new), converted statuses after a backup, duplicate and empty refused, stable project ids, one writer with a lock, filters, Not now and Drop. | REQ-31 | building |
+|  | [ ] Store: target/challenge/outcome_ref fields, new statuses, one-time conversion after a backup, lock + atomic save, empty/duplicate refused | app/features.py | |
+|  | [ ] Stable project id kept in .aiteam/, resolved to the project name for display | app/projects.py, app/features.py | |
+|  | [ ] Routes: add with target, set status (Not now / Drop with reason), list with resolved target names | app/routes_projects.py | |
+|  | [ ] Page renamed Ideas: For picker, filters (target, status, Mine/Feedback), Not now, Drop with confirmation | app/ui/index.html, app/ui/js/screens.js, app/ui/js/core.js | |
 | 50 | **Ideas review and Act on it (CR-14)** - Review in a separate Ideas chat with record_idea_review; Act on it creates a project with a pre-filled Problem card or a change request card; re-link for deleted projects; REQ-30 skips dropped ideas. | REQ-31, REQ-30 | planned |
 | 51 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |

@@ -39,18 +39,18 @@ def test_feedback_recorded_locally(isolated):
     assert r["shared"] is False and r["channel"] == "local"
     items = features.load()
     assert len(items) == 1 and items[0]["title"] == "Add dark mode" and items[0]["source"] == "feedback"
-    assert items[0]["status"] == "new"
+    assert items[0]["status"] == "inbox"   # REQ-31: "new" became "inbox"
 
 
 def test_status_flow_and_reason(isolated):
     it = features.add("Faster builds")
-    features.set_status(it["id"], "approved")
-    assert features.load()[0]["status"] == "approved"
-    features.set_status(it["id"], "rejected", "out of scope for now")
+    features.set_status(it["id"], "acted")   # REQ-31: approved -> acted, rejected -> dropped, new -> inbox
+    assert features.load()[0]["status"] == "acted"
+    features.set_status(it["id"], "dropped", "out of scope for now")
     row = features.load()[0]
-    assert row["status"] == "rejected" and row["reason"] == "out of scope for now"
+    assert row["status"] == "dropped" and row["reason"] == "out of scope for now"
     counts = features.summary()["counts"]
-    assert counts["rejected"] == 1 and counts["new"] == 0
+    assert counts["dropped"] == 1 and counts["inbox"] == 0
 
 
 def test_feedback_endpoint_and_features_page(isolated):
@@ -63,8 +63,8 @@ def test_feedback_endpoint_and_features_page(isolated):
         assert any(i["title"] == "Export to PDF" for i in d["items"])
         # a non-owner may still set status when no repo is configured (solo use)
         fid = d["items"][0]["id"]
-        st, r = cli.call("POST", "/api/features/status", {"id": fid, "status": "approved"})
-        assert st == 200 and r["item"]["status"] == "approved"
+        st, r = cli.call("POST", "/api/features/status", {"id": fid, "status": "acted"})   # REQ-31: was "approved"
+        assert st == 200 and r["item"]["status"] == "acted"
     finally:
         app.engine.shutdown(); httpd.shutdown()
 

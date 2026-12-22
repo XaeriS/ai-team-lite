@@ -1,5 +1,0 @@
-$ .venv\Scripts\python.exe -m pytest tests/test_sec_cr13_explain.py tests/test_card_text_cr13.py tests/test_card_text_cr13_review.py tests/test_card_ui_cr13.py -q
-
-........................................................................ [ 80%]
-..................                                                       [100%]
-90 passed in 9.69s

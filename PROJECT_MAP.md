@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 83 file(s) in `reports`, `tests`
+**Tests:** 86 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -24,10 +24,10 @@
 | `app/engine_limits.py` | Plan limits, an expired sign-in and an engine closed by Windows: wait, then continue on a fresh start (L25, L30, L37). |
 | `app/engine_pipeline.py` | The master plan across projects: order, what runs next, release, pause and resume, checkpoints, overviews. |
 | `app/engine_text.py` | Plain helpers of the engine: how a tool call, an approval or an error is put into words, what starts a |
-| `app/engine_watchdog.py` | The watchdog: notices when nothing moves, says so, wakes Fred up or restarts the step (L8, L27). |
+| `app/engine_watchdog.py` |  |
 | `app/envs.py` | ---------------------------------------------------------------------------- the Python kept apart |
 | `app/events.py` | Event hub: everything the chat shows is an event. Events are pushed live to the window (SSE) and the |
-| `app/features.py` | Requested features and feedback (items 50, 51). |
+| `app/features.py` |  |
 | `app/freshtests.py` | L64: after an iteration passes its full test run and is saved, the test results show that run, not the history. |
 | `app/github.py` | fetch address, push address(es) and every address of the remote: all must be the recorded repository |
 | `app/ideas.py` | REQ-30: improvement ideas after each iteration, and what the user decided about each. |
@@ -102,6 +102,7 @@
 | `app/ui/js/clipboard.js` |  |
 | `app/ui/js/composer.js` |  |
 | `app/ui/js/core.js` |  |
+| `app/ui/js/ideas.js` |  |
 | `app/ui/js/installer.js` |  |
 | `app/ui/js/scorecard.js` |  |
 | `app/ui/js/screens.js` |  |
@@ -115,16 +116,21 @@
 | `app/upkeep.py` | ---------------------------------------------------------------------------- L41: documents follow the code |
 | `app/usage.py` | a real figure from Claude's usage command is fresher than a status report without a percentage, but the |
 | `app/voice.py` | ---------------------------------------------------------------------------- L11: say why listening failed |
-| `app/winhelpers.py` | Windows helpers: voice typing, screenshots, launching programs. Each has a fallback for other systems |
+| `app/winhelpers.py` | ---------------------------------------------------------------------------- voice typing |
 | `ARCHITECTURE.md` | how it is built (approved decisions) |
 | `CHANGELOG.md` | What changed |
 | `installer/build_local.py` | Build the installer on this Windows PC from an installed AI Team Lite, without downloading anything (releases are still |
 | `PLAN.md` | the plan and its iterations |
 | `README.md` | how to use the app |
 | `reports/CLEANUP.md` | Clean-up (no behaviour change) |
+| `reports/COUNCIL.md` | What the council was asked, and what was decided |
 | `reports/FINDINGS.md` | Review findings |
+| `reports/HARD_PART.md` | The hard part |
 | `reports/L47-probe-results.json` | data / settings file |
 | `reports/L47-sandbox-options.md` | L47: keeping the team's commands in a box (REQ-22) |
+| `reports/proof/REQ-31/20261222-020603/migration-and-actions.txt` |  |
+| `reports/proof/REQ-31/20261222-020603/proof.json` | data / settings file |
+| `reports/proof/REQ-31/migration-and-actions.txt` |  |
 | `reports/QUALITY.md` | Quality of this version |
 | `reports/REVIEW.md` | Must fix |
 | `reports/SECURITY_REVIEW.md` | Security review (guidance mode, focus CR-13) |
@@ -170,6 +176,7 @@
 | `tests/test_cr10_jobs.py` | CR-10: no test process (pytest, its workers, grandchildren) is left running after a test run times out or ends, |
 | `tests/test_cr10_limit.py` | CR-10: the full-suite time limit is a setting (default 20 minutes), short runs keep 300 s, the timeout message |
 | `tests/test_cr10_sweep.py` | CR-10 part 2: leftover pytest workers are swept at app start and after every test run. Written BEFORE the code. |
+| `tests/test_ideas_inbox.py` | ------------------------------------------------------------------ file format and migration |
 | `tests/test_installer_button.py` | ---------------------------------------------------------------- the state rules |
 | `tests/test_iterations.py` | replanning keeps the finished iteration and numbers continue |
 | `tests/test_l47_probe.py` | L47 / REQ-22: sandbox investigation. The probe tool, its saved results, and the options report. |
@@ -231,8 +238,10 @@
 | `tests/test_v2_care.py` | ---- V2-9 |
 | `tests/test_v2_council.py` | ---- who sits there |
 | `tests/test_v2_identity.py` | V2-12 and V2-13: as a preview, 2.0 stays apart from 1.x; the finished 2.0 has 1.x's identity and takes over in place. |
+| `tests/test_v2_idle.py` | 2.0: an engine without work gives its memory back; the next message goes on in the same conversation. |
 | `tests/test_v2_installer.py` | 2.0 iteration 8: a preview's installer stays away from 1.x and from other folders; the carried-over parts. |
 | `tests/test_v2_leftovers.py` | 2.0 iteration 9: programs the team started end with the engine that started them, not after the app was closed. |
+| `tests/test_v2_long_instructions.py` | 2.0: the team's instructions may be longer than a Windows command line (32,767 characters). The real engine is started |
 | `tests/test_v2_phone.py` |  |
 | `tests/test_v2_proof.py` | ---- V2-3: the hard part first ----------------------------------------------------------------------------------- |
 | `tests/test_v2_rules.py` | V2-6: what the team may do alone and what asks first, decided by Claude's engine with app/rules.py. |
@@ -247,6 +256,7 @@
 | `tests/ui_cr9_memory.py` | header line above 1 GB |
 | `tests/ui_e2e.py` | 1. onboarding: API key |
 | `tests/ui_files_times.py` | Browser test: delete attachments before/after sending; send and reply times on messages. |
+| `tests/ui_ideas_inbox.py` | ideasBtn (sidebar button), #ideasPage (heading "Ideas"), #ideaTarget (the "For:" picker), #ideaTitle, #ideaBody, |
 | `tests/ui_installer_button.py` | state 1: an iteration is still open and nothing is pushed |
 | `tests/ui_l58.py` | Browser test of L58: an odd folder name no longer empties the window; if loading ever fails, the window says so. |
 | `tests/ui_l59.py` | Browser test of L59: a long chat opens with its latest part; earlier messages come back on request. |

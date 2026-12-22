@@ -42,7 +42,7 @@
     <div class="navfoot">
       <div class="meter" id="usageMeter" title="Open the usage tracker (refreshes every 2 minutes)" hidden></div>
       <button class="ghost" id="workBtn">▤ Pipeline <span id="workCount" class="pill"></span></button>
-      <button class="ghost" id="featuresBtn">★ Requested features <span id="featCount" class="pill"></span></button>
+      <button class="ghost" id="ideasBtn">★ Ideas <span id="featCount" class="pill"></span></button>
       <button class="ghost" id="feedbackBtn">✉ Send feedback</button>
       <button class="ghost" id="settingsBtn">☰ Settings</button>
     </div>
@@ -148,7 +148,7 @@
 
 <dialog id="fbDlg"><form method="dialog">
   <h3 style="margin-top:0">Send feedback</h3>
-  <p class="hint">Tell the author what you'd like, or what went wrong. It goes straight to their list of requested features.</p>
+  <p class="hint">Tell the author what you'd like, or what went wrong. It goes straight to their list of ideas.</p>
   <label class="hint">Short title</label><input type="text" id="fbTitle" maxlength="200" placeholder="e.g. Add a dark mode" style="margin:4px 0 8px">
   <label class="hint">Details (optional)</label><textarea id="fbBody" rows="4" placeholder="What would make AI Team Lite better for you?"></textarea>
   <label class="row" style="margin:6px 0 0;font-size:12.5px"><input type="checkbox" id="fbVoice" style="width:auto"> Include the latest microphone problems (error messages only: no recordings, no words)</label>
@@ -156,10 +156,30 @@
   <p id="fbMsg" class="hint" style="min-height:16px"></p>
 </form></dialog>
 
-<dialog id="featDlg"><form method="dialog">
-  <div class="row"><h3 style="margin:0">Requested features</h3><span class="sp"></span><button type="button" id="featImport" hidden>Import feedback</button><button type="submit">Close</button></div>
+<dialog id="ideasPage" aria-labelledby="ideasHead"><form method="dialog">
+  <div class="row"><h2 id="ideasHead">Ideas</h2><span class="sp"></span><button type="button" id="featImport" hidden>Import feedback</button><button type="submit">Close</button></div>
   <p class="hint" id="featIntro"></p>
-  <div id="featBody"></div>
+  <div class="ideadd" id="ideaAddBox">
+    <div class="row"><label for="ideaTarget">For:</label><select id="ideaTarget"></select></div>
+    <input type="text" id="ideaTitle" maxlength="200" placeholder="Your idea in a few words, e.g. Add a dark mode" aria-label="Your idea">
+    <textarea id="ideaBody" rows="2" placeholder="Details (optional)" aria-label="Details (optional)"></textarea>
+    <div class="row"><span id="ideaMsg" class="hint" role="status"></span><span class="sp"></span><button type="button" class="primary" id="ideaAdd">Add the idea</button></div>
+  </div>
+  <div class="row ideaflt"><span class="hint">Show:</span>
+    <select id="fltTarget" aria-label="Show ideas for"><option value="">All projects</option></select>
+    <select id="fltStatus" aria-label="Show ideas with status"><option value="">All statuses</option><option value="inbox">New</option><option value="reviewed">Reviewed</option><option value="acted">Acted on</option><option value="not-now">Not now</option><option value="dropped">Dropped</option></select>
+    <select id="fltSource" aria-label="Show ideas from"><option value="">From anyone</option><option value="me">Mine</option><option value="feedback">Feedback</option><option value="imported">Imported</option></select>
+  </div>
+  <div id="ideaList"></div>
+</form></dialog>
+
+<dialog id="dropDlg" aria-labelledby="dropHead"><form method="dialog">
+  <h3 style="margin-top:0" id="dropHead">Drop this idea?</h3>
+  <p class="hint" id="dropWhat"></p>
+  <label class="hint" for="dropReason">Why? (a few words, kept with the idea)</label>
+  <input type="text" id="dropReason" maxlength="1000" style="margin-top:4px">
+  <p id="dropMsg" class="hint" role="status" style="color:var(--bad);min-height:16px;margin:6px 0 0"></p>
+  <div class="row" style="justify-content:flex-end;margin-top:8px"><button type="submit">Keep it</button><button type="button" class="danger" id="dropOk">Drop it</button></div>
 </form></dialog>
 
 <dialog id="setDlg"><form method="dialog">
@@ -278,6 +298,7 @@
 <script src="/ui/js/usage.js"></script>
 <script src="/ui/js/installer.js"></script>
 <script src="/ui/js/screens.js"></script>
+<script src="/ui/js/ideas.js"></script>
 <script src="/ui/js/start.js"></script>
 </body>
 </html>

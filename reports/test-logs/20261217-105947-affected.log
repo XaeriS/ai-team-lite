@@ -1,3 +1,0 @@
-$ python -m pytest -q tests/test_cr10_gaps.py tests/test_project_state_cr11.py tests/test_req11_work_moves.py tests/test_req19_delivery.py tests/test_req4_prior_art.py tests/test_status_single_source_cr11.py
-
-C:\ZZ - Projects\AI Team Lite\python\python.exe: No module named pytest

@@ -150,6 +150,11 @@ aside#side{background:var(--panel);border-left:1px solid var(--line);display:fle
 .lightbox{position:fixed;inset:0;background:#000c;display:grid;place-items:center;z-index:20;cursor:zoom-out}
 .lightbox img{max-width:95vw;max-height:92vh;border-radius:8px}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);min-width:380px;max-width:520px;padding:20px}
+#ideasPage{max-width:none;width:min(780px,95vw)}#ideasPage h2{margin:0;font-size:1.17em}
+.ideadd{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;display:grid;gap:6px}
+.ideadd label{flex:none;font-weight:600}.ideadd select{width:auto;max-width:260px}
+.ideaflt{flex-wrap:wrap;gap:6px;margin:6px 0}.ideaflt select{width:auto;padding:4px 8px}
+.idea{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0}.idea .row{flex-wrap:wrap;gap:6px}
 #setDlg{max-width:none;width:min(720px,94vw)}#workDlg{max-width:none;width:min(980px,96vw)}
 dialog::backdrop{background:#0007}
 #useDlg{max-width:none;width:min(900px,95vw)}#useDlg svg{display:block;overflow:visible}

@@ -137,7 +137,19 @@ def post_app(self, app, path: str, body: dict):
             lines = voice.recent_problems(10)
             if lines:
                 text += "\n\nRecent microphone problems:\n" + "\n".join(lines)
-        return self._json(features.submit_feedback(title, text))
+        try:
+            return self._json(features.submit_feedback(title, text))
+        except ValueError as e:   # a blank title
+            return self._error(400, str(e))
+    if path == "/api/features/add":   # REQ-31: instant, no AI
+        if not updates.can_manage_features():
+            return self._error(403, "Only the author can add ideas. Use \"Send feedback\" to suggest one.")
+        try:
+            it = features.add(str(body.get("title", "")), str(body.get("body", "")),
+                              target=str(body.get("target") or features.APP_TARGET))
+        except ValueError as e:
+            return self._error(400, str(e))
+        return self._json({"ok": True, "item": it})
     if path == "/api/features/status":
         if not updates.can_manage_features():
             return self._error(403, "Only the author can change a request's status.")

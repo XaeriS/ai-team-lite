@@ -104,7 +104,7 @@ class App:
             "broken": projects.broken(),
             "is_owner": updates.is_owner(),
             "can_manage_features": updates.can_manage_features(),
-            "features_new": sum(1 for i in features.load() if i.get("status") == "new"),
+            "features_new": sum(1 for i in features.load() if i.get("status") == "inbox"),
             "projects": [{"slug": p["slug"], "name": p["name"], "phase": p.get("phase", "discover"),
                           "busy": self.engine.is_busy(p["slug"]), "paused": bool(p.get("paused")),
                           "state": self.engine.project_state(p["slug"], p),
@@ -347,7 +347,8 @@ def make_handler(app: App):
                     st["repo"] = settings.load().get("app_repo") or updates.share_config().get("app_repo") or ""
                     return self._json(st)
                 if path == "/api/features":
-                    return self._json({**features.summary(), "is_owner": updates.is_owner(),
+                    return self._json({**features.summary(), "targets": features.targets(),
+                                       "is_owner": updates.is_owner(),
                                        "can_manage": updates.can_manage_features()})
                 m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/scorecard", path)
                 if m:   # L49: the quality of the version

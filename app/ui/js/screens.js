@@ -1,5 +1,5 @@
 /* AI Team Lite - screens.
-   Pipeline, feedback, requested features, launch, layout, council, dialogs, settings, onboarding.
+   Pipeline, feedback, launch, layout, council, dialogs, settings, onboarding.
    Classic scripts loaded in order by index.html; they share globals (TOKEN, $, S, cur, view...). */
 /* ------------------------------------------------------------------ work queue (request G) */
 let workTimer = null;
@@ -71,53 +71,9 @@ $('fbSend').onclick = async () => {
   const title = $('fbTitle').value.trim(); if (!title) { $('fbMsg').textContent = 'Please write a short title first.'; return; }
   $('fbSend').disabled = true; $('fbMsg').textContent = 'Sending…';
   try { const r = await api('/api/features/feedback', {title, body: $('fbBody').value, voice_log: $('fbVoice').checked});
-    $('fbMsg').textContent = r.shared ? 'Thank you! Your feedback reached the author.' : 'Thank you! Your feedback was saved' + (r.error ? ' (it will reach the author when a connection is available).' : '.');
+    $('fbMsg').textContent = r.already ? r.message + (r.shared ? ' Your note still reached the author.' : '') : r.shared ? 'Thank you! Your feedback reached the author.' : 'Thank you! Your feedback was saved' + (r.error ? ' (it will reach the author when a connection is available).' : '.');
     setTimeout(() => $('fbDlg').close(), 1400);
   } catch (e) { $('fbMsg').textContent = e.message; $('fbSend').disabled = false; }
-};
-
-/* ------------------------------------------------- requested features page (item 51) */
-const FEAT_LABEL = {new: 'Needs a decision', approved: 'Approved', rejected: 'Rejected', planned: 'Planned', built: 'Built'};
-async function renderFeatures() {
-  let d; try { d = await api('/api/features'); } catch (e) { $('featBody').innerHTML = '<p class="hint">Could not load.</p>'; return; }
-  const manage = d.can_manage;
-  $('featImport').hidden = !d.is_owner;
-  $('featIntro').textContent = manage
-    ? 'Feedback from you and from people using the app. Approve what should be built (it goes to the council and the queue) or reject it with a reason.'
-    : 'What the author has approved to build, and what was turned down (with the reason). Use “Send feedback” to suggest your own.';
-  const order = manage ? ['new', 'approved', 'planned', 'built', 'rejected'] : ['approved', 'planned', 'built', 'rejected'];
-  const shown = (d.items || []).filter(i => order.includes(i.status));
-  if (!shown.length) { $('featBody').innerHTML = '<p class="hint">Nothing here yet.</p>'; return; }
-  $('featBody').innerHTML = order.map(st => {
-    const its = shown.filter(i => i.status === st); if (!its.length) return '';
-    return `<h4 style="margin:12px 0 4px">${FEAT_LABEL[st]} <span class="pill">${its.length}</span></h4>` + its.map(i => `
-      <div class="feat" data-id="${esc(i.id)}" style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0">
-        <div><b>${esc(i.title)}</b> ${i.source !== 'me' ? `<span class="hint">· from ${i.source === 'feedback' ? 'you' : 'a user'}${i.author ? ' (' + esc(i.author) + ')' : ''}</span>` : ''}</div>
-        ${i.body ? `<div class="hint" style="white-space:pre-wrap;margin:3px 0">${esc(i.body)}</div>` : ''}
-        ${i.status === 'rejected' && i.reason ? `<div class="hint" style="color:var(--bad)">Reason: ${esc(i.reason)}</div>` : ''}
-        ${manage ? `<div class="row" style="flex-wrap:wrap;margin-top:5px">
-          ${st !== 'approved' ? '<button type="button" data-act="approved">Approve</button>' : ''}
-          ${st !== 'planned' ? '<button type="button" data-act="planned">Mark planned</button>' : ''}
-          ${st !== 'built' ? '<button type="button" data-act="built">Mark built</button>' : ''}
-          ${st !== 'rejected' ? '<button type="button" class="danger" data-act="rejected">Reject…</button>' : ''}
-        </div>` : ''}
-      </div>`).join('');
-  }).join('');
-  if (manage) $('featBody').querySelectorAll('.feat').forEach(card => {
-    const id = card.dataset.id;
-    card.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
-      let reason = '';
-      if (b.dataset.act === 'rejected') { reason = prompt('Why is this being turned down? (shown on the requested-features page)') || ''; if (reason === '') return; }
-      try { await api('/api/features/status', {id, status: b.dataset.act, reason}); await renderFeatures(); loadState(); } catch (e) { alertBox(e.message); }
-    });
-  });
-}
-$('featuresBtn').onclick = async () => { await renderFeatures(); $('featDlg').showModal(); };
-$('featImport').onclick = async () => {
-  $('featImport').disabled = true;
-  try { const r = await api('/api/features/import', {}); alertBox(r.added ? `${r.added} new item(s) imported.` : 'No new feedback to import.', true); await renderFeatures(); loadState(); }
-  catch (e) { alertBox(e.message); }
-  $('featImport').disabled = false;
 };
 
 /* ------------------------------------------------------------------ launch the project (request 21) */

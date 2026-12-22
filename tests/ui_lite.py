@@ -27,7 +27,7 @@ try:
         check("no Simple/Advanced switch: one layout", not page.evaluate("document.body.classList.contains('simple')")
               and page.locator("#setAdv").count() == 0)
         check("Pipeline offered", vis(page, "#workBtn"))
-        check("feedback and requested features there", vis(page, "#feedbackBtn") and vis(page, "#featuresBtn"))
+        check("feedback and ideas there", vis(page, "#feedbackBtn") and vis(page, "#ideasBtn"))
         page.click("#newBtn"); page.fill("#newName", "Recipe box"); page.click("#newForm button[type=submit]")
         expect(page.locator(".m.fred").last).to_contain_text("What would you like to build", timeout=10000)
         tabs = page.locator("#tabs button").all_inner_texts()

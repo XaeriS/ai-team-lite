@@ -38,7 +38,7 @@ try:
 
         # --- sidebar has the new buttons; no separate "Setup with Fred" button
         check("Send feedback button present", page.locator("#feedbackBtn").count() == 1)
-        check("Requested features button present", page.locator("#featuresBtn").count() == 1)
+        check("Ideas button present (was Requested features, CR-14)", page.locator("#ideasBtn").count() == 1)
         check("old separate Setup button removed", page.locator("#setupBtn").count() == 0)
 
         # --- send feedback (records locally; no GitHub configured)
@@ -51,17 +51,18 @@ try:
         page.screenshot(path=OUT / "f1-feedback.png")
         page.wait_for_timeout(1600)  # dialog auto-closes
 
-        # --- requested features page shows it, owner can approve/reject
-        page.click("#featuresBtn")
-        expect(page.locator("#featDlg")).to_be_visible()
-        check("feedback reached the queue", "Add a dark mode" in page.locator("#featBody").inner_text())
+        # --- the Ideas page (was "Requested features", CR-14) shows it; the owner can put it aside
+        page.click("#ideasBtn")
+        expect(page.locator("#ideasPage")).to_be_visible()
+        check("feedback reached the queue", "Add a dark mode" in page.locator("#ideaList").inner_text())
         # solo user (no repo) is treated as owner-capable: action buttons exist
-        approve = page.locator(".feat", has_text="Add a dark mode").locator("button", has_text="Approve")
-        check("approve button present", approve.count() >= 1)
-        approve.first.click()
-        expect(page.locator("#featBody")).to_contain_text("Approved", timeout=6000)
+        later = page.locator(".idea", has_text="Add a dark mode").locator("button", has_text="Not now")
+        check("not-now button present", later.count() >= 1)
+        later.first.click()
+        expect(later).to_have_count(0, timeout=6000)   # set aside: the status says "Not now", the button is gone
+        check("idea set aside", "Not now" in page.locator(".idea", has_text="Add a dark mode").inner_text())
         page.screenshot(path=OUT / "f2-requested-features.png")
-        page.locator("#featDlg button[type=submit]").click()
+        page.locator("#ideasPage button[type=submit]").click()
 
         # --- settings: General no longer has the publish button; Setup tab does the connections + sharing
         page.click("#settingsBtn")

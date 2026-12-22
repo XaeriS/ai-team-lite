@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 from . import paths, safefile, settings
@@ -176,7 +177,8 @@ def create_from_folder(folder: str, name: str = "") -> dict:
                "existing_folder": True, "source": str(path)}
     if old:  # an AI Team Lite project from before (another PC, or moved): continue exactly where it was
         keep = ("phase", "github_repo",
-                "cost_usd", "created", "iterations", "released", "priority", "after_default")
+                "cost_usd", "created", "iterations", "released", "priority", "after_default",
+                "stable_id")   # REQ-31: its ideas find it again
         project.update({k: old[k] for k in keep if k in old})
         project["adopted"] = True
     project["scan"] = scan_folder(path)
@@ -344,6 +346,30 @@ def update(slug: str, **changes) -> dict:
         p.update(changes)
         save(p)
         return p
+
+
+def stable_id(slug: str) -> str:
+    """REQ-31: an id that survives a rename, made on first use and kept in the project's own .aiteam record."""
+    with safefile.lock_for(meta_file(slug)):
+        p = load(slug)
+        if not isinstance(p, dict):
+            raise ValueError("No such project.")
+        sid = p.get("stable_id")
+        if not sid:
+            sid = "p-" + uuid.uuid4().hex[:12]
+            if not update(slug, stable_id=sid):   # removed meanwhile: an id that was never saved is no id
+                raise ValueError("No such project.")
+        return sid
+
+
+def by_stable_id() -> dict[str, dict]:
+    """The projects that have a stable id, by that id (deleted or removed projects are not in it)."""
+    out: dict[str, dict] = {}
+    for p in list_projects():
+        sid = p.get("stable_id")
+        if sid and sid not in out:
+            out[sid] = p
+    return out
 
 
 def slug_for_folder(path: Path) -> str | None:
