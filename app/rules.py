@@ -72,6 +72,10 @@ def _rule_path(p: Path) -> str:
 # Continuing a finished worker runs it in the background, where the app cannot follow it: the project looked idle and the
 # work stalled (live run of iteration 3). The lead starts a fresh worker instead.
 NO_RESUME = "SendMessage"
+# REQ-31: the Ideas chat reads untrusted text (imported GitHub issues): no built-in tool at all, only these two
+IDEAS_TOOLS = ["mcp__aiteam__record_idea_review", "mcp__aiteam__ask_choice"]
+IDEAS_DENY = [*SHELLS, "Read", "Glob", "Grep", "LS", "Write", "Edit", "MultiEdit", "NotebookEdit", "NotebookRead",
+              "WebFetch", "WebSearch", "Task", "Agent", "TodoWrite", "BashOutput", "Skill", NO_RESUME]
 
 
 def permission_settings(strict: bool) -> dict:

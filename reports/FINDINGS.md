@@ -22,3 +22,9 @@
 | F-16 | Encoded-command check misses short PowerShell options -ec, -en | low | app/command_explain.py:16 | fixed (-e/-ec/-en/-enc are high risk; tests in test_sec_cr13_explain.py) |
 | F-17 | Phone card cuts the command at 200 characters, hiding the end of a long command | low | app/telegram.py:73-76,94-102 | fixed (Phone card shows start and last 200 characters and says so; tests in test_sec_cr13_explain.py) |
 | F-18 | Start-Process / Remove-Item -Recurse patterns may be very slow on long repeated input (to verify) | low | app/policy.py:55,61 | fixed (Was a real slowdown (cubic); regexes rewritten, timing test in test_sec_cr13_explain.py) |
+| F-19 | Act on it counts as done when the message is only queued; Stop or closing the app loses it while the idea says "Sent" and cannot be acted on again | medium | app/routes_projects.py:612, app/engine.py:138 and :242 | open |
+| F-20 | Act on it: a failed send says "The ideas list could not be saved"; other send errors give a plain 500 | low | app/routes_projects.py:623-625 | open |
+| F-21 | Act roll-back: a save error during roll-back hides the original error and leaves the idea "acted" | low | app/features.py:288-290 | open |
+| F-22 | New project from an idea: the idea title becomes the project name unfenced in the system prompt | low | app/routes_projects.py:602, app/projects.py:639 | open |
+| F-23 | Act roll-back restores an "outcome" key as null that was absent before | low | app/features.py:282 and :288 | open |
+| F-24 | Flaky test: test_cr9_snapshot_older_than_10_seconds_is_retaken saw 3 snapshot calls instead of 2 in a full run, passes alone | low | tests/test_procmem_route.py:81 | open |

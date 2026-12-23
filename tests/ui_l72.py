@@ -52,11 +52,25 @@ try:
         check("REQ-30 Yes row shows its decision", "yes" in rows.nth(0).inner_text().lower())
         check("REQ-30 No row shows its decision", "no" in rows.nth(1).inner_text().lower())
         page.screenshot(path=OUT / "req30_two_rows_decided.png")
+        rows.nth(2).get_by_role("button", name="Send to Ideas").click()   # REQ-31: the inbox owns it from now on
+        page.wait_for_timeout(1200)
+        row3 = page.locator(".ideas-card tr.idea-row").nth(2)
+        check("REQ-31 row sent to Ideas shows Handled in Ideas without Yes/No",
+              "handled in ideas" in row3.inner_text().lower() and row3.get_by_role("button", name="Yes").count() == 0,
+              row3.inner_text())
+        check("REQ-31 card no longer waits once every row is answered or handled",
+              "waiting for you" not in page.locator(".ideas-card h4").inner_text(), page.locator(".ideas-card h4").inner_text())
+        page.screenshot(path=OUT / "req31_row_handled_in_ideas.png")
         page.goto(url); page.wait_for_function("typeof S === 'object' && S && S.projects.length >= 1", timeout=8000)
         open_project(page)
         rows = page.locator(".ideas-card tr.idea-row")
         check("REQ-30 decisions still shown after reload",
               rows.count() == 3 and "yes" in rows.nth(0).inner_text().lower() and "no" in rows.nth(1).inner_text().lower())
+        page.wait_for_timeout(800)
+        check("REQ-31 Handled in Ideas still shown after reload", "handled in ideas" in rows.nth(2).inner_text().lower(),
+              rows.nth(2).inner_text())
+        check("REQ-31 sent row says it was sent to the Ideas page (real state)",
+              "sent to the ideas page: you decide there" in rows.nth(2).inner_text().lower(), rows.nth(2).inner_text())
         page.screenshot(path=OUT / "req30_after_reload.png")
         md = folder / "reports" / "IDEAS.md"
         check("REQ-30 reports/IDEAS.md exists", md.exists())

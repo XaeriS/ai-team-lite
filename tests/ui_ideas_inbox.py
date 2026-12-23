@@ -112,9 +112,11 @@ try:
         expect(dark).to_contain_text("Dropped", timeout=5000)
         check("Enter in the reason drops the idea", "too late" in dark.inner_text())
 
-        # a reason is shown only while the idea is dropped
-        dark.locator("button", has_text="Not now").click()
-        expect(page.locator(".idea", has_text="Add a dark mode").locator("button", has_text="Not now")).to_have_count(0, timeout=5000)
+        # a dropped idea offers Restore instead of Not now (CR-14 update); the reason shows only while it is dropped
+        check("dropped idea has Restore, not Not now", dark.locator("button", has_text="Not now").count() == 0)
+        dark.locator("button", has_text="Restore").click()
+        expect(page.locator(".idea", has_text="Add a dark mode").locator("button", has_text="Restore")).to_have_count(0, timeout=5000)
+        check("restored idea is back in the inbox", "New" in page.locator(".idea", has_text="Add a dark mode").inner_text())
         check("no reason shown once not dropped",
               "Reason:" not in page.locator(".idea", has_text="Add a dark mode").inner_text())
         b.close()

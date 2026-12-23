@@ -93,13 +93,14 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
 
     def running_count(self) -> int:
         """Projects using a working slot. A project waiting for the user's answer does not hold one."""
-        return sum(1 for slug, s in list(self.sessions.items()) if s.busy and not self.waiting_user(slug))
+        return sum(1 for slug, s in list(self.sessions.items())
+                   if slug not in projects.SPECIAL and s.busy and not self.waiting_user(slug))
 
     def send_message(self, slug: str, text: str, hidden: bool = False) -> str:
         """Returns "started", "answered" (it answered/paused a question card), "queued" (Fred is busy on this
         project), "waiting" (other projects use all slots) or "paused" (the project is paused)."""
         with self._send_lock:
-            if not hidden and slug != projects.SETUP_SLUG and (projects.load(slug) or {}).get("pipeline_hold"):
+            if not hidden and slug not in projects.SPECIAL and (projects.load(slug) or {}).get("pipeline_hold"):
                 projects.update(slug, pipeline_hold=False)
             if not hidden:
                 waiting = [(i, k) for i, (_f, s, k) in list(self.pending.items()) if s == slug]
@@ -115,12 +116,12 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
                     return "answered"
             sess = self.session(slug)
             project = projects.load(slug) or {}
-            if project.get("paused") and slug != projects.SETUP_SLUG:
+            if project.get("paused") and slug not in projects.SPECIAL:
                 self.queued.setdefault(slug, []).append(text)
                 if not hidden:
                     self.hub.publish(slug, {"type": "message", "role": "user", "text": text, "queued": True})
                 return "paused"
-            if not hidden and not sess.busy and sess.turn_ended and slug != projects.SETUP_SLUG \
+            if not hidden and not sess.busy and sess.turn_ended and slug not in projects.SPECIAL \
                     and self._awaits_reply(slug):
                 # Fred had asked something: the time until this answer was time waiting for you (L14)
                 timeline.record(slug, "wait", sess.persona, sess.turn_ended, min(time.time(), sess.turn_ended + 12 * 3600))
@@ -131,7 +132,7 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
                     self.hub.publish(slug, {"type": "message", "role": "user", "text": text, "queued": True})
                 return "queued"
             limit = max(1, int(settings.load().get("max_parallel") or 2))
-            if slug != projects.SETUP_SLUG and self.running_count() >= limit:
+            if slug not in projects.SPECIAL and self.running_count() >= limit:
                 if not hidden:
                     self.hub.publish(slug, {"type": "message", "role": "user", "text": text, "queued": True})
                 self.waiting.append({"slug": slug, "text": text, "ts": time.time()})
@@ -234,7 +235,7 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
         return True
 
     def stop(self, slug: str) -> None:
-        if slug != projects.SETUP_SLUG and projects.load(slug):
+        if slug not in projects.SPECIAL and projects.load(slug):
             projects.update(slug, pipeline_hold=True)  # the user stopped it: the master plan leaves it alone
         with self._send_lock:
             self.queued.pop(slug, None)

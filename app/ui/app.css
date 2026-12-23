@@ -155,6 +155,7 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);c
 .ideadd label{flex:none;font-weight:600}.ideadd select{width:auto;max-width:260px}
 .ideaflt{flex-wrap:wrap;gap:6px;margin:6px 0}.ideaflt select{width:auto;padding:4px 8px}
 .idea{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0}.idea .row{flex-wrap:wrap;gap:6px}
+.idea-date{margin-left:auto;font-size:12px;white-space:nowrap}
 #setDlg{max-width:none;width:min(720px,94vw)}#workDlg{max-width:none;width:min(980px,96vw)}
 dialog::backdrop{background:#0007}
 #useDlg{max-width:none;width:min(900px,95vw)}#useDlg svg{display:block;overflow:visible}
@@ -315,8 +316,10 @@ button,nav,.pill,.state,.tabs,.stab,.who,.legend,.acts{user-select:none}
 .chrec{margin-top:4px}
 /* REQ-30 (L72): ideas card; stacks on narrow widths */
 .ideas{width:100%;border-collapse:collapse;margin-top:6px}
-.ideas th,.ideas td{text-align:left;vertical-align:top;padding:6px 8px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.ideas-card .ideas td.idea-act,.ideas-card .ideas th:last-child{word-break:normal;overflow-wrap:normal}
+.ideas th,.ideas td{text-align:left;vertical-align:top;padding:6px 8px;border-top:1px solid var(--line);overflow-wrap:break-word}
 .idea-reason{width:100%;box-sizing:border-box;margin-bottom:4px}
+.to-inbox{display:block;font-size:12px;padding:3px 8px;margin-bottom:6px}.ideas th:nth-child(3),.ideas td[data-l="Effort"]{white-space:nowrap;overflow-wrap:normal}.to-inbox:disabled{opacity:.7;cursor:default}
 @media (max-width:700px){.ideas thead{display:none}.ideas,.ideas tbody,.ideas tr,.ideas td{display:block;width:100%;box-sizing:border-box}
  .ideas td[data-l]::before{content:attr(data-l) ": ";color:var(--muted,#888);font-size:12px}}
 .useg[role=tablist]{margin:8px 0 4px}.useg[role=tablist] button{padding:6px 16px;font-size:13.5px}

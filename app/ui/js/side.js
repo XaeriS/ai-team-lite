@@ -3,7 +3,7 @@
    Classic scripts loaded in order by index.html; they share globals (TOKEN, $, S, cur, view...). */
 /* ------------------------------------------------------------------ side panel */
 function renderSide() {
-  const tabs = cur === 'setup' ? [['setup', 'Setup checklist']] : [['team', 'Team'], ...(view?.project?.existing_folder ? [['status', 'Status']] : []), ['req', 'Requirements'], ['arch', 'Architecture'], ['plan', 'Plan'], ['diagrams', 'Diagrams'], ['tests', 'Tests']];
+  const tabs = cur === 'setup' ? [['setup', 'Setup checklist']] : cur === 'ideas' ? [['ideas', 'Ideas chat']] : [['team', 'Team'], ...(view?.project?.existing_folder ? [['status', 'Status']] : []), ['req', 'Requirements'], ['arch', 'Architecture'], ['plan', 'Plan'], ['diagrams', 'Diagrams'], ['tests', 'Tests']];
   if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
   $('tabs').innerHTML = tabs.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-t="${k}">${l}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { tab = b.dataset.t; renderSide(); });
@@ -16,6 +16,8 @@ function renderSide() {
       [true, 'Approvals', s.settings.approval_mode === 'strict' ? 'Ask before every action' : 'Approve each plan'], [s.setup_complete, 'Setup finished', '']];
     p.innerHTML = rows.map(([ok, t, d]) => `<div class="check"><div class="dot ${ok ? 'ok' : ''}">${ok ? '✓' : ''}</div><div><b>${esc(t)}</b><div class="hint">${esc(d)}</div></div></div>`).join('') +
       '<p class="hint" style="margin-top:12px">Fred goes through these with you one at a time and asks before changing anything.</p>';
+  } else if (tab === 'ideas') {   // REQ-31: not a project, so no team, plan or tests here
+    p.innerHTML = '<p class="hint">Fred reviews one idea at a time here and saves his advice on the idea. He never builds in this chat: you decide on the Ideas page with Act on it, Not now or Drop.</p>';
   } else if (tab === 'team') { renderTeam();
   } else if (tab === 'req') { renderReq();
   } else if (tab === 'status') {
@@ -58,7 +60,7 @@ let stallChecked = 0;
 function renderTeam() {
   const p = $('pane'); if (!view) return;
   const team = view.team || [];
-  if (team.some(r => r.stalled) && Date.now() - stallChecked > 5 * 60 * 1000 && cur && cur !== 'setup') {
+  if (team.some(r => r.stalled) && Date.now() - stallChecked > 5 * 60 * 1000 && cur && !notProject(cur)) {
     stallChecked = Date.now(); api(`/api/projects/${cur}/watch-check`, {}).catch(() => {});
   }
   const lead = team.find(r => r.kind === 'lead') || {name: 'Fred', status: 'idle'};
@@ -101,7 +103,7 @@ function renderTeam() {
 }
 let lastTeamJson = '';
 async function pollTeam() {   // CR-11: re-read the team along with every project's status
-  if (cur && cur !== 'setup' && view) { try { const t = (await api(`/api/projects/${cur}/team`)).team, j = JSON.stringify(t); teamChecked = Date.now(); if (j !== lastTeamJson) { lastTeamJson = j; view.team = t; if (tab === 'team') renderTeam(); } } catch (e) {} }
+  if (cur && !notProject(cur) && view) { try { const t = (await api(`/api/projects/${cur}/team`)).team, j = JSON.stringify(t); teamChecked = Date.now(); if (j !== lastTeamJson) { lastTeamJson = j; view.team = t; if (tab === 'team') renderTeam(); } } catch (e) {} }
 }
 setInterval(() => { loadState().catch(() => {}); pollTeam(); }, 12000);   // both skip the redraw when nothing changed
 

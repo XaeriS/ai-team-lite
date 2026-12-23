@@ -58,7 +58,7 @@ Still to do (from WORKLIST-PRIVATE.md), in the owner's order:
 - **REQ-31 Ideas inbox (CR-14, change request).** The "Requested features" list becomes one inbox of my own ideas, for AI Team Lite, any existing project or a new project.
   - When I add an idea in the window, then I choose what it is for (AI Team Lite, one of my projects, or a new project) and it is saved at once with its date, with no analysis and no plan usage.
   - When I open an idea to review it, then Fred challenges it with the usual checklist (does something already do it, who uses the result, second copy of the truth, upkeep, sensitive data, smallest version) and recommends do it, a simpler alternative or drop it, with his reasons.
-  - When I choose "Act on it" on a new-app idea, then a new project starts with its Problem card filled from the idea and the challenge. When I choose it on a change idea, then a change request is opened on the linked project and approved on the usual card.
+  - When I choose "Act on it" on a new-app idea, then a new project starts with its Problem card filled from the idea and the challenge. When I choose it on a change idea, then a change request is opened on the linked project once its plan is approved, and approved on the usual card. Before that, Fred adds the idea to the requirements talk (or parks it while the hard part is unproven), and the Ideas page says so. A dropped idea can be restored to the inbox with "Restore". An idea dropped, sent or acted on in Ideas shows as "Handled in Ideas" on Fred's after-iteration ideas card and no longer waits for Yes/No.
   - When I choose "Not now", then the idea stays in the inbox. When I choose "Drop", then it is archived with my reason and never proposed again.
   - When the idea is empty or a duplicate, then it is refused with the reason. When its linked project was deleted, then I am asked to re-link it or make it a new app.
   - REQ-30 (Fred's ideas after each iteration) and the parked list per project stay as they are, and an idea from them can be sent to this inbox. Telegram capture is out of scope for now (the owner will design it later).
@@ -88,6 +88,7 @@ Still to do (from WORKLIST-PRIVATE.md), in the owner's order:
 ## Decisions
 - 2026-11-17: L50, L55, L56, L57, L52a and L52e set aside by the owner.
 - L47 is investigated first and built only after the owner's "go".
+- 2026-12-22: REQ-31 "Act on it" on a change idea opens a change request only once the project's plan is approved; before that Fred adds it to the requirements talk or parks it (owner, council 05a67342). The Ideas inbox owns an idea's status; Fred's after-iteration card reads it.
 
 ## Open questions
 - Needs clarification: what Windows edition does the owner's PC run?

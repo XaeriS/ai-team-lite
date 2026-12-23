@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 86 file(s) in `reports`, `tests`
+**Tests:** 87 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -27,7 +27,7 @@
 | `app/engine_watchdog.py` |  |
 | `app/envs.py` | ---------------------------------------------------------------------------- the Python kept apart |
 | `app/events.py` | Event hub: everything the chat shows is an event. Events are pushed live to the window (SSE) and the |
-| `app/features.py` |  |
+| `app/features.py` | Council ee782c19: the one table of what each status allows. The routes refuse anything else (409) and the Ideas |
 | `app/freshtests.py` | L64: after an iteration passes its full test run and is saved, the test results show that run, not the history. |
 | `app/github.py` | fetch address, push address(es) and every address of the remote: all must be the recorded repository |
 | `app/ideas.py` | REQ-30: improvement ideas after each iteration, and what the user decided about each. |
@@ -45,22 +45,23 @@
 | `app/policy.py` | Workflow checks the engine's rules cannot express (V2-6). Not a security guard: what the team may do is decided |
 | `app/procmem.py` | CR-9: how much memory the app and each project use (read-only, Windows, ctypes, no extra package). |
 | `app/projectmap.py` | PROJECT_MAP.md: a short, automatically maintained index of the project's files (L20). |
-| `app/projects.py` | Projects: one folder per project inside the workspace. App bookkeeping lives in <project>/.aiteam/. |
+| `app/projects.py` | ---------------------------------------------------------------------------- existing folders |
 | `app/prompts.py` | # How you talk |
+| `app/prompts_ideas.py` | # How you talk |
 | `app/proof.py` | ---------------------------------------------------------------------------- the hard part (V2-3, V2-5) |
 | `app/reset.py` | Start AI Team Lite fresh: erase its settings, saved keys, Claude sign-in, setup chat, logs and window data. |
 | `app/risk.py` | Plain-English "what this does" for every approval card (bug #7, V2-6). |
-| `app/routes_projects.py` | Buttons that create and manage projects and the app itself: new project, attachments, releases, launch, sharing, features. |
+| `app/routes_projects.py` |  |
 | `app/routes_setup.py` |  |
 | `app/routes_work.py` | Buttons that steer the work: pause and resume, messages, interrupted projects, answers to cards, the council. |
-| `app/rules.py` | What the team may do alone and what asks you first (V2-6). |
+| `app/rules.py` | command prefix -> (why it asks, risk). Each one asks before it runs, whatever the mode. |
 | `app/safefile.py` | Saving small JSON files safely from several threads (L34). |
 | `app/scorecard.py` | ---------------------------------------------------------------------------- the checks |
 | `app/secrets_store.py` | API keys and tokens live in Windows Credential Manager (via keyring), never in plain files or prompts. |
 | `app/server.py` | ---------------------------------------------------------------- voice |
 | `app/server_common.py` |  |
-| `app/session.py` | Explicit tool lists (CR-7 step B). Generous on purpose: nothing a worker uses today may disappear. |
-| `app/session_approvals.py` | Asking the user: approval cards, questions, and the check every tool call goes through. |
+| `app/session.py` | One project's conversation with Claude: the team's state, approvals, a turn, background workers and the |
+| `app/session_approvals.py` | while this project waits for the user, its working slot goes to the next work in the master plan |
 | `app/session_background.py` | Workers running in the background: noticing when they finish, waking Fred, stopping them (L7). |
 | `app/session_messages.py` | kept until the run's result: the result's own figures replace them (they are only placeholders) |
 | `app/settings.py` | App settings, stored as JSON in the data folder. Secrets are NOT stored here (see secrets_store). |
@@ -91,6 +92,7 @@
 | `app/tools_common.py` | Small helpers and texts shared by the team's tools: answers, test results, diagrams, decisions (L46). |
 | `app/tools_council.py` |  |
 | `app/tools_delivery.py` | Tools for delivering a finished project (L52b-d): a real Windows installer, automatic tests on GitHub, and a |
+| `app/tools_ideas.py` | Fred's tool in the Ideas chat (REQ-31): save his review of one inbox idea. |
 | `app/tools_planning.py` |  |
 | `app/tools_proof.py` | iteration 9: cutting a long text ended the user's card, and the goal the council judges by, in the middle of a word |
 | `app/tools_setup.py` |  |
@@ -128,8 +130,22 @@
 | `reports/HARD_PART.md` | The hard part |
 | `reports/L47-probe-results.json` | data / settings file |
 | `reports/L47-sandbox-options.md` | L47: keeping the team's commands in a box (REQ-22) |
+| `reports/proof/REQ-30/20261222-111002/proof.json` | data / settings file |
+| `reports/proof/REQ-30/20261222-124102/proof.json` | data / settings file |
+| `reports/proof/REQ-30/20261222-132219/proof.json` | data / settings file |
+| `reports/proof/REQ-30/20261222-152533/proof.json` | data / settings file |
+| `reports/proof/REQ-30/20261222-175655/proof.json` | data / settings file |
+| `reports/proof/REQ-30/20261222-233535/proof.json` | data / settings file |
+| `reports/proof/REQ-30/20261223-035214/proof.json` | data / settings file |
 | `reports/proof/REQ-31/20261222-020603/migration-and-actions.txt` |  |
 | `reports/proof/REQ-31/20261222-020603/proof.json` | data / settings file |
+| `reports/proof/REQ-31/20261222-124125/proof.json` | data / settings file |
+| `reports/proof/REQ-31/20261222-132204/proof.json` | data / settings file |
+| `reports/proof/REQ-31/20261222-152513/proof.json` | data / settings file |
+| `reports/proof/REQ-31/20261222-152556/proof.json` | data / settings file |
+| `reports/proof/REQ-31/20261222-175643/proof.json` | data / settings file |
+| `reports/proof/REQ-31/20261222-233459/proof.json` | data / settings file |
+| `reports/proof/REQ-31/20261222-233700/proof.json` | data / settings file |
 | `reports/proof/REQ-31/migration-and-actions.txt` |  |
 | `reports/QUALITY.md` | Quality of this version |
 | `reports/REVIEW.md` | Must fix |
@@ -177,6 +193,7 @@
 | `tests/test_cr10_limit.py` | CR-10: the full-suite time limit is a setting (default 20 minutes), short runs keep 300 s, the timeout message |
 | `tests/test_cr10_sweep.py` | CR-10 part 2: leftover pytest workers are swept at app start and after every test run. Written BEFORE the code. |
 | `tests/test_ideas_inbox.py` | ------------------------------------------------------------------ file format and migration |
+| `tests/test_ideas_review.py` | ------------------------------------------------------------------ record_idea_review |
 | `tests/test_installer_button.py` | ---------------------------------------------------------------- the state rules |
 | `tests/test_iterations.py` | replanning keeps the finished iteration and numbers continue |
 | `tests/test_l47_probe.py` | L47 / REQ-22: sandbox investigation. The probe tool, its saved results, and the options report. |
@@ -289,4 +306,6 @@
 | `tools/sandbox_probe.py` | ------------------------------------------------------------------ where the tools are (no side effects) |
 | `tools/window_trial.py` | CR-8 step 1 trial (Windows only): can the app's window be destroyed and rebuilt with webview.start called again? |
 | `V2_PLAN.md` | AI Team Lite 2: requirements and plan |
-| `WORKLIST-PRIVATE.md` | AI Team Lite: private work list (never published) |
+| `view.json` | data / settings file |
+
+… 1 more files not listed.

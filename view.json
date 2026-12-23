@@ -1,0 +1,195 @@
+{
+ "project": {
+  "slug": "recipe-list-for-my-family",
+  "name": "Recipe list for my family",
+  "kind": "project",
+  "phase": "discover",
+  "created": 1797962652.9193654,
+  "updated": 1797962938.6295595,
+  "session_id": "fb1ff850-ef58-4a9e-bd84-c33024e9f1a0",
+  "cost_usd": 0.2767,
+  "github_repo": "",
+  "problem": {
+   "who": "The family (who exactly will add and search recipes still to confirm)",
+   "success": "The family can keep its favourite recipes in one place and find them by ingredient.",
+   "statement": "The family wants one shared place for its favourite recipes that anyone can search by ingredient.",
+   "updated": 1797962658.8416553
+  },
+  "engine_totals": {
+   "session": "fb1ff850-ef58-4a9e-bd84-c33024e9f1a0",
+   "models": {
+    "claude-opus-5-5": {
+     "in": 20,
+     "out": 2242,
+     "cache_read": 204716,
+     "cache_write": 23844
+    }
+   },
+   "cost": 0.2766152
+  },
+  "paused": true,
+  "pipeline_hold": false,
+  "stable_id": "p-0ff5255a6c72",
+  "parked": [
+   {
+    "title": "Add a shopping list button",
+    "why": "From a recipe, one tap puts its ingredients on a shopping list. (Owner's idea from the Ideas inbox, not reviewed yet.) Open questions: whose list it goes on (one shared family list or one per person), whether it should use a list the family already has (Google Keep, Microsoft To Do, a supermarket app) instead of a new one, and what happens when two recipes need the same ingredient. The project is still in discovery with no requirements yet, so if approved this becomes a candidate requirement to ",
+    "time": 1797962936.3166847
+   }
+  ],
+  "plan_approved": false,
+  "architecture_approved": false,
+  "folder": "C:\\Users\\Fred\\AppData\\Local\\Temp\\aitl-proof-97JNtt\\workspace\\recipe-list-for-my-family",
+  "state": "paused",
+  "detail": "paused",
+  "long_step": null,
+  "step": null,
+  "launch": null,
+  "estimate": {
+   "so_far": 0.21,
+   "tokens": 26106,
+   "per_iteration": null,
+   "remaining_iterations": 0,
+   "remaining": null,
+   "basis": ""
+  }
+ },
+ "history": [
+  {
+   "type": "activity",
+   "who": "Fred",
+   "text": "reading .aiteam/skills/no-ai-slop/SKILL.md",
+   "slug": "recipe-list-for-my-family",
+   "seq": 1797962553838,
+   "ts": 1797962655.9171035
+  },
+  {
+   "type": "notice",
+   "text": "You have used 87% of your plan's current session (5 hours) limit.",
+   "slug": "recipe-list-for-my-family",
+   "seq": 1797962553840,
+   "ts": 1797962655.9251072
+  },
+  {
+   "type": "problem",
+   "who": "The family (who exactly will add and search recipes still to confirm)",
+   "success": "The family can keep its favourite recipes in one place and find them by ingredient.",
+   "statement": "The family wants one shared place for its favourite recipes that anyone can search by ingredient.",
+   "updated": 1797962658.8416553,
+   "missing": [
+    "How often it happens",
+    "What it costs today",
+    "How it is done now"
+   ],
+   "slug": "recipe-list-for-my-family",
+   "seq": 1797962553841,
+   "ts": 1797962658.847653
+  },
+  {
+   "type": "message",
+   "role": "fred",
+   "speaker": "Fred",
+   "text": "Hello, I'm Fred, and I'll help you work out what your family recipe list really needs before anyone builds anything. I've started the Problem card from your idea. Please check that it's right.\n\n**Problem card (draft)**\n- **Who:** your family (I still need to know exactly who will add recipes and who will search them)\n- **Problem:** you want one shared place for your favourite recipes that anyone can search by ingredient\n- **What success looks like:** everyone can find a recipe from an ingredient they have\n- **Still empty:** how often it comes up, what it costs you today, and how you do it now\n\nWhen I first looked at the idea, I said a shared OneNote notebook, a Google Doc, or a recipe app like Paprika or Mealie might already do this. I don't know your situation yet, so here are two questions:\n\n1. **Where are your recipes today?** For example, a cookbook with handwritten notes, photos on someone's phone, bookmarked websites, or in someone's head. Who in the family usually has them?\n   *Why I ask:* if we skip this, we risk building a tidy new home for recipes that nobody ever moves into, because getting them out of where they live now is the real work.\n\n2. **When did this last go wrong?** For example, someone couldn't find Grandma's soup recipe, or you had chicken and courgettes and no idea what to make. Roughly how often does that happen?\n   *Why I ask:* the real cases tell us whether \"search by ingredient\" is what matters most, or whether the actual problem is that recipes get lost or aren't shared.\n\nIs the card right so far? Correct anything that's off.\n\nOne more thing: your Claude plan is about 87% used for this 5-hour window, and it resets at 12:40pm today. Talking through the problem uses very little, so we can carry on now. I'll check with you before any of the bigger steps.",
+   "slug": "recipe-list-for-my-family",
+   "seq": 1797962553843,
+   "ts": 1797962665.4453015
+  },
+  {
+   "type": "notice",
+   "text": "Paused. Resume it from the Work queue or the header.",
+   "slug": "recipe-list-for-my-family",
+   "seq": 1797962553850,
+   "ts": 1797962913.821238
+  },
+  {
+   "type": "message",
+   "role": "fred",
+   "speaker": "Fred",
+   "text": "I'm still waiting on your answers to the two questions above (where your recipes are now, and the last time one was hard to find), plus any corrections to the Problem card.\n\nYour Claude plan is now at 97% for this 5-hour window, and it resets at 12:40pm today. We have very little room left, so you could:\n\n- **Reply now** with short answers. I'll update the Problem card and stop there.\n- **Wait until after 12:40pm** and we'll go on from here with the full allowance.\n\nEither way, nothing is lost. The Problem card is saved.",
+   "slug": "recipe-list-for-my-family",
+   "seq": 1797962553855,
+   "ts": 1797962925.666656
+  },
+  {
+   "type": "message",
+   "role": "fred",
+   "speaker": "Fred",
+   "text": "I've saved the shopping list idea in reports/PARKED.md. It has to wait until we've agreed on the core of the recipe list, and we'll look at it when we write the requirements.\n\nWe're still at 97% of your plan for now, and it resets at 12:40pm. When you're ready, the two questions above are still open: where your recipes are today, and the last time one was hard to find.",
+   "slug": "recipe-list-for-my-family",
+   "seq": 1797962553866,
+   "ts": 1797962938.5753715
+  },
+  {
+   "type": "notice",
+   "text": "Paused. Resume it from the Work queue or the header.",
+   "slug": "recipe-list-for-my-family",
+   "seq": 1797962553873,
+   "ts": 1797962960.8949475
+  }
+ ],
+ "history_from": 0,
+ "busy": false,
+ "team": [
+  {
+   "status": "idle",
+   "task": "",
+   "last": "",
+   "last_time": 0,
+   "recent": [],
+   "name": "Fred",
+   "kind": "lead"
+  },
+  {
+   "status": "idle",
+   "task": "",
+   "last": "",
+   "last_time": 0,
+   "recent": [],
+   "name": "Mat",
+   "kind": "architect"
+  },
+  {
+   "status": "idle",
+   "task": "",
+   "last": "",
+   "last_time": 0,
+   "recent": [],
+   "name": "Developer",
+   "kind": "worker"
+  },
+  {
+   "status": "idle",
+   "task": "",
+   "last": "",
+   "last_time": 0,
+   "recent": [],
+   "name": "Tester",
+   "kind": "worker"
+  },
+  {
+   "status": "idle",
+   "task": "",
+   "last": "",
+   "last_time": 0,
+   "recent": [],
+   "name": "Reviewer",
+   "kind": "worker"
+  }
+ ],
+ "progress": {
+  "total": 0,
+  "done": 0,
+  "current": null,
+  "current_name": "",
+  "building": false
+ },
+ "docs": {
+  "requirements": "",
+  "plan": "",
+  "architecture": "",
+  "status": "",
+  "prior_art": ""
+ },
+ "screenshots": [],
+ "seq": 1797969742297
+}

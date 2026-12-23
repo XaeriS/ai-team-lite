@@ -12,8 +12,8 @@ import json
 from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
 
 from . import (auth, brains, challenge, council, engine_const as const, journal, languages, lessons as lessons_mod, models,
-               paths, projectmap, projects, prompts, proof, rules, secrets_store, settings, skills as skills_mod, timeline,
-               tools, usage, winhelpers)
+               paths, projectmap, projects, prompts, prompts_ideas, proof, rules, secrets_store, settings, skills as skills_mod,
+               timeline, tools, usage, winhelpers)
 from .engine_text import (OVERSIZE_NOTE, closed_by_windows, friendly_error, is_lost_conversation, is_oversize,
                           is_signin_lost, iterations_note)
 from .events import EventHub
@@ -125,6 +125,8 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
 
     @property
     def kind(self) -> str:
+        if self.slug == projects.IDEAS_SLUG:
+            return "ideas"
         return "setup" if self.slug == projects.SETUP_SLUG else "project"
 
     @property
@@ -154,12 +156,15 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
         existing = prompts.EXISTING_NOTE if project.get("existing_folder") else prompts.NEW_NOTE
         persona = self.persona
         conv = languages.conventions()
-        if self.kind != "setup":
+        if self.kind == "project":
             skills_mod.install_into(self.folder)
             projectmap.refresh(self.folder)   # L20
         learned = lessons_mod.note()           # L23: lessons from earlier projects
         if self.kind == "setup":
             system = prompts.render(prompts.SETUP, workspace=str(paths.default_workspace()))
+            agents = None
+        elif self.kind == "ideas":
+            system = prompts_ideas.IDEAS   # its own short "how you talk": no files, shell or keys in this chat
             agents = None
         elif persona == "Mat":
             system = prompts.render(prompts.ARCHITECT, name=project.get("name", self.slug), folder=str(self.folder),
@@ -216,11 +221,14 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
         self.tool_handlers = {t.name: t.handler for t in chosen}
         env = auth.cli_env(auth.mode())
         # V2-6: Claude's engine decides with app/rules.py; "Always" mode and the setup chat ask for every change
-        strict = self.kind == "setup" or s.get("approval_mode") == "strict"
+        strict = self.kind != "project" or s.get("approval_mode") == "strict"
+        ideas = self.kind == "ideas"   # REQ-31: no built-in tool (tools=[]), each one also refused by name
         return ClaudeAgentOptions(
+            tools=[] if ideas else None,
             model=self.lead_model(), cwd=str(self.folder),
             system_prompt={"type": "preset", "preset": "claude_code", "append": system},
-            mcp_servers={"aiteam": server}, agents=agents, disallowed_tools=[rules.NO_RESUME], can_use_tool=self.can_use_tool,
+            mcp_servers={"aiteam": server}, agents=agents,
+            disallowed_tools=list(rules.IDEAS_DENY) if ideas else [rules.NO_RESUME], can_use_tool=self.can_use_tool,
             hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[self.guard_hook])]},
             max_buffer_size=const.MAX_MESSAGE_MB * 1024 * 1024,   # L67: the engine's default is 1 MB
             permission_mode="default" if strict else "auto", settings=rules.settings_json(strict),
@@ -231,6 +239,8 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
     async def guard_hook(self, data: dict, tool_use_id: Any, ctx: Any) -> dict:
         """V2-6: file paths and the test-tool rule; commands are judged by auto mode and the ask rules."""
         tool, inp = str(data.get("tool_name") or ""), data.get("tool_input") or {}
+        if self.kind == "ideas" and tool not in rules.IDEAS_TOOLS:   # REQ-31: a second lock behind tools=[]
+            return rules.hook_output(("deny", "The Ideas chat only reviews ideas: no other tool is available here."))
         if tool == "Read" and inp.get("file_path"):
             try:
                 self.looked[proof.file_key(self.folder / str(inp["file_path"]))] = time.time()
@@ -238,7 +248,7 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
                 pass
         decision = rules.guard(tool, inp, project=self.folder, install=paths.install_dir(), proving=proof.proving(self.slug),
                                plan_approved=bool((projects.load(self.slug) or {}).get("plan_approved")),
-                               lead=self.kind != "setup" and not data.get("agent_id"))
+                               lead=self.kind == "project" and not data.get("agent_id"))
         if tool in const.AGENT_TOOLS and not decision and str(inp.get("subagent_type") or "") == "developer":
             wait = council.stuck(self.slug) or proof.show_first(self.slug)   # V2-7: not a fourth blind try
             if wait:

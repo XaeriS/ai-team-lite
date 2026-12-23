@@ -142,7 +142,7 @@ def post_work(self, app, path: str, body: dict):
     m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/(repair|backup|backup-mute)", path)   # V2-9, V2-10
     if m:
         slug, action = m.groups()
-        if not projects.load(slug) or slug == projects.SETUP_SLUG:
+        if not projects.load(slug) or slug in projects.SPECIAL:
             raise KeyError(slug)
         try:
             if action == "repair":
@@ -158,7 +158,7 @@ def post_work(self, app, path: str, body: dict):
     if m:
         slug = m.group(1)
         p = projects.load(slug)
-        if not p or slug == projects.SETUP_SLUG:
+        if not p or slug in projects.SPECIAL:
             raise KeyError(slug)
         if app.engine.project_state(slug, p) in ("working", "needs you", "waiting"):
             return self._error(409, "The team is working on this project. Pause it first, then reload it.")
@@ -172,7 +172,7 @@ def post_work(self, app, path: str, body: dict):
     if m:
         slug, action = m.groups()
         p = projects.load(slug)
-        if not p or slug == projects.SETUP_SLUG:
+        if not p or slug in projects.SPECIAL:
             raise KeyError(slug)
         if action in ("hide", "unhide"):
             projects.set_hidden(slug, action == "hide")
@@ -333,8 +333,23 @@ def _judge_proof(self, app, slug: str, body: dict):
     return self._json({"ok": True})
 
 
+def _ideas_card(app, slug: str, item_id: str) -> dict | None:
+    return next((e for e in app.hub.history(slug) if e.get("id") == item_id and e.get("type") == "ideas"), None)
+
+
+def _settle_ideas(app, item_id: str, rows: list[dict]) -> None:
+    """The card stops waiting once every row is answered here or handled in Ideas (rows carry ideas.card_rows'
+    "handled"). Call with _ideas_lock held."""
+    entry = app.engine.pending.get(item_id)
+    if entry and entry[2] == "ideas" and all(r.get("decision") or r.get("handled") for r in rows):
+        app.engine.respond(item_id, {"decisions": [{"idea": r["id"], "decision": r["decision"], "reason": r.get("reason", "")}
+                                                   for r in rows if r.get("decision")],
+                                     "handled": [r.get("title", "") for r in rows if not r.get("decision")]})
+
+
 def _answer_idea(self, app, body: dict):
-    """REQ-30: one Yes/No row of an ideas card. The card stays open until every row has an answer."""
+    """REQ-30: one Yes/No row of an ideas card. The card stays open until every row has an answer (or is handled on
+    the Ideas page, which owns those rows: a late Yes/No on one is refused)."""
     item_id, idea_id = str(body.get("id", "")), str(body.get("idea", ""))
     decision, reason = body.get("decision"), str(body.get("reason") or "")[:500]
     if decision not in ideas.DECISIONS:
@@ -344,20 +359,35 @@ def _answer_idea(self, app, body: dict):
         if not entry or entry[2] != "ideas":
             return self._error(409, "This request is no longer waiting for an answer.")
         slug = entry[1]
-        card = next((e for e in app.hub.history(slug) if e.get("id") == item_id and e.get("type") == "ideas"), None)
-        rows = (card or {}).get("ideas") or []
+        folder = projects.project_dir(slug)
+        rows, _ = ideas.card_rows(folder, (_ideas_card(app, slug, item_id) or {}).get("ideas") or [])
         row = next((r for r in rows if r.get("id") == idea_id), None)
         if row is None:
             return self._error(400, "Unknown idea.")
         if row.get("decision"):
             return self._error(409, "This idea was already answered.")
-        ideas.add_decision(projects.project_dir(slug), row, decision, reason)
+        if row.get("handled"):
+            return self._error(409, "This idea is already handled on the Ideas page.")
+        ideas.add_decision(folder, row, decision, reason)
         rows = [{**r, "decision": decision, "reason": reason} if r.get("id") == idea_id else r for r in rows]
-        app.hub.update(slug, item_id, ideas=rows)
-        if all(r.get("decision") for r in rows):
-            app.engine.respond(item_id, {"decisions": [{"idea": r["id"], "decision": r["decision"], "reason": r.get("reason", "")}
-                                                       for r in rows]})
+        app.hub.update(slug, item_id, ideas=[{k: v for k, v in r.items() if k != "handled"} for r in rows])
+        _settle_ideas(app, item_id, rows)
     return self._json({"ok": True})
+
+
+def _ideas_card_rows(self, app, body: dict):
+    """REQ-30/31: an ideas card's rows as the inbox sees them (the card asks after a Send, on focus and when drawn);
+    a waiting card whose rows are all answered or handled stops waiting."""
+    slug, item_id = str(body.get("slug", "")), str(body.get("id", ""))
+    if slug in projects.SPECIAL or not projects.valid_slug(slug) or not projects.load(slug):
+        return self._error(404, "That project was not found.")
+    with _ideas_lock:
+        card = _ideas_card(app, slug, item_id)
+        if card is None:
+            return self._error(404, "That ideas card was not found.")
+        rows, inbox_ok = ideas.card_rows(projects.project_dir(slug), card.get("ideas") or [])
+        _settle_ideas(app, item_id, rows)
+    return self._json({"rows": rows, "inbox_ok": inbox_ok})
 
 
 def post_answers(self, app, path: str, body: dict):
@@ -370,6 +400,8 @@ def post_answers(self, app, path: str, body: dict):
         return self._json({"ok": True})
     if path == "/api/ideas/answer":
         return _answer_idea(self, app, body)
+    if path == "/api/ideas/card":
+        return _ideas_card_rows(self, app, body)
     if path.startswith("/api/brains/"):
         action = path.rsplit("/", 1)[1]
         provider = str(body.get("provider", ""))

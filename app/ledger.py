@@ -10,12 +10,12 @@ from pathlib import Path
 
 
 def project_file(project: str, name: str, create: bool = False) -> Path | None:
-    """<project folder>/.aiteam/<name>, or None for the setup chat and unknown projects."""
-    if not project or project in ("setup", "?"):
+    """<project folder>/.aiteam/<name>, or None for the app's own chats (setup, ideas) and unknown projects."""
+    if not project or project == "?":
         return None
     try:
         from . import projects
-        if not projects.load(project):
+        if project in projects.SPECIAL or not projects.load(project):
             return None
         d = projects.project_dir(project) / projects.META
         if create:

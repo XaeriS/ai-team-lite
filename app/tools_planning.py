@@ -299,9 +299,14 @@ def make(session: "Session") -> dict:
             return text("The user closed the ideas card without deciding. Do not ask again now.")
         yes = [r for r in rows if any(d.get("idea") == r["id"] and d.get("decision") == "yes"
                                       for d in answer.get("decisions") or [])]
+        handled = [str(t) for t in answer.get("handled") or []]
+        moved = (" Handled on the Ideas page, where the user decides: " + "; ".join(handled) + ". Leave those alone."
+                 ) if handled else ""
         if not yes:
-            return text("The user said No to every idea (logged in reports/IDEAS.md). Carry on.")
-        return text("The user said Yes to: " + "; ".join(f"{r['title']} ({r['why']})" for r in yes) + ". For each one, call "
+            lead = ("" if not answer.get("decisions") else "The user said No to the other ideas (logged in "
+                    "reports/IDEAS.md).") if handled else "The user said No to every idea (logged in reports/IDEAS.md)."
+            return text((lead + moved).strip() + " Carry on.")
+        return text(moved.strip() + (" " if moved else "") + "The user said Yes to: " + "; ".join(f"{r['title']} ({r['why']})" for r in yes) + ". For each one, call "
                     "record_change_request (title, description, effort) so the user can approve it and the plan is revised. "
                     "The others were logged as No.")
 

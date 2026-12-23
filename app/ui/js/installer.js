@@ -2,7 +2,7 @@
 const INST = {seq: 0};
 function paintInstaller(st) {
   const b = $('installerBtn'), slug = view?.project?.slug;
-  if (!slug || slug === 'setup' || !st) { b.hidden = true; return; }
+  if (!slug || notProject(slug) || !st) { b.hidden = true; return; }
   b.hidden = false;
   if (st.installing) { b.disabled = true; b.textContent = 'Building...'; b.title = 'The installer is being made. The chat tells you when it is ready.'; return; }
   b.textContent = 'Generate the installer';
@@ -12,7 +12,7 @@ function paintInstaller(st) {
 }
 async function refreshInstaller() {
   const slug = view?.project?.slug, n = ++INST.seq;
-  if (!slug || slug === 'setup') { $('installerBtn').hidden = true; return; }
+  if (!slug || notProject(slug)) { $('installerBtn').hidden = true; return; }
   try {
     const st = await api(`/api/projects/${slug}/installer-state`);
     if (n === INST.seq && view?.project?.slug === slug) paintInstaller(st);

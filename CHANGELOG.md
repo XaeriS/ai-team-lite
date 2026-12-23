@@ -2,6 +2,16 @@
 
 Each version is on the [Releases page](https://github.com/XaeriS/ai-team-lite/releases) with its installer.
 
+## Unreleased
+- **Ideas review and Act on it.** The "Requested features" page is now "Ideas": each idea is for AI Team Lite, one of
+  your projects or a new app. **Review** sends one idea to Fred in his own Ideas chat: he checks it (does something you
+  have already do it? who maintains it? is there a simpler way?) and recommends do it, a simpler way or drop it. He
+  cannot build, read files or use the web there. **Act on it** starts a new project with the Problem card filled in, or
+  opens a change request on the idea's project that you approve on the usual card. Ideas from feedback or GitHub are
+  reviewed first. If an idea's project was deleted, you link it to another project or make it a new app.
+- **Send to Ideas.** Fred's ideas after an iteration, and ideas parked until the hardest part is proven, can be kept on
+  the Ideas page. An idea you dropped there is not proposed again for that project.
+
 ## 2.0.0 (2026-12-20)
 - **Takes over from 1.x.** Install it in the same folder: your projects, settings, sign-in and saved keys stay. At its first
   start 2.0 puts a copy of the 1.x settings in "1.x-backup" in its settings folder.

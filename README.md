@@ -54,6 +54,11 @@ Every finished iteration is a checkpoint: **What changed** shows, in plain words
 which files were added, changed or removed, and **Go back to this point** returns the project to that iteration
 (nothing is deleted, and you can undo it).
 
+Have an idea but no time now? Put it on the **Ideas** page, for AI Team Lite, one of your projects or a new app. It
+is saved at once and uses none of your plan. Later, **Review** asks Fred to check it in his own Ideas chat, and
+**Act on it** starts a new project or opens a change request on the idea's project. **Not now** keeps it for later and
+**Drop** puts it aside with your reason.
+
 Want to carry on with something that already exists? **+ New project > Continue an existing folder**: Fred reads it
 (read-only) and carries on as if the team had built it.
 

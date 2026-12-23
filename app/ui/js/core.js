@@ -2,6 +2,7 @@
    Server calls, safe markdown, app state and navigation between projects.
    Classic scripts loaded in order by index.html; they share globals (TOKEN, $, S, cur, view...). */
 const $ = id => document.getElementById(id);
+const notProject = slug => slug === 'setup' || slug === 'ideas';   // the setup and Ideas chats (REQ-31) are not projects
 let S = null, cur = null, view = null, tab = 'team', attachments = [], es = null, lastSeq = 0;
 
 /* ------------------------------------------------------------------ api */
@@ -74,7 +75,10 @@ async function loadState() {
   const ul = $('plist');
   // the 12 s timer must not redraw (and drop hover/focus) when nothing in the list changed
   const listKey = JSON.stringify([S.projects, S.broken, S.setup_complete, cur, showHidden]);
-  if (listKey !== lastListKey || !ul.children.length) { lastListKey = listKey; renderPlist(ul); }
+  if (listKey !== lastListKey || !ul.children.length) {
+    lastListKey = listKey; renderPlist(ul);
+    if (tab === 'team' && view && typeof renderTeam === 'function') renderTeam();   // its "Project:" line says the same
+  }
   renderMeter(); renderCost(view?.project); updateStateP();
   const nb = S.projects.filter(p => p.busy).length; $('workCount').textContent = nb ? `${nb} working` : ''; $('workCount').className = 'pill ok'; $('workCount').hidden = !nb;
   const fn = S.can_manage_features ? (S.features_new || 0) : 0; $('featCount').textContent = fn ? `${fn} new` : ''; $('featCount').className = 'pill warn'; $('featCount').hidden = !fn;
@@ -130,7 +134,7 @@ setInterval(renderLongStep, 1000);
 function updateStateP() {
   renderLongStep();
   const p = view?.project, sp = $('stateP');
-  if (!p || p.slug === 'setup') { sp.hidden = true; return; }
+  if (!p || notProject(p.slug)) { sp.hidden = true; return; }
   sp.outerHTML = stateHtml(liveState(p)).replace('<span ', '<span id="stateP" ');
   if (p.phase === 'review') $('phase').textContent = phaseLabel(p.phase, liveState(p)) + iterLabel(view.progress, p.phase);   // L60
 }
@@ -149,7 +153,7 @@ const iterLabel = (pr, phase) => pr && pr.total ? (phase === 'execute' && pr.bui
 // clean-up, quality check): say so while it works, and "Ready for your review" only once it waits for the user.
 const BUSY_KINDS = ['working', 'planning', 'developing', 'testing', 'reviewing', 'limit'];
 const phaseLabel = (p, st) => p === 'review' ? (BUSY_KINDS.includes(st) ?'New version check' : 'Ready for your review')
-  : ({discover: 'Requirements', architecture: 'Architecture', plan: 'Planning', execute: 'Building', setup: 'Setup'})[p] || p;
+  : ({discover: 'Requirements', architecture: 'Architecture', plan: 'Planning', execute: 'Building', setup: 'Setup', ideas: 'Ideas'})[p] || p;
 
 let early = [];  // events of the project being opened that arrive while its history is loading
 async function open(slug) {
@@ -159,7 +163,7 @@ async function open(slug) {
   view = null; early = [];
   if (cur) { try { view = await api('/api/projects/' + cur); } catch (e) {
     view = null;
-    if (cur !== 'setup') {  // never leave an empty chat that answers "Unknown project" (item 66)
+    if (!notProject(cur)) {  // never leave an empty chat that answers "Unknown project" (item 66)
       cur = null; await loadState();
       alertBox('This project could not be opened. If it shows in the list with ⚠, click it to reload it from its folder or remove it.');
     }
@@ -176,9 +180,9 @@ function renderHeader() {
   $('title').textContent = p ? p.name : 'AI Team Lite';
   const ph = $('phase'); ph.hidden = !p; if (p) { ph.textContent = phaseLabel(p.phase, liveState(p)) + iterLabel(view.progress, p.phase); ph.className = 'pill ' + (p.phase === 'execute' ? 'acc' : p.phase === 'review' ? 'ok' : ''); }
   renderCost(p);
-  $('folderBtn').hidden = !p || p.slug === 'setup';
-  $('pauseBtn').hidden = !p || p.slug === 'setup';
-  $('menuBtn').hidden = !p || p.slug === 'setup';
+  $('folderBtn').hidden = !p || notProject(p.slug);
+  $('pauseBtn').hidden = !p || notProject(p.slug);
+  $('menuBtn').hidden = !p || notProject(p.slug);
   $('launchBtn').hidden = !p || !p.launch;
   if (p && p.launch) $('launchBtn').title = `Start ${p.launch.version || 'the app'} (${p.launch.command}${p.launch.url ? ', ' + p.launch.url : ''})`;
   updateStateP(); refreshInstaller();

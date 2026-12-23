@@ -18,6 +18,8 @@ from . import paths, safefile, settings
 log = logging.getLogger(__name__)
 
 SETUP_SLUG = "setup"
+IDEAS_SLUG = "ideas"   # the Ideas chat: Fred reviews inbox ideas there (REQ-31)
+SPECIAL = (SETUP_SLUG, IDEAS_SLUG)   # chats that are not projects: data in the data folder, never listed
 META = ".aiteam"
 GITIGNORE = ".venv/\n__pycache__/\n*.pyc\n.aiteam/\n.env\n"
 
@@ -41,8 +43,8 @@ def _same_folder(a: Path, b: Path) -> bool:
 
 
 def project_dir(slug: str) -> Path:
-    if slug == SETUP_SLUG:
-        d = paths.data_dir() / "setup"
+    if slug in SPECIAL:
+        d = paths.data_dir() / slug
         d.mkdir(parents=True, exist_ok=True)
         return d
     if not valid_slug(slug):
@@ -100,7 +102,7 @@ def _unique_slug(name: str, own: Path | None = None) -> str:
     "vlc-multiplayer" are the same folder, which must not count as taken (L58)."""
     base = slugify(name)
     slug, n = base, 2
-    while slug in external() or ((settings.workspace() / slug).exists()
+    while slug in SPECIAL or slug in external() or ((settings.workspace() / slug).exists()
                                  and not (own is not None and _same_folder(settings.workspace() / slug, own))):
         slug, n = f"{base}-{n}"[:40], n + 1
     return slug
@@ -314,6 +316,9 @@ def load(slug: str) -> dict | None:
     if slug == SETUP_SLUG:
         default = {"slug": SETUP_SLUG, "name": "Setup with Fred", "phase": "setup", "kind": "setup"}
         p = {**default, **(safefile.read_json(meta_file(slug)) or {})}
+    elif slug == IDEAS_SLUG:
+        default = {"slug": IDEAS_SLUG, "name": "Ideas with Fred", "phase": "ideas", "kind": "ideas"}
+        p = {**default, **(safefile.read_json(meta_file(slug)) or {})}
     else:
         p = safefile.read_json(meta_file(slug))   # L34: never open while a save swaps the file
     if not isinstance(p, dict):
@@ -340,7 +345,7 @@ def update(slug: str, **changes) -> dict:
     with safefile.lock_for(meta_file(slug)):   # L34: read, change and write as one step, so no change is lost
         p = load(slug)
         if p is None:
-            if slug != SETUP_SLUG:  # deleted or removed project: never re-create it
+            if slug not in SPECIAL:  # deleted or removed project: never re-create it
                 return {}
             p = {"slug": slug}
         p.update(changes)
@@ -376,7 +381,7 @@ def slug_for_folder(path: Path) -> str | None:
     """The project that already lives in this folder, if any."""
     path = Path(path).resolve()
     ws = settings.workspace().resolve()
-    if path.parent == ws and valid_slug(path.name) and (path / META / "project.json").exists() \
+    if path.parent == ws and valid_slug(path.name) and path.name not in SPECIAL and (path / META / "project.json").exists() \
             and path.name not in external():
         return path.name
     for slug, other in external().items():
@@ -563,7 +568,37 @@ def _load_quietly(slug: str) -> dict | None:
     return p
 
 
+def _move_off_special() -> list[str]:
+    """REQ-31: a real project made before its id became one of the app's own chats ("ideas", a folder of that name
+    on another PC) keeps working under a free id ("ideas-2"), with its files, history and approvals."""
+    notes = []
+    for slug in SPECIAL:
+        reg = external()
+        own = settings.workspace() / slug
+        folder = Path(reg[slug]) if slug in reg else own if (own / META / "project.json").exists() else None
+        if folder is None or _same_folder(folder, paths.data_dir() / slug):   # the chat's own data folder
+            continue
+        new = _unique_slug(slug, own=folder)   # SPECIAL ids are skipped: "ideas-2"
+        reg.pop(slug, None)
+        reg[new] = str(folder)
+        _save_external(reg)
+        if _state_file(slug).exists():
+            _state_file(slug).replace(_state_file(new))
+        _forget_known(slug)
+        with safefile.lock_for(meta_file(new)):
+            p = load(new)
+            if isinstance(p, dict):
+                save({**p, "slug": new})
+        log.warning("project %r now uses the id %r: %r is one of the app's own chats", slug, new, slug)
+        notes.append(f"Your project in {folder} now has the id {new} (\"{slug}\" is used by the app itself).")
+    return notes
+
+
 def list_projects(include_hidden: bool = True) -> list[dict]:
+    try:
+        _move_off_special()
+    except OSError as e:
+        log.warning("a project using a reserved id was not moved: %s", e)
     ws = settings.workspace()
     out = []
     try:
@@ -572,12 +607,13 @@ def list_projects(include_hidden: bool = True) -> list[dict]:
         log.warning("projects folder not readable: %s", e)
         names = []
     for d in names:
-        if valid_slug(d.name) and d.name not in external() and (d / META / "project.json").exists():
+        if valid_slug(d.name) and d.name not in SPECIAL and d.name not in external() \
+                and (d / META / "project.json").exists():
             p = _load_quietly(d.name)
             if p:
                 out.append(p)
     for slug, path in external().items():
-        if valid_slug(slug) and (Path(path) / META / "project.json").exists():
+        if valid_slug(slug) and slug not in SPECIAL and (Path(path) / META / "project.json").exists():
             p = _load_quietly(slug)
             if p:
                 out.append(p)

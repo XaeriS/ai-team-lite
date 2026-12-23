@@ -275,7 +275,7 @@ def make_handler(app: App):
                     return self._json(app.project_view(m.group(1)))
                 m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/care", path)
                 if m:   # V2-9, V2-10: environment and backup, checked now
-                    if not projects.load(m.group(1)) or m.group(1) == projects.SETUP_SLUG:
+                    if not projects.load(m.group(1)) or m.group(1) in projects.SPECIAL:
                         raise KeyError(m.group(1))
                     return self._json(care.details(m.group(1)))
                 m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/installer-state", path)

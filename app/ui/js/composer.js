@@ -4,9 +4,9 @@
 /* ------------------------------------------------------------------ composer */
 /* REQ-29: one unsent message per project. drafts[slug] = {text, attachments}; saved to the server 1.5 s after typing stops. */
 const drafts = {}; let draftLoaded = null, draftTimer = 0, draftSaving = Promise.resolve();
-function draftPrune(slugs) { for (const k of Object.keys(drafts)) if (!slugs.includes(k) && k !== 'setup') delete drafts[k]; }   // deleted projects
+function draftPrune(slugs) { for (const k of Object.keys(drafts)) if (!slugs.includes(k) && !notProject(k)) delete drafts[k]; }   // deleted projects
 function draftSave(slug, keepalive) {
-  const d = drafts[slug]; if (!d || slug === 'setup') return;
+  const d = drafts[slug]; if (!d || notProject(slug)) return;
   draftSaving = fetch(`/api/projects/${slug}/draft`, {method: 'PUT', keepalive: !!keepalive, headers: {'X-Token': TOKEN, 'Content-Type': 'application/json'}, body: JSON.stringify(d)}).catch(() => {});
 }
 function draftStash(keepalive) {   // box -> memory + server, for the project shown now

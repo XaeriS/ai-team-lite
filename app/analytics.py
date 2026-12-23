@@ -38,6 +38,7 @@ def _priced_rows(raw: list[dict]) -> list[tuple[dict, int, float]]:
 def _project_names() -> dict[str, str]:
     names = {p["slug"]: p["name"] for p in projects.list_projects()}
     names[projects.SETUP_SLUG] = "Setup"
+    names[projects.IDEAS_SLUG] = "Ideas"
     return names
 
 

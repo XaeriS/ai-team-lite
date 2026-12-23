@@ -54,7 +54,7 @@ def start() -> list[dict]:
 
 
 def record(slug: str, active: bool, **info) -> None:
-    if slug == projects.SETUP_SLUG:
+    if slug in projects.SPECIAL:
         return
     with _lock:
         data = _read(_file()) or {"clean": False, "started": time.time(), "projects": {}}

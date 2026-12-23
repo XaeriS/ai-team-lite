@@ -345,7 +345,7 @@ class Bridge:
         """Read what was open when the app closed, for every project (once, as soon as a phone is linked)."""
         if self.restored or not self.connected():
             return
-        for slug in [projects.SETUP_SLUG, *(p["slug"] for p in projects.list_projects())]:
+        for slug in [*projects.SPECIAL, *(p["slug"] for p in projects.list_projects())]:
             try:
                 with self.lock:
                     self._load(slug)

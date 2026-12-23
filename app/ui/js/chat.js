@@ -61,7 +61,7 @@ function renderAll() {
   items = view ? view.history.slice() : [];
   lastUserTs = null; answered = true;
   deletedFiles = new Set(items.filter(e => e.type === 'attachment_deleted').map(e => e.path));
-  const box = $('msgs'); box.innerHTML = '';
+  const box = $('msgs'); box.innerHTML = ''; CARD_INBOX.clear();   // ideas cards ask the inbox again when drawn
   if (!cur) { box.innerHTML = welcomeHtml(); maybeInterrupted(); return; }
   if (view.history_from > 0) box.appendChild(earlierButton());   // L59: long chats open with their latest part
   items.forEach(ev => box.appendChild(renderEvent(ev)));
@@ -441,24 +441,64 @@ function challengeCard(ev) {
   return n;
 }
 // REQ-30 (L72): improvement ideas after an iteration, a Yes or No on each row
+const sentToInbox = new Set();   // "card id/idea id" sent to the Ideas inbox (REQ-31), kept when the card is redrawn
+const inboxBtn = (ev, r) => {
+  if (!S?.can_manage_features) return '';
+  const sent = sentToInbox.has(ev.id + '/' + r.id);
+  return `<button type="button" class="to-inbox" ${sent ? 'disabled' : ''} title="Keep this idea on the Ideas page for this project">${sent ? 'In Ideas' : 'Send to Ideas'}</button>`;
+};
+const parkBtn = (slug, i, k) => !S?.can_manage_features ? '' : sentToInbox.has('park/' + slug + '/' + i.title)
+  ? '<button type="button" class="to-inbox" disabled>In Ideas</button>'
+  : `<button type="button" class="to-inbox" data-park="${k}" title="Keep this idea on the Ideas page for this project">Send to Ideas</button>`;
+async function sendToInbox(b, slug, idea, key, parked = false) {   // REQ-30/31: one idea into the Ideas inbox
+  const done = () => { sentToInbox.add(key); b.textContent = 'In Ideas'; b.disabled = true; };
+  b.disabled = true;
+  try { await api('/api/ideas/to-inbox', {slug, idea, parked}); done(); }
+  catch (e) {
+    if (/already in your ideas/i.test(e.message)) done();   // sent before (or typed in by hand): it is there
+    else b.disabled = false;
+    alertBox(e.message);
+  }
+}
+// REQ-31: the Ideas inbox owns a row once it is dropped, acted on or sent there; the server says which ("handled")
+const CARD_INBOX = new Map();   // card id -> {rows, inbox_ok} from /api/ideas/card
+async function refreshIdeasCard(slug, id) {
+  let d; try { d = await api('/api/ideas/card', {slug, id}); } catch (e) { d = {rows: [], inbox_ok: false}; }
+  if (slug !== cur) return;
+  CARD_INBOX.set(id, d); applyUpdate({id, changes: {}});
+}
+window.addEventListener('focus', () => items.filter(e => e.type === 'ideas' && (e.ideas || []).some(r => !r.decision))
+  .forEach(e => refreshIdeasCard(cur, e.id)));   // the owner may have dropped or sent one in the Ideas page meanwhile
+const HANDLED_WORDS = {dropped: 'Dropped on the Ideas page.', acted: 'Acted on from the Ideas page.', sent: 'Sent to the Ideas page: you decide there.'};
 function ideasCard(ev) {
-  const rows = ev.ideas || [], left = rows.filter(r => !r.decision).length;
+  const served = CARD_INBOX.get(ev.id), slug = cur;   // the project this card belongs to
+  const handled = new Map((served?.rows || []).filter(r => r.handled).map(r => [r.id, r.handled]));   // row id -> dropped | acted | sent
+  const rows = ev.ideas || [], left = rows.filter(r => !r.decision && !handled.has(r.id)).length;
+  if (!served && slug && rows.some(r => !r.decision)) setTimeout(() => refreshIdeasCard(slug, ev.id));
   const body = rows.map(r => {
     const link = r.source ? ` <a href="${esc(r.source)}" target="_blank" rel="noopener noreferrer">source</a>` : '';
-    const act = r.decision
-      ? `<b>${r.decision === 'yes' ? 'Yes, do it' : 'No, not now'}</b>${r.reason ? `<div class="hint">“${esc(r.reason)}”</div>` : ''}`
-      : `<input type="text" class="idea-reason" maxlength="500" placeholder="Why? (optional)" aria-label="Reason for: ${esc(r.title)}">
+    const act = r.decision ? `<b>${r.decision === 'yes' ? 'Yes, do it' : 'No, not now'}</b>${r.reason ? `<div class="hint">“${esc(r.reason)}”</div>` : ''}`
+      : handled.has(r.id) ? `<b>Handled in Ideas</b><div class="hint">${esc(HANDLED_WORDS[handled.get(r.id)] || HANDLED_WORDS.sent)}</div>`
+      : inboxBtn(ev, r) + `<input type="text" class="idea-reason" maxlength="500" placeholder="Why? (optional)" aria-label="Reason for: ${esc(r.title)}">
          <div class="acts"><button type="button" class="primary" data-d="yes">Yes</button><button type="button" data-d="no">No</button></div>`;
     return `<tr class="idea-row" data-i="${esc(r.id)}"><td data-l="Idea"><b>${esc(r.title)}</b>${link}</td><td data-l="Why it helps">${esc(r.why || '')}</td><td data-l="Effort">${esc(r.effort || '')}</td><td class="idea-act">${act}</td></tr>`;
   }).join('');
   const n = el(`<div class="card ideas-card ${left ? 'pending' : ''}"><h4>💡 Ideas to improve the project ${statusPill(left ? 'pending' : (ev.status || 'answered'))}</h4>
     <div class="hint">Answer Yes for what you want, No for what you do not. Your answers are saved in reports/IDEAS.md.</div>
+    ${served && !served.inbox_ok ? '<div class="hint" role="status" style="color:var(--warn)">The Ideas page could not be read just now, so an idea handled there may still show Yes and No here.</div>' : ''}
     <table class="ideas"><thead><tr><th>Idea</th><th>Why it helps</th><th>Effort</th><th>Your answer</th></tr></thead><tbody>${body}</tbody></table></div>`);
   n.querySelectorAll('tr.idea-row').forEach(tr => tr.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
-    tr.querySelectorAll('button').forEach(x => x.disabled = true);
+    tr.querySelectorAll('[data-d]').forEach(x => x.disabled = true);
     try { await api('/api/ideas/answer', {id: ev.id, idea: tr.dataset.i, decision: b.dataset.d, reason: tr.querySelector('.idea-reason').value.trim()}); }
-    catch (e) { tr.querySelectorAll('button').forEach(x => x.disabled = false); alertBox(e.message); }
+    catch (e) {   // e.g. 409 "already handled on the Ideas page" (another tab): say so, then show the row as it is now
+      tr.querySelectorAll('[data-d]').forEach(x => x.disabled = false); alertBox(e.message); refreshIdeasCard(slug, ev.id);
+    }
   }));
+  n.querySelectorAll('tr.idea-row .to-inbox').forEach(b => b.onclick = async () => {
+    const r = rows.find(x => String(x.id) === b.closest('tr').dataset.i); if (!r) return;
+    await sendToInbox(b, slug, {title: r.title, why: r.why || '', effort: r.effort || ''}, ev.id + '/' + r.id);
+    refreshIdeasCard(slug, ev.id);
+  });
   return n;
 }
 /* V2-3, V2-4: real results the owner can open and judge */
@@ -520,7 +560,7 @@ async function renderReq() {
   const proven = live.filter(r => r.proven).length;
   const hp = view.project.hard_part || {}, hpWord = {proving: ['acc', 'being proven'], proven: ['ok', '✓ proven for real'], overruled: ['bad', 'not proven, you went on anyway'], changing: ['warn', 'goal being changed'], stopped: ['bad', 'stopped']}[hp.status];
   const hard = hpWord ? `<div class="card" style="margin:0 0 8px"><h4>🧗 The hardest part <span class="pill ${hpWord[0]}">${hpWord[1]}</span></h4><div>${esc(hp.what || '')}</div><div class="hint">It works when: ${esc(hp.check || '')}</div></div>` : '';
-  const park = (view.project.parked || []).length ? `<details style="margin-top:8px"><summary class="hint" style="cursor:pointer">🅿 ${view.project.parked.length} idea(s) parked until the hardest part is proven</summary><ul class="obj">${view.project.parked.map(i => `<li>${esc(i.title)}</li>`).join('')}</ul></details>` : '';
+  const park = (view.project.parked || []).length ? `<details style="margin-top:8px"><summary class="hint" style="cursor:pointer">🅿 ${view.project.parked.length} idea(s) parked until the hardest part is proven</summary><ul class="obj">${view.project.parked.map((i, k) => `<li>${esc(i.title)} ${parkBtn(slug, i, k)}</li>`).join('')}</ul></details>` : '';
   const proof = live.length ? `<h4 style="margin:12px 0 4px">Proven for real <span class="pill ${proven === live.length ? 'ok' : ''}">${proven} of ${live.length}</span></h4>
     <div id="proofTable">${live.map(reqRow).join('')}</div>
     <div class="hint">Proven means the app was really run with real input and you can open the result. "Tested only" means the automatic tests pass, but nobody has seen it work for real yet.</div>` : '';
@@ -533,6 +573,10 @@ async function renderReq() {
   p.innerHTML = (prob || doc || proof || hard) ? prob + hard + proof + park + chal + doc
     : '<p class="empty">Fred first agrees with you what problem you are solving, then writes the requirements here as you talk.</p>';
   wireProof(p);
+  p.querySelectorAll('[data-park]').forEach(b => b.onclick = () => {   // REQ-31: a parked idea into the Ideas inbox
+    const i = view.project.parked[+b.dataset.park]; if (!i) return;
+    sendToInbox(b, slug, {title: i.title, why: i.why || ''}, 'park/' + slug + '/' + i.title, true);
+  });
   p.querySelectorAll('.reqrow [data-v]').forEach(b => b.onclick = async () => {
     const row = b.closest('.reqrow'), note = row.querySelector('[data-note]').value.trim();
     if (b.dataset.v === 'no' && !note) { row.querySelector('[data-note]').focus(); return; }
@@ -621,7 +665,7 @@ function connect() {
   if (es) es.close();
   es = new EventSource(`/api/stream?token=${TOKEN}&since=${lastSeq}`);
   es.onmessage = m => { const ev = JSON.parse(m.data); lastSeq = Math.max(lastSeq, ev.seq); onEvent(ev); };
-  es.onopen = () => { loadState().catch(() => {}); if (cur && cur !== 'setup' && typeof refreshView === 'function') refreshView(); };   // CR-11: re-read after a reconnect
+  es.onopen = () => { loadState().catch(() => {}); if (cur && !notProject(cur) && typeof refreshView === 'function') refreshView(); };   // CR-11: re-read after a reconnect
   es.onerror = () => { es.close(); setTimeout(connect, 2000); };
 }
 let docTimer = null;
@@ -657,7 +701,7 @@ async function refreshDocs() { await refreshView(); }
 let SPARK = '', sparkTimer = null;
 function typingEl() { return el(`<div class="typing"><span class="spin"></span> ${leadName()} is working…<span class="spark">${SPARK}</span></div>`); }
 async function refreshSpark() {
-  if (!busy || !cur || cur === 'setup') { SPARK = ''; return; }
+  if (!busy || !cur || notProject(cur)) { SPARK = ''; return; }
   let a; try { a = await api(`/api/projects/${cur}/activity`); } catch (e) { return; }
   const m = a.minutes.slice(-30), max = Math.max(1, ...m), w = 90, hh = 16, bw = w / 30;
   const bars = m.map((v, i) => v ? `<rect x="${(i * bw).toFixed(1)}" y="${(hh - Math.max(1.5, hh * v / max)).toFixed(1)}" width="${(bw - 0.6).toFixed(1)}" height="${Math.max(1.5, hh * v / max).toFixed(1)}" rx="1" fill="var(--accent)"/>` : '').join('');

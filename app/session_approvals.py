@@ -57,6 +57,10 @@ class ApprovalsMixin:
             return {"cancelled": True}
         finally:
             self.engine.pending.pop(item_id, None)
+            # council 7104f2dd: tell the window now that nobody waits, or it shows "has a question" / "Needs you"
+            # until its next 12-second check
+            self.hub.publish(self.slug, {"type": "team", "team": self.team_snapshot(), "transient": True})
+            self.hub.publish(self.slug, {"type": "project_list", "transient": True})
             if answer or not self.engine.closing:   # V2-8: closing the app is no answer, the phone keeps the card
                 self.engine.notify("answered", slug=self.slug, item_id=item_id, via=answer.get("via"),
                                    outcome="paused" if answer.get("interrupted") else

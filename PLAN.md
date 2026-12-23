@@ -150,10 +150,16 @@ Converting the existing statuses could mislabel old requests: a backup is saved 
 |  | [x] Plain one-sentence explanation of the real command or file change, built from what the policy recognizes; unrecognized or obfuscated means 'not understood' and  | app/policy.py, app/session_approvals.py | |
 |  | [x] One consistent risk level with its one reason (no contradictions) | app/policy.py | |
 |  | [x] Cards (PC, project, phone) show the full command, copyable, and the new text | app/ui/js/core.js, app/ui/js/chat.js, app/ui/app.css, app/phone.py | |
-| 49 | **Ideas list: targets, statuses and safe saving (CR-14)** - The Requested features page becomes Ideas: For picker (AI Team Lite / project / new), converted statuses after a backup, duplicate and empty refused, stable project ids, one writer with a lock, filters, Not now and Drop. | REQ-31 | building |
-|  | [ ] Store: target/challenge/outcome_ref fields, new statuses, one-time conversion after a backup, lock + atomic save, empty/duplicate refused | app/features.py | |
-|  | [ ] Stable project id kept in .aiteam/, resolved to the project name for display | app/projects.py, app/features.py | |
-|  | [ ] Routes: add with target, set status (Not now / Drop with reason), list with resolved target names | app/routes_projects.py | |
-|  | [ ] Page renamed Ideas: For picker, filters (target, status, Mine/Feedback), Not now, Drop with confirmation | app/ui/index.html, app/ui/js/screens.js, app/ui/js/core.js | |
-| 50 | **Ideas review and Act on it (CR-14)** - Review in a separate Ideas chat with record_idea_review; Act on it creates a project with a pre-filled Problem card or a change request card; re-link for deleted projects; REQ-30 skips dropped ideas. | REQ-31, REQ-30 | planned |
+| 49 | **Ideas list: targets, statuses and safe saving (CR-14)** - The Requested features page becomes Ideas: For picker (AI Team Lite / project / new), converted statuses after a backup, duplicate and empty refused, stable project ids, one writer with a lock, filters, Not now and Drop. | REQ-31 | done (876bfab) |
+|  | [x] Store: target/challenge/outcome_ref fields, new statuses, one-time conversion after a backup, lock + atomic save, empty/duplicate refused | app/features.py | |
+|  | [x] Stable project id kept in .aiteam/, resolved to the project name for display | app/projects.py, app/features.py | |
+|  | [x] Routes: add with target, set status (Not now / Drop with reason), list with resolved target names | app/routes_projects.py | |
+|  | [x] Page renamed Ideas: For picker, filters (target, status, Mine/Feedback), Not now, Drop with confirmation | app/ui/index.html, app/ui/js/screens.js, app/ui/js/core.js | |
+| 50 | **Ideas review and Act on it (CR-14)** - Review in a separate Ideas chat with record_idea_review; Act on it creates a project with a pre-filled Problem card or a change request card; re-link for deleted projects; REQ-30 skips dropped ideas. | REQ-31, REQ-30 | building |
+|  | [ ] record_idea_review: Fred saves his challenge on an idea (rejects unknown ids and values), through the one-writer functions | app/features.py, app/tools_planning.py, app/tools.py | |
+|  | [ ] Separate 'Ideas' chat: the Review button opens it with Fred on one idea; no plan usage before Review | app/projects.py, app/routes_projects.py, app/prompts.py, app/ui/js/ideas.js, app/ui/index.html | |
+|  | [ ] Act on it: new project with the Problem card pre-filled, or a change request card in the linked project (AI Team Lite included); outcome_ref saved | app/features.py, app/routes_projects.py, app/ui/js/ideas.js | |
+|  | [ ] Deleted project: 'project not found' with a re-link picker or make it a new app, never a silent fallback | app/features.py, app/routes_projects.py, app/ui/js/ideas.js | |
+|  | [ ] REQ-30 link: dropped inbox ideas are never proposed again; a REQ-30 idea can be sent to the inbox | app/ideas.py, app/tools_planning.py, app/ui/js/ideas.js | |
+|  | [ ] Docs: STATUS, CHANGELOG, README | STATUS.md, CHANGELOG.md, README.md | |
 | 51 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
