@@ -7,4 +7,4 @@ numpy==2.5.5
 pyspellchecker==0.9.1
 pyflakes==4.1.0            # L49: the code check of the quality scorecard
 pytest==9.2.0
-pytest-github-actions-annotate-failures==0.4.2   # failing tests appear as annotations on GitHub
+pytest-github-actions-annotate-failures==0.4.3   # failing tests appear as annotations on GitHub
