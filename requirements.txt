@@ -1,4 +1,4 @@
-claude-agent-sdk==0.2.165
+claude-agent-sdk==0.2.200
 pywebview==6.2.1
 keyring==25.7.0
 pillow==13.0.0
