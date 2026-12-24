@@ -16,7 +16,8 @@ import uuid
 
 from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
 
-from . import engine_const as const, engine_text, journal, projects, settings, timeline, tooling, tracking, winhelpers
+from . import engine_const as const, engine_text, journal, open_cards, projects, settings, timeline, tooling, tracking, \
+    winhelpers
 from .engine_limits import LimitsMixin
 from .engine_pipeline import PipelineMixin
 from .engine_text import _quiet
@@ -54,6 +55,7 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
         self.listeners: list[Callable[..., None]] = []  # e.g. the Telegram bridge (L17): notify(event, **details)
         self.telegram = None
         self.closing = False                       # V2-6: cards open while the app closes stay open
+        self.start_watches: list[tuple[str, str, Callable[[], None]]] = []   # F-19: (slug, text, call when it starts)
         self._send_lock = threading.RLock()
         self.loop = asyncio.new_event_loop()
         self.thread = threading.Thread(target=self.loop.run_forever, name="agent-loop", daemon=True)
@@ -88,6 +90,26 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
         with self._send_lock:
             self.notes.setdefault(slug, []).append(note)
 
+    def watch_start(self, slug: str, text: str, callback: Callable[[], None]) -> None:
+        """F-19: call `callback` (in its own thread) once a turn of this project really starts with `text` in it,
+        whether it starts at once or after waiting in the queue. Dropped when the project is stopped."""
+        with self._send_lock:
+            self.start_watches.append((slug, text, callback))
+
+    def holds(self, slug: str, text: str) -> bool:
+        """F-19: the message waits in this project's queue or for a free slot (not started, not lost yet)."""
+        with self._send_lock:
+            return any(text in t for t in self.queued.get(slug, [])) \
+                or any(w["slug"] == slug and text in w["text"] for w in self.waiting)
+
+    def turn_began(self, slug: str, text: str) -> None:
+        """Session.turn calls this when a turn goes to Claude: the watches of the messages it carries fire."""
+        with self._send_lock:
+            fired = [w for w in self.start_watches if w[0] == slug and w[1] in text]
+            self.start_watches = [w for w in self.start_watches if w not in fired]
+        for _slug, _text, callback in fired:
+            threading.Thread(target=callback, daemon=True).start()
+
     def waiting_user(self, slug: str) -> bool:
         return any(s == slug for (_f, s, _k) in list(self.pending.values()))
 
@@ -95,6 +117,16 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
         """Projects using a working slot. A project waiting for the user's answer does not hold one."""
         return sum(1 for slug, s in list(self.sessions.items())
                    if slug not in projects.SPECIAL and s.busy and not self.waiting_user(slug))
+
+    @staticmethod
+    def _max_parallel() -> int:
+        """How many projects may work at the same time (Settings)."""
+        return max(1, int(settings.load().get("max_parallel") or 2))
+
+    def _show_queued(self, slug: str, text: str, hidden: bool) -> None:
+        """The owner's message in the chat, marked as not started yet (a hidden one is never shown)."""
+        if not hidden:
+            self.hub.publish(slug, {"type": "message", "role": "user", "text": text, "queued": True})
 
     def send_message(self, slug: str, text: str, hidden: bool = False) -> str:
         """Returns "started", "answered" (it answered/paused a question card), "queued" (Fred is busy on this
@@ -118,8 +150,7 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
             project = projects.load(slug) or {}
             if project.get("paused") and slug not in projects.SPECIAL:
                 self.queued.setdefault(slug, []).append(text)
-                if not hidden:
-                    self.hub.publish(slug, {"type": "message", "role": "user", "text": text, "queued": True})
+                self._show_queued(slug, text, hidden)
                 return "paused"
             if not hidden and not sess.busy and sess.turn_ended and slug not in projects.SPECIAL \
                     and self._awaits_reply(slug):
@@ -128,13 +159,11 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
                 sess.turn_ended = 0.0
             if sess.busy:
                 self.queued.setdefault(slug, []).append(text)
-                if not hidden:
-                    self.hub.publish(slug, {"type": "message", "role": "user", "text": text, "queued": True})
+                self._show_queued(slug, text, hidden)
                 return "queued"
-            limit = max(1, int(settings.load().get("max_parallel") or 2))
+            limit = self._max_parallel()
             if slug not in projects.SPECIAL and self.running_count() >= limit:
-                if not hidden:
-                    self.hub.publish(slug, {"type": "message", "role": "user", "text": text, "queued": True})
+                self._show_queued(slug, text, hidden)
                 self.waiting.append({"slug": slug, "text": text, "ts": time.time()})
                 self.hub.publish(slug, {"type": "notice", "text": f"Waiting: {limit} project(s) are already working. "
                                         "This one starts when a slot frees up (see Work queue)."})
@@ -178,7 +207,10 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
     def respond(self, item_id: str, payload: dict) -> bool:
         entry = self.pending.get(item_id)
         if not entry:
-            return self._respond_saved(item_id, payload)
+            with self._send_lock:   # a card being shown right now is registered under this lock (ask_user)
+                entry = self.pending.get(item_id)
+            if not entry:
+                return self._respond_saved(item_id, payload)
         fut, slug, kind = entry
         public = {k: v for k, v in payload.items() if k != "value"} if kind == "secret" else dict(payload)
         if payload.get("interrupted"):
@@ -205,27 +237,41 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
         self.loop.call_soon_threadsafe(resolve)
         return True
 
-    def answerable(self, ev: dict) -> bool:
-        """V2-6: an approval card left open when the app closed can still be answered, for a day."""
-        return bool(ev.get("type") == "approval" and ev.get("status") == "pending" and ev.get("grant")
-                    and ev.get("id") not in self.pending and time.time() - (ev.get("ts") or 0) < const.SAVED_CARD_HOURS * 3600)
+    def answerable(self, ev: dict, slug: str = "") -> dict | None:
+        """V2-6: an approval card left open when the app closed can still be answered, for a day. F-25: only a card
+        the app itself showed (its record in the data folder); a line written into the chat file is not one.
+        Gives that record (open_cards.get), or None when the card cannot be answered."""
+        if not (ev.get("type") == "approval" and ev.get("status") == "pending" and ev.get("id") not in self.pending
+                and time.time() - (ev.get("ts") or 0) < const.SAVED_CARD_HOURS * 3600):
+            return None
+        return open_cards.get(ev.get("id"), slug)
+
+    def as_saved(self, ev: dict, rec: dict | None = None) -> dict:
+        """F-25: a card from the chat file shown with the words the app gave it (the file may have been edited).
+        rec: the card's record when the caller already has it (from answerable); else it is read here."""
+        if rec is None and ev.get("type") == "approval":
+            rec = open_cards.get(ev.get("id"))
+        return {**ev, **rec["card"], "grant": rec["grant"], "id": ev["id"], "type": "approval",
+                "status": ev.get("status")} if rec else ev
 
     def _respond_saved(self, item_id: str, payload: dict) -> bool:
         """The user answers a card from before a restart. Nobody waits for it any more, so Fred is told; a yes lets
         exactly that action run once without a new card (anything else still asks)."""
         with self._send_lock:
-            found = next(((p["slug"], ev) for p in projects.list_projects() for ev in self.hub.history(p["slug"])
-                          if ev.get("id") == item_id and self.answerable(ev)), None)
+            rec = open_cards.get(item_id)   # F-25: the grant and the words come from the app's record only
+            slug = rec["slug"] if rec else ""
+            found = rec and projects.load(slug) and next(
+                (ev for ev in self.hub.history(slug) if ev.get("id") == item_id and self.answerable(ev, slug)), None)
             if not found:
                 return False
-            slug, ev = found
+            open_cards.drop(item_id)
             yes = bool(payload.get("approved"))
             note = str(payload.get("note") or "").strip()
             self.hub.update(slug, item_id, status="approved" if yes else "declined", note=note)
             self.notify("answered", slug=slug, item_id=item_id, via=payload.get("via"), outcome="answered")
             if yes:
-                self.session(slug).grants[ev["grant"]] = time.time()
-        action = f"{ev.get('title')}\n{ev.get('details') or ''}"
+                self.session(slug).grants[rec["grant"]] = time.time()
+        action = f"{rec['card'].get('title')}\n{rec['card'].get('details') or ''}"
         text = ("[App] AI Team Lite was closed while an approval card was open. The user has now answered it: "
                 + ("APPROVED. If that action is still needed, do exactly it now, unchanged: it runs once without asking "
                    "again. Then continue where you stopped." if yes else
@@ -240,6 +286,7 @@ class Engine(WatchdogMixin, LimitsMixin, PipelineMixin):
         with self._send_lock:
             self.queued.pop(slug, None)
             self.waiting = [w for w in self.waiting if w["slug"] != slug]
+            self.start_watches = [w for w in self.start_watches if w[0] != slug]   # those messages are dropped
         self._interrupt(slug)
 
     def _interrupt(self, slug: str) -> None:

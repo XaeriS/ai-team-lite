@@ -140,6 +140,7 @@ def hub(isolated, monkeypatch):
     monkeypatch.setattr(github, "check", lambda: {"login": "sam", "id": 1, "name": "Sam"})
     monkeypatch.setattr(github, "token", lambda: "t")
     monkeypatch.setattr(github, "repo_full_name", lambda u: "sam/shop" if u else "")
+    monkeypatch.setattr(github, "address", lambda u: str(bare))   # F-26: the address is built for github.com
     monkeypatch.setattr(github, "create_repo", lambda name, private, d: {"full_name": "sam/" + name, "url": "https://x", "clone_url": str(bare),
                                                                          "private": private})
     monkeypatch.setattr(github, "repo_info", lambda n: {"private": True, "can_push": True})

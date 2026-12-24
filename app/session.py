@@ -167,8 +167,8 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
             system = prompts_ideas.IDEAS   # its own short "how you talk": no files, shell or keys in this chat
             agents = None
         elif persona == "Mat":
-            system = prompts.render(prompts.ARCHITECT, name=project.get("name", self.slug), folder=str(self.folder),
-                                    existing=existing, language="Python") \
+            system = prompts.render(prompts.ARCHITECT, name=prompts_ideas.quoted_name(project.get("name", self.slug)),
+                                    folder=str(self.folder), existing=existing, language="Python") \
                 + skills_mod.note_for("Mat", project, self.folder)
             agents = None
         else:
@@ -176,8 +176,8 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
                 else "not connected"
             if project.get("github_repo"):
                 github += f"; repository {project['github_repo']}"
-            system = prompts.render(prompts.PROJECT, name=project.get("name", self.slug), folder=str(self.folder),
-                                    phase=project.get("phase", "discover"), existing=existing,
+            system = prompts.render(prompts.PROJECT, name=prompts_ideas.quoted_name(project.get("name", self.slug)),
+                                    folder=str(self.folder), phase=project.get("phase", "discover"), existing=existing,
                                     architecture_approved="yes" if projects.architecture_approved(project) else "no",
                                     plan_approved="yes" if project.get("plan_approved") else "no", github=github,
                                     iterations=iterations_note(self.slug), hard_part=proof.hard_part_note(self.slug),
@@ -347,6 +347,7 @@ class Session(ApprovalsMixin, BackgroundMixin, MessagesMixin):
                 if not auth.ready():
                     raise RuntimeError("Fred is not connected to Claude yet (no API key saved and not signed in "
                                        "with a Claude subscription). Open Settings to connect.")
+                self.engine.turn_began(self.slug, text)   # F-19: the messages it carries have really started
                 if hidden and settings.load().get("cap_context", True) and any(m in text for m in const.FRESH_MARKERS) \
                         and not self.background:  # a fresh context would stop a worker still busy in the background
                     await self._reset_context()   # start this iteration with a fresh, small context (item 48)

@@ -13,7 +13,7 @@ import uuid
 
 from claude_agent_sdk import PermissionResultAllow, PermissionResultDeny
 
-from . import engine_const as const, github, iterations, models, projects, risk, rules, scorecard, timeline
+from . import engine_const as const, github, iterations, models, open_cards, projects, risk, rules, scorecard, timeline
 from .engine_text import approval_card, interrupted_text
 
 
@@ -40,8 +40,13 @@ class ApprovalsMixin:
         """Show an interactive card and wait for the user's answer."""
         item_id = uuid.uuid4().hex[:12]
         fut = asyncio.get_running_loop().create_future()
-        self.engine.pending[item_id] = (fut, self.slug, kind)
-        self.hub.publish(self.slug, {"type": kind, "id": item_id, "status": "pending", **payload})
+        if kind == "approval" and payload.get("grant"):
+            open_cards.keep(item_id, self.slug, payload)   # F-25: what it approves, kept by the app, not in the chat
+        # the card is in the chat before it counts as waiting (anyone who sees it pending finds it in the history);
+        # an answer arriving in between waits for this lock in engine.respond, so it still reaches this card
+        with self.engine._send_lock:
+            self.hub.publish(self.slug, {"type": kind, "id": item_id, "status": "pending", **payload})
+            self.engine.pending[item_id] = (fut, self.slug, kind)
         self.hub.publish(self.slug, {"type": "project_list", "transient": True})
         self.engine.notify("card", slug=self.slug, item_id=item_id, kind=kind, payload=payload)
         # while this project waits for the user, its working slot goes to the next work in the master plan
@@ -62,6 +67,7 @@ class ApprovalsMixin:
             self.hub.publish(self.slug, {"type": "team", "team": self.team_snapshot(), "transient": True})
             self.hub.publish(self.slug, {"type": "project_list", "transient": True})
             if answer or not self.engine.closing:   # V2-8: closing the app is no answer, the phone keeps the card
+                open_cards.drop(item_id)
                 self.engine.notify("answered", slug=self.slug, item_id=item_id, via=answer.get("via"),
                                    outcome="paused" if answer.get("interrupted") else
                                    "cancelled" if answer.get("cancelled") or not answer else "answered")
@@ -118,7 +124,9 @@ class ApprovalsMixin:
         if time.time() - self.grants.pop(grant, 0) < const.GRANT_MINUTES * 60:
             return PermissionResultAllow()   # V2-6: this very action was approved on a card from before a restart
         for ev in self.hub.history(self.slug):   # the same action asked again: the old card gives way to the new one
-            if ev.get("grant") == grant and self.engine.answerable(ev):
+            rec = self.engine.answerable(ev, self.slug)
+            if rec and rec["grant"] == grant:
+                open_cards.drop(ev["id"])
                 self.hub.update(self.slug, ev["id"], status="expired")
         card = approval_card(tool_name, tool_input or {}, ctx, self.folder)
         card["grant"] = grant

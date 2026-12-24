@@ -28,7 +28,7 @@ import json
 import pytest
 
 from app import engine as engine_mod
-from app import features, ideas, projects, settings
+from app import features, features_act, ideas, projects, settings
 from app.events import EventHub
 from app.server import App, serve
 from fakeclaude import FakeClient
@@ -154,6 +154,18 @@ def test_review_route_starts_ideas_session_with_the_idea(srv):
     slug, text = srv.sent[0]
     assert slug == projects.IDEAS_SLUG
     assert "Voice notes" in text and it["id"] in text and "record_idea_review" in text
+
+
+@pytest.mark.parametrize("kind", ["choice", "approval"])
+def test_review_waits_while_a_question_is_open_in_the_ideas_chat(srv, kind):
+    """F-28: with a card open in the Ideas chat, Review is refused (it would become the answer) and nothing is sent."""
+    it = features.add("Voice notes")
+    srv.app.engine.pending["q1"] = (None, projects.IDEAS_SLUG, kind)
+    st, r = srv.call("POST", "/api/features/review", {"id": it["id"]})
+    assert st == 409 and "Answer it there first" in r["error"] and srv.sent == []
+    del srv.app.engine.pending["q1"]
+    st, _ = srv.call("POST", "/api/features/review", {"id": it["id"]})
+    assert st == 200 and len(srv.sent) == 1
 
 
 def test_review_unknown_id_refused_and_nothing_sent(srv):
@@ -454,7 +466,7 @@ def test_act_any_send_error_rolls_back_the_idea(isolated):
     def boom(slug, text):
         raise RuntimeError("boom")
     with pytest.raises(RuntimeError):
-        features.act(it["id"], lambda item, slug: (slug, "msg"), boom)
+        features_act.act(it["id"], lambda item, slug: (slug, "msg"), boom)
     assert features.load()[0]["status"] == "reviewed" and features.load()[0]["outcome_ref"] == ""
 
 
@@ -757,7 +769,7 @@ def test_card_row_says_what_really_happened_in_ideas(card):
     assert _rows(card)["Export to Excel"] == "dropped"
     features.set_status(item["id"], "inbox")
     features.record_idea_review(item["id"], "do-it", "Worth it.")
-    features.act(item["id"], lambda it, slug: (slug, "go", "done"), lambda slug, text: None)   # acted on
+    features_act.act(item["id"], lambda it, slug: (slug, "go", "done"), lambda slug, text: None)   # acted on
     assert _rows(card)["Export to Excel"] == "acted"
     js = (Path(__file__).resolve().parents[1] / "app" / "ui" / "js" / "chat.js").read_text(encoding="utf-8")
     for words in ("Dropped on the Ideas page", "Acted on from the Ideas page", "Sent to the Ideas page: you decide there"):

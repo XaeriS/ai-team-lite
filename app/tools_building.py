@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from claude_agent_sdk import tool
 
-from . import council, iterations, paths, policy, projectmap, projects, proof, scorecard, testrun, tracking, upkeep, usage, winhelpers
+from . import council, iterations, policy, projectmap, projects, proof, scorecard, testrun, tracking, upkeep, usage, winhelpers
 
 if TYPE_CHECKING:
     from .session import Session
@@ -114,7 +114,7 @@ def make(session: "Session") -> dict:
         cmd = str(args.get("test_command") or "").strip()
         if not (projects.load(slug) or {}).get("plan_approved"):
             return text("The plan is not approved yet: no tests are run before that.", True)
-        if not policy.is_test_command(cmd) or policy._abs_paths_outside(cmd, [str(folder), *paths.python_homes()]):
+        if not policy.test_command_ok(cmd, folder):
             return text("test_command is missing or not allowed (it must only run the project's tests).", True)
         note = "all tests"
         scope_all = str(args.get("scope") or "affected").lower() == "all"

@@ -177,12 +177,20 @@ def create_from_folder(folder: str, name: str = "") -> dict:
                "phase": "discover", "created": time.time(), "updated": time.time(), "session_id": None,
                "cost_usd": 0.0, "plan_approved": False, "architecture_approved": False, "github_repo": "",
                "existing_folder": True, "source": str(path)}
+    others = [p for p in list_projects() if p["slug"] != slug]
     if old:  # an AI Team Lite project from before (another PC, or moved): continue exactly where it was
-        keep = ("phase", "github_repo",
-                "cost_usd", "created", "iterations", "released", "priority", "after_default",
-                "stable_id")   # REQ-31: its ideas find it again
+        keep = ("phase", "cost_usd", "created", "iterations", "released", "priority", "after_default")
         project.update({k: old[k] for k in keep if k in old})
+        # the user chose this folder; still, the token goes only to GitHub (F-26) and an id another project
+        # has is never taken over (F-27). REQ-31: with its own id, its ideas find it again.
+        if _github_ok("github_repo", old.get("github_repo")):
+            project["github_repo"] = old["github_repo"]
+        sid = str(old.get("stable_id") or "")
+        if SID.fullmatch(sid) and all(p.get("stable_id") != sid for p in others):
+            project["stable_id"] = sid
         project["adopted"] = True
+    if _is_app_name(project["name"], slug) and not any(p.get("app_project") for p in others):
+        project["app_project"] = True   # F-27: AI Team Lite's own project, marked by the app when it is added
     project["scan"] = scan_folder(path)
     _state_file(slug).unlink(missing_ok=True)
     save(project)
@@ -274,14 +282,31 @@ def history_file(slug: str) -> Path:
 
 
 # M-1: these are kept in the app's own data folder, never believed from a file inside the project folder
-GUARDED = ("plan_approved", "plan_approved_at", "architecture_approved", "launch")
+# (F-26: where the GitHub token goes; F-27: which project gets an idea, and which one is AI Team Lite's own)
+GUARDED = ("plan_approved", "plan_approved_at", "architecture_approved", "launch",
+           "github_clone", "github_repo", "stable_id", "app_project")
 MIGRATED = GUARDED[:3]   # not "launch": an old project asks to save its Launch command again
+# also written to project.json, but only read when the user adopts the folder (another PC, removed and added again)
+MIRRORED = ("github_clone", "github_repo", "stable_id")
+SID = re.compile(r"p-[0-9a-f]{12}")
+
+
+def _is_app_name(name: str, slug: str) -> bool:
+    return slug == "ai-team-lite" or "".join(c for c in str(name or "").lower() if c.isalnum()) == "aiteamlite"
+
+
+def _github_ok(key: str, value) -> bool:
+    from . import github
+    v = str(value or "")
+    return bool(github.repo_full_name(v) or (key == "github_repo" and re.fullmatch(r"[\w.-]+/[\w.-]+", v)))
 
 
 def _state_file(slug: str) -> Path:
-    d = paths.data_dir() / "project-state"
-    d.mkdir(parents=True, exist_ok=True)
-    return d / f"{slug}.json"
+    return paths.state_dir() / f"{slug}.json"
+
+
+def _v51_marker() -> Path:   # written once migrate_guarded has run
+    return paths.state_dir() / ".migrated-v51"
 
 
 def _read_state(slug: str) -> dict:
@@ -293,7 +318,7 @@ def migrate_state() -> list[str]:
     """One time, when the app starts after the upgrade: projects already in the app's own list (projects folder and
     registered outside folders) that have no record yet keep the approval their old file holds.
     Never run when a folder is adopted or loaded, so a copied folder still starts unapproved."""
-    marker = _state_file("x").parent / ".migrated"
+    marker = paths.state_dir() / ".migrated"
     if marker.exists():
         return []
     done = []
@@ -312,13 +337,44 @@ def migrate_state() -> list[str]:
     return done
 
 
+def migrate_guarded() -> list[str]:
+    """F-26/F-27, one time, after migrate_state: the projects already in the app's own list keep their GitHub
+    addresses (only real GitHub ones) and their stable id (only one in the right form that no other project has),
+    and the project that counted as AI Team Lite's own (its id, else the only one with that name) gets the mark."""
+    marker = _v51_marker()
+    if marker.exists():
+        return []
+    rows = []
+    for p in list_projects():
+        old = safefile.read_json(meta_file(p["slug"]))
+        rows.append((p["slug"], old if isinstance(old, dict) else {}, _read_state(p["slug"])))
+    ids = [str(s.get("stable_id") or (o.get("stable_id") if SID.fullmatch(str(o.get("stable_id") or "")) else "") or "")
+           for _slug, o, s in rows]
+    marked = any(s.get("app_project") for _slug, _o, s in rows)
+    named = [slug for slug, o, _s in rows if _is_app_name(o.get("name"), slug)]
+    app = "" if marked else "ai-team-lite" if "ai-team-lite" in named else named[0] if len(named) == 1 else ""
+    done = []
+    for (slug, old, state), sid in zip(rows, ids):
+        new = {k: old[k] for k in ("github_clone", "github_repo") if k not in state and _github_ok(k, old.get(k))}
+        if sid and "stable_id" not in state and ids.count(sid) == 1:
+            new["stable_id"] = sid
+        if slug == app:
+            new["app_project"] = True
+        if new:
+            with safefile.lock_for(meta_file(slug)):
+                safefile.write_json(_state_file(slug), {**_read_state(slug), **new})
+            done.append(slug)
+    marker.write_text("1", encoding="utf-8")
+    return done
+
+
+_SPECIAL_DEFAULTS = {SETUP_SLUG: {"slug": SETUP_SLUG, "name": "Setup with Fred", "phase": "setup", "kind": "setup"},
+                     IDEAS_SLUG: {"slug": IDEAS_SLUG, "name": "Ideas with Fred", "phase": "ideas", "kind": "ideas"}}
+
+
 def load(slug: str) -> dict | None:
-    if slug == SETUP_SLUG:
-        default = {"slug": SETUP_SLUG, "name": "Setup with Fred", "phase": "setup", "kind": "setup"}
-        p = {**default, **(safefile.read_json(meta_file(slug)) or {})}
-    elif slug == IDEAS_SLUG:
-        default = {"slug": IDEAS_SLUG, "name": "Ideas with Fred", "phase": "ideas", "kind": "ideas"}
-        p = {**default, **(safefile.read_json(meta_file(slug)) or {})}
+    if slug in _SPECIAL_DEFAULTS:
+        p = {**_SPECIAL_DEFAULTS[slug], **(safefile.read_json(meta_file(slug)) or {})}
     else:
         p = safefile.read_json(meta_file(slug))   # L34: never open while a save swaps the file
     if not isinstance(p, dict):
@@ -336,7 +392,11 @@ def save(project: dict) -> None:
     try:
         state = {k: project[k] for k in GUARDED if k in project}
         safefile.write_json(_state_file(project["slug"]), state)
-        safefile.write_json(meta_file(project["slug"]), {k: v for k, v in project.items() if k not in GUARDED})
+        meta = {k: v for k, v in project.items() if k not in GUARDED or k in MIRRORED}
+        if not _v51_marker().exists():   # until migrate_guarded has read them
+            old = safefile.read_json(meta_file(project["slug"]))
+            meta = {**{k: old[k] for k in MIRRORED if isinstance(old, dict) and k in old}, **meta}
+        safefile.write_json(meta_file(project["slug"]), meta)
     except OSError as e:
         log.warning("could not save %s: %s", project.get("slug"), e)
 
@@ -354,7 +414,8 @@ def update(slug: str, **changes) -> dict:
 
 
 def stable_id(slug: str) -> str:
-    """REQ-31: an id that survives a rename, made on first use and kept in the project's own .aiteam record."""
+    """REQ-31: an id that survives a rename, made on first use and kept in the app's state (F-27: never believed from
+    the project's own .aiteam record, which the team can write)."""
     with safefile.lock_for(meta_file(slug)):
         p = load(slug)
         if not isinstance(p, dict):
@@ -368,12 +429,19 @@ def stable_id(slug: str) -> str:
 
 
 def by_stable_id() -> dict[str, dict]:
-    """The projects that have a stable id, by that id (deleted or removed projects are not in it)."""
+    """The projects that have a stable id, by that id (deleted or removed projects are not in it). F-27: an id two
+    projects claim belongs to neither (the app never gives one twice), so an idea never goes to the wrong one."""
     out: dict[str, dict] = {}
+    twice: set[str] = set()
     for p in list_projects():
         sid = p.get("stable_id")
-        if sid and sid not in out:
+        if sid and sid in out:
+            twice.add(sid)
+        elif sid:
             out[sid] = p
+    for sid in twice:
+        log.warning("stable id %s is claimed by more than one project: ignored", sid)
+        out.pop(sid)
     return out
 
 
@@ -466,92 +534,6 @@ def repair() -> list[str]:
     if changed:
         _save_external(reg)
     return fixed
-
-
-def broken() -> list[dict]:
-    """Projects AI Team Lite knows about but cannot open (item 66), so they can still be reloaded or removed."""
-    out = []
-    for slug, other in external().items():
-        folder = Path(other)
-        f = folder / META / "project.json"
-        if not folder.exists():
-            reason = "Its folder was not found (moved, renamed, deleted, or on a drive that is not connected)."
-        elif not f.exists():
-            reason = "Its AI Team Lite record (.aiteam folder) is missing."
-        else:
-            try:
-                json.loads(f.read_text(encoding="utf-8"))
-                continue
-            except (OSError, ValueError):
-                reason = "Its AI Team Lite record is damaged."
-        out.append({"slug": slug, "name": folder.name or slug, "path": str(folder), "reason": reason,
-                    "folder_exists": folder.exists()})
-    for slug, k in known().items():   # V2-10: a project of the projects folder whose own folder disappeared
-        if slug not in external() and valid_slug(slug) and not Path(k["path"]).exists() and not project_dir(slug).exists():
-            out.append({"slug": slug, "name": k.get("name") or slug, "path": k["path"], "folder_exists": False,
-                        "reason": "Its folder was not found (moved, renamed, deleted, or on a drive that is not connected)."})
-    ws = settings.workspace()
-    for d in ws.iterdir() if ws.exists() else []:
-        if d.name in external() or not valid_slug(d.name) or not (d / META / "project.json").exists():
-            continue
-        if load(d.name) is None:
-            out.append({"slug": d.name, "name": d.name, "path": str(d), "reason": "Its AI Team Lite record is damaged.",
-                        "folder_exists": True})
-    return out
-
-
-def forget_broken(slug: str) -> None:
-    """Remove a project that cannot be opened from AI Team Lite's list. Nothing on disk is touched."""
-    _forget_known(slug)
-    reg = external()
-    if slug in reg:
-        reg.pop(slug)
-        _save_external(reg)
-        return
-    f = settings.workspace() / slug / META / "project.json"
-    if f.exists():  # damaged record inside the projects folder: set it aside so the folder is ignored
-        f.replace(f.with_suffix(".damaged"))
-
-
-def moved_to(slug: str, folder: str) -> dict | None:
-    """V2-10: the user points to where a project's folder is now. The same project (same id, made at the same moment)
-    simply continues there, with its approvals and settings; None when that folder holds something else."""
-    if not folder or not any(b["slug"] == slug for b in broken()):
-        return None
-    target = Path(folder).expanduser().resolve()
-    was, rec = known().get(slug) or {}, safefile.read_json(target / META / "project.json")
-    if not (was.get("created") and isinstance(rec, dict) and rec.get("slug") == slug and rec.get("created") == was["created"]):
-        return None
-    reg = external()
-    reg.pop(slug, None)
-    if not (target.parent == settings.workspace().resolve() and target.name == slug):
-        reg[slug] = str(target)
-    _save_external(reg)
-    p = load(slug)
-    _remember([p])
-    return p
-
-
-def reload_broken(slug: str, folder: str = "") -> dict:
-    """Reload a project that cannot be opened, from its folder or from the folder it was moved to."""
-    item = next((b for b in broken() if b["slug"] == slug), None)
-    if not item:
-        raise ValueError("This project opens normally.")
-    target = Path(folder or item["path"]).expanduser()
-    if not target.is_dir():
-        raise ValueError("That folder does not exist. Choose the folder where the project is now.")
-    f = target / META / "project.json"
-    if f.exists():
-        try:
-            json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            f.replace(f.with_suffix(".damaged"))  # start a fresh record; the files and docs are re-read
-    reg = external()
-    if slug in reg:
-        reg.pop(slug)
-        _save_external(reg)
-    _forget_known(slug)
-    return create_from_folder(str(target))
 
 
 def _load_quietly(slug: str) -> dict | None:
@@ -649,6 +631,8 @@ def create(name: str, has_ui: bool | None = None) -> dict:
                "architecture_approved": False, "github_repo": ""}
     if has_ui is not None:
         project["has_ui"] = bool(has_ui)
+    if _is_app_name(name, slug) and not any(p.get("app_project") for p in list_projects()):
+        project["app_project"] = True   # F-27: set by the app when the project is made, never by a later rename
     _state_file(slug).unlink(missing_ok=True)   # a left-over record under this name must not approve the new project
     save(project)
     try:

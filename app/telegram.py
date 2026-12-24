@@ -13,7 +13,6 @@ from __future__ import annotations
 import http.client
 import json
 import logging
-import re
 import secrets as _secrets
 import threading
 import time
@@ -23,9 +22,11 @@ from typing import Any, Callable
 
 from . import engine_const as const, projects, secrets_store, settings
 from .phone_outbox import Outbox
+from .telegram_cards import _short, answer_payload, card_message
 
 API = "https://api.telegram.org/bot{token}/{method}"
 LINK_SECONDS = 600        # a linking code is valid for 10 minutes
+LINK_TRIES = 5            # F-29: wrong codes allowed before the code is dropped
 POLL_SECONDS = 25         # long-poll wait at Telegram
 MAX_WAIT = 30             # V2-8: never longer than this between two tries
 TOKEN_NAME = "telegram_bot_token"
@@ -69,114 +70,6 @@ def call(token: str, method: str, params: dict | None = None, timeout: float = 1
     if not data.get("ok"):
         raise TelegramError(str(data.get("description") or "Telegram refused the request."))
     return data.get("result")
-
-
-def _short(text: Any, limit: int) -> str:
-    s = " ".join(str(text or "").split())
-    return s if len(s) <= limit else s[: limit - 1] + "…"
-
-
-_ASSIGNED = re.compile(r"""(?i)(\w*(?:token|secret|password|passwd|key)\w*\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)""")
-_OTHER = re.compile(r"""(?ix)(?<=://)[^/\s:@]+:[^/\s@]+@          # ://user:pw@
-    |(?<=\s-u\s)\S+                                              # -u user:pass
-    |(?<=Basic\s)[A-Za-z0-9+/=_-]+ | (?<=Bearer\s)\S+
-    |sk-[\w-]{20,} | AKIA[0-9A-Z]{16} | xox[a-z]-\S+""")
-
-
-def _masked(text: str) -> str:
-    """M-5: what is shown on the phone never carries a key or password that sits inside a command."""
-    from .updates import SECRET_RE
-    text = SECRET_RE.sub("***", text)
-    return _OTHER.sub("***", _ASSIGNED.sub(lambda m: m.group(1) + "***", text))
-
-
-CMD_LIMIT, CMD_TAIL = 1500, 200   # Telegram allows 4096 characters for the whole card
-
-
-def _command_text(cmd: str) -> str:
-    """F-17: the whole command up to CMD_LIMIT; a longer one shows its start AND its last CMD_TAIL characters."""
-    s = " ".join(cmd.split())
-    if len(s) <= CMD_LIMIT:
-        return s
-    head_n = CMD_LIMIT - CMD_TAIL - 100
-    head = s[:head_n]
-    if not s[head_n].isspace() and " " in head:
-        head = head[:head.rindex(" ")]   # not cut in the middle of a word
-    tail = s[-CMD_TAIL:]
-    if not s[-CMD_TAIL - 1].isspace() and " " in tail:
-        tail = tail[tail.index(" ") + 1:]
-    return (f"(command is {len(s)} characters, showing the first {len(head)} and the LAST {CMD_TAIL})\n"
-            f"{head} […] {tail}")
-
-
-def _what_is_done(payload: dict) -> str:
-    """M-5: the command, or the file that is changed (never the content written into it), short and masked."""
-    details = str(payload.get("details") or "")
-    tool = payload.get("tool")
-    if tool in ("Bash", "PowerShell"):
-        return _command_text(_masked(details))
-    if tool in ("Write", "Edit", "MultiEdit"):
-        return _short(_masked(details.split("\n", 1)[0]), 200)
-    return ""
-
-
-# ---------------------------------------------------------------------------- what a card looks like on the phone
-RISK_WORD = {"low": "🟢 low risk", "medium": "🟠 medium risk", "high": "🔴 high risk"}
-
-
-def card_message(kind: str, payload: dict, project: str, high_risk_on_phone: bool) -> tuple[str, list[list[dict]]]:
-    """(text, buttons) for a card waiting for the user. Buttons carry a short code (b0, b1...) per choice."""
-    title = _short(payload.get("title") or {"plan": "Plan of action", "architecture": "Architecture"}.get(kind, ""), 120)
-    head = f"⏳ {project}: Fred is waiting for you\n\n"
-    if kind == "approval":
-        who = payload.get("who") or "Fred"
-        lines = [f"🔐 {who} wants to: {title}"]
-        if payload.get("what"):
-            lines.append(_short(_masked(str(payload["what"])), 300))   # the sentence can quote the command
-        elif payload.get("explanation"):
-            lines.append(_short(_masked(str(payload["explanation"])), 300))
-        done = _what_is_done(payload)
-        if done:
-            lines.append(done)
-        if payload.get("risk"):
-            lines.append(RISK_WORD.get(payload["risk"], payload["risk"]) +
-                         (f": {_short(_masked(str(payload['risk_reason'])), 200)}" if payload.get("risk_reason") else ""))
-        if payload.get("quality"):   # L49
-            lines.append("⚠ Quality check: " + _short(payload["quality"], 200))
-        if payload.get("sandbox_note"):   # REQ-22
-            lines.append("⚠ Not protected: " + _short(payload["sandbox_note"], 200))
-        if payload.get("risk") == "high" and not high_risk_on_phone:
-            return head + "\n".join(lines) + "\n\nThis one needs you at the PC (high risk).", []
-        return head + "\n".join(lines), [[{"text": "✅ Approve", "data": "b0"}, {"text": "✋ Decline", "data": "b1"}]]
-    if kind in ("plan", "architecture"):
-        what = "the plan" if kind == "plan" else "Mat's architecture"
-        return (head + f"🗺 Approve {what}? {title}\n\nTo ask for changes, answer at the PC.",
-                [[{"text": "✅ Approve", "data": "b0"}]])
-    if kind == "change":
-        return (head + f"🔁 Change request: {title}\n{_short(payload.get('description'), 300)}",
-                [[{"text": "✅ Approve", "data": "b0"}, {"text": "✋ Reject", "data": "b1"}]])
-    if kind == "choice":
-        opts = [str(o) for o in (payload.get("options") or [])][:5]
-        return (head + f"❓ {title}" + ("" if opts else "\n\nAnswer at the PC."),
-                [[{"text": _short(o, 40), "data": f"b{i}"}] for i, o in enumerate(opts)])
-    return head + f"{title or 'A question'}\n\nThis one needs you at the PC.", []
-
-
-def answer_payload(kind: str, payload: dict, button: str) -> dict | None:
-    """What a button press means for the card, in the same shape as an answer from the screen."""
-    i = int(button[1:]) if button[:1] == "b" and button[1:].isdigit() else -1
-    if kind == "approval" and i in (0, 1):
-        return {"approved": i == 0, "note": "", "via": "phone"}
-    if kind == "plan" and i == 0:
-        return {"approved": True, "after": {}, "via": "phone"}
-    if kind == "architecture" and i == 0:
-        return {"approved": True, "via": "phone"}
-    if kind == "change" and i in (0, 1):
-        return {"approved": i == 0, "note": "", "via": "phone"}
-    opts = [str(o) for o in (payload.get("options") or [])][:5]
-    if kind == "choice" and 0 <= i < len(opts):
-        return {"value": opts[i], "via": "phone"}
-    return None
 
 
 # ---------------------------------------------------------------------------- the bridge
@@ -276,6 +169,13 @@ class Bridge:
             log.warning("send failed: %s", e)
             return None
 
+    def _reply(self, chat_id: int, text: str) -> None:
+        """F-29: a plain answer to a chat that is not linked (a wrong linking code); tried once."""
+        try:
+            self.api(self.token(), "sendMessage", {"chat_id": chat_id, "text": text})
+        except TelegramError as e:
+            log.warning("reply failed: %s", e)
+
     def _send_loop(self, stop: threading.Event) -> None:
         """Bring the phone up to date; a failed try is repeated after 2, 4, 8, 16 and then every 30 seconds."""
         wait = 2.0
@@ -363,7 +263,8 @@ class Bridge:
         hist = projects.history_file(slug)
         recent = hist.exists() and time.time() - hist.stat().st_mtime < const.SAVED_CARD_HOURS * 3600
         events = {ev["id"]: ev for ev in self.engine.hub.history(slug) if ev.get("id")} if recent or saved else {}
-        waiting = {i: ev for i, ev in events.items() if self.engine.answerable(ev)}
+        waiting = {i: self.engine.as_saved(ev, rec) for i, ev in events.items()
+                   if (rec := self.engine.answerable(ev, slug))}
         for m in [m for m in saved if m["open"]]:
             if m["kind"] == "note":
                 continue   # not sent yet: it still goes out
@@ -517,15 +418,36 @@ class Bridge:
         if cq:
             self._button(cq)
 
-    def _message(self, msg: dict) -> None:
-        chat = (msg.get("chat") or {})
-        text = str(msg.get("text") or "").strip()
+    def _try_code(self, chat: dict, said: str) -> tuple[bool, int | None]:
+        """F-29: (linked, tries left) for one message while a linking code is shown; tries left is None when the
+        message was not a try (no code shown, not a private chat, or a command such as /start)."""
         with self.lock:
             link = self.link
-        if link and link["until"] > time.time() and chat.get("type") == "private" and link["code"] in text.split():
-            settings.save({"telegram_chat_id": chat["id"]})
-            with self.lock:
+            live = bool(link and link["until"] > time.time() and chat.get("type") == "private")
+            if live and said == link["code"]:   # the code alone, never a word among others
                 self.link = None
+                return True, None
+            if not live or not said or said.startswith("/"):   # /start (the bot's Start button) is not a try
+                return False, None
+            link["wrong"] = link.get("wrong", 0) + 1
+            left = LINK_TRIES - link["wrong"]
+            if left <= 0:
+                self.link = None
+            return False, left
+
+    def _message(self, msg: dict) -> None:
+        chat = msg.get("chat") or {}
+        # "/start CODE" is Telegram's own link form
+        said = str(msg.get("text") or "").strip().removeprefix("/start ").strip()
+        linked, left = self._try_code(chat, said)
+        if left is not None:
+            self._reply(chat["id"], f"That is not the code shown in AI Team Lite. {left} tr{'y' if left == 1 else 'ies'} left."
+                        if left > 0 else "Too many wrong codes: linking is stopped. Ask Fred in AI Team Lite for a new code.")
+            if left <= 0:
+                self.engine.hub.publish(projects.SETUP_SLUG, {"type": "telegram", "state": "blocked", "transient": True})
+            return
+        if linked:
+            settings.save({"telegram_chat_id": chat["id"]})
             self.wake.set()
             self.send("✅ Your phone is linked to AI Team Lite. When Fred waits for your approval, you get a message "
                       "here with buttons.")

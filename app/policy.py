@@ -11,9 +11,10 @@ import posixpath
 import re
 from urllib.parse import unquote
 
+from . import paths
+
 # helpers that only read, search the web or draw diagrams: they may start before a plan is approved
 EARLY_WORKERS = {"scout", "challenger", "diagrammer"}
-SHELL_TOOLS = {"Bash", "PowerShell"}
 ABS_PATH = re.compile(r"""(?i)(?<![\w/])([a-z]:[\\/][^\s"'|;&]*|/[a-z]/[^\s"'|;&]*)""")
 
 
@@ -42,10 +43,6 @@ def _abs_paths_outside(command: str, allowed_roots: list[str]) -> list[str]:
     return out
 
 
-# One command only: no chaining, pipes, redirection or sub-commands.
-CHAINING = re.compile(r"[;&|<>`]|\$\(|\$\{|\n")
-
-
 _PY = r"""(?:"[^"\n]*[\\/]|'[^'\n]*[\\/]|(?:[\w.\-:]+[\\/])*)?(?:python3?|py)(?:\.exe)?["']?"""
 TEST_RUNNER = re.compile(
     r"(?i)^\s*(?:" + _PY + r"\s+(?:-3(?:\.\d+)?\s+)?-m\s+(?:pytest|unittest)"
@@ -58,6 +55,12 @@ def is_test_command(command: str) -> bool:
     """Only a plain test-runner call (python -m pytest/unittest, pytest, npm/yarn/pnpm test): one command, no chaining."""
     c = command or ""
     return bool(c.strip()) and not TEST_META.search(c) and bool(TEST_RUNNER.match(c))
+
+
+def test_command_ok(command: str, folder) -> bool:
+    """The guard of every tests run (run_tests, tests first, before commit): a plain test command whose absolute
+    paths all stay inside the project folder or the Python homes."""
+    return is_test_command(command) and not _abs_paths_outside(command, [str(folder), *paths.python_homes()])
 
 
 SHELL_WRAPPER = re.compile(

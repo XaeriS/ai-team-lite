@@ -25,7 +25,8 @@ def backup_state(slug: str) -> dict:
     """{copy, repo, clone, files, commits, oldest, muted}: what is only on this PC. No internet needed."""
     p, folder = projects.load(slug) or {}, projects.project_dir(slug)
     origin = github.origin_url(folder)
-    clone = p.get("github_clone") or (origin if github.repo_full_name(origin) else "")
+    saved = str(p.get("github_clone") or "")   # F-26: kept by the app (projects.GUARDED), and only ever on GitHub
+    clone = next((u for u in (saved, origin) if github.repo_full_name(u)), "")
     last = (p.get("backup") or {}).get("at")
     return {"copy": bool(clone or origin), "repo": github.repo_full_name(clone), "clone": clone,
             "muted": bool(p.get("backup_muted")), "last": last, **github.unsaved(folder, last or 0)}

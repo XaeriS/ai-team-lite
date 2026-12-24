@@ -4,6 +4,7 @@ It takes its figures from procmem.snapshot() (replaced here by a fake) and reuse
 The clock used for that age is procmem._now() (a function returning epoch seconds), replaced here too."""
 import http.client
 import json
+import threading
 
 import pytest
 
@@ -21,7 +22,9 @@ def srv(isolated, monkeypatch):
     slug = projects.create("Memory Route")["slug"]
 
     def fake_snapshot(*a, **k):
-        calls.append(clock["t"])
+        # F-24: the 60 s "memory" loop of a server another test left running calls this module function too
+        if threading.current_thread().name != "memory":
+            calls.append(clock["t"])
         return {"total_mb": 700 + len(calls), "app_mb": 200, "unreadable": 1,
                 "projects": [{"slug": slug, "total_mb": 500 + len(calls), "engine_mb": 150,
                               "tests_mb": 300, "other_mb": 50}]}
@@ -79,3 +82,12 @@ def test_cr9_snapshot_older_than_10_seconds_is_retaken(srv):
     srv.clock["t"] += 11
     _, second = srv.call()
     assert len(srv.calls) == 2 and second["total_mb"] != first["total_mb"]
+
+
+def test_f24_memory_loop_ends_with_the_app(srv):
+    """F-24: the background snapshot loop stops once the app closes, instead of reading forever."""
+    cache = procmem.Cache()
+    t = threading.Thread(target=cache.loop, kwargs={"every": 0.01, "done": lambda: True}, name="memory-test")
+    t.start()
+    t.join(5)
+    assert not t.is_alive() and srv.calls == [] and cache.last() is None

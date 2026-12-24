@@ -215,6 +215,8 @@ def affected(folder: Path, command: str, since: float | None = None) -> tuple[st
     stems = {Path(c).stem for c in changed if not (Path(c).name.startswith("test_") or Path(c).name.endswith("_test.py"))}
     for t in tests:
         rel = t.relative_to(folder).as_posix()
+        if paths.IS_WINDOWS and "%" in rel:
+            continue   # F-30: cmd.exe expands %NAME% even inside quotes; such a file runs with all the tests
         if rel in changed:
             pick.append(rel)
             continue
@@ -230,6 +232,14 @@ def affected(folder: Path, command: str, since: float | None = None) -> tuple[st
         words = shlex.split(command, posix=not paths.IS_WINDOWS)
     except ValueError:
         words = command.split()
-    base = [w for w in words if not (folder / w.strip('"')).exists()]   # drop paths the command already names
-    quoted = [f'"{p}"' if " " in p else p for p in pick]
-    return " ".join(base + quoted), f"{len(pick)} related test file(s) of {len(tests)}"
+    # drop paths the command already names (never the program itself, e.g. "C:\...\python.exe")
+    base = words[:1] + [w for w in words[1:] if not (folder / w.strip('"')).exists()]
+    return " ".join(base + [_shell_quote(p) for p in pick]), f"{len(pick)} related test file(s) of {len(tests)}"
+
+
+def _shell_quote(path: str) -> str:
+    """F-30: a test file name goes to the shell (cmd.exe on Windows) as one word, never as a command (& | > ...)."""
+    if not paths.IS_WINDOWS:
+        return shlex.quote(path)
+    # cmd.exe takes everything between double quotes literally (a Windows file name cannot contain one)
+    return path if re.fullmatch(r"[\w./-]+", path) else f'"{path}"'

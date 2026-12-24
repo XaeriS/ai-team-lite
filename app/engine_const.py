@@ -19,6 +19,7 @@ CARD_TOOLS = {f"mcp__aiteam__{n}" for n in ("request_plan_approval", "ask_folder
 WORKER_LABELS = {"developer": "Developer", "tester": "Tester", "reviewer": "Reviewer", "scout": "Scout",
                  "challenger": "Challenger", "diagrammer": "Diagrammer"}
 ROLES = ["Fred", "Mat", "Developer", "Tester", "Reviewer"]
+SHELLS = ("Bash", "PowerShell")   # the shell tools: every shell rule and check covers both (V2-6)
 LEADS = {"Fred": "lead", "Mat": "architect"}
 STALL_SECONDS = 300
 TERMINAL = {"completed", "failed", "stopped", "killed"}

@@ -11,9 +11,10 @@ import threading
 import time
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import (__version__, auth, brains, care, challenge, checkpoints, engine as engine_mod, features, iterations, journal,
-               paths, procmem, projects, routes_projects, routes_setup, routes_work, scorecard, secrets_store, settings,
-               skills as skills_mod, spelling, telegram, tools, tracking, updates, usage, voice)
+from . import (__version__, auth, brains, broken_projects, care, challenge, checkpoints, engine as engine_mod, features,
+               iterations, journal, paths, procmem, projects, routes_ideas, routes_projects, routes_setup, routes_work,
+               scorecard, secrets_store, settings, skills as skills_mod, spelling, telegram, tools, tracking, updates,
+               usage, voice)
 from .engine import Engine
 from .events import EventHub
 from .server_common import MAX_UPLOAD, NO_ROUTE, SETUP_KICKOFF, UI_DIR, UI_TYPES
@@ -101,7 +102,7 @@ class App:
             | {"workspace_dir": str(settings.workspace()), "spell_check": bool(s.get("spell_check", True)),
                "spell_languages": spelling.languages(), "spell_all": spelling.LANGUAGES},
             "github_connected": secrets_store.has("github_token"),
-            "broken": projects.broken(),
+            "broken": broken_projects.broken(),
             "is_owner": updates.is_owner(),
             "can_manage_features": updates.can_manage_features(),
             "features_new": sum(1 for i in features.load() if i.get("status") == "inbox"),
@@ -156,9 +157,14 @@ class App:
         """The chat; cards still pending from an earlier run show as expired, except approvals (V2-6: still answerable)."""
         live = self.engine.pending_for(slug)
         full = self.hub.history(slug)
-        for ev in full:
-            if ev.get("status") == "pending" and ev.get("id") not in live and not self.engine.answerable(ev):
+        for i, ev in enumerate(full):
+            if ev.get("status") != "pending":
+                continue
+            rec = None if ev.get("id") in live else self.engine.answerable(ev, slug)
+            if ev.get("id") not in live and not rec:
                 ev["status"] = "expired"
+            else:   # F-25: shown with the words the app gave the card, not what the chat file now says
+                full[i] = self.engine.as_saved(ev, rec)
         return full
 
     def history_before(self, slug: str, before: int, limit: int = 0) -> dict:
@@ -456,8 +462,8 @@ def make_handler(app: App):
 
         def _post(self, path: str, body: dict):
             """Every button press in the window arrives here; each group handles its own paths, in order."""
-            for group in (self._post_signin, self._post_projects, self._post_app, self._post_work, self._post_answers,
-                          self._post_settings):
+            for group in (self._post_signin, self._post_projects, self._post_app, self._post_ideas, self._post_work,
+                          self._post_answers, self._post_settings):
                 result = group(path, body)
                 if result is not NO_ROUTE:
                     return result
@@ -471,6 +477,9 @@ def make_handler(app: App):
 
         def _post_app(self, path: str, body: dict):
             return routes_projects.post_app(self, app, path, body)
+
+        def _post_ideas(self, path: str, body: dict):
+            return routes_ideas.post_ideas(self, app, path, body)
 
         def _post_work(self, path: str, body: dict):
             return routes_work.post_work(self, app, path, body)
@@ -488,6 +497,7 @@ def serve(app: App, port: int = 0) -> tuple[ThreadingHTTPServer, str]:
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
     httpd.daemon_threads = True
     threading.Thread(target=httpd.serve_forever, name="http", daemon=True).start()
-    threading.Thread(target=app.memory.loop, name="memory", daemon=True).start()   # CR-9: a snapshot every 60 s
+    threading.Thread(target=app.memory.loop, kwargs={"done": lambda: getattr(app.engine, "closing", False)},
+                     name="memory", daemon=True).start()   # CR-9: a snapshot every 60 s while the app runs
     url = f"http://127.0.0.1:{httpd.server_address[1]}/?token={app.token}"
     return httpd, url

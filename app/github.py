@@ -111,12 +111,30 @@ def _git(args: list[str], cwd: Path, extra_config: list[str] | None = None, time
     return r.stdout.strip() if strip else r.stdout
 
 
+SITE = "https://github.com/"   # F-26: the only place files and the token are sent to
+
+
+def address(clone_url: str) -> str:
+    """F-26: the address files go to, built from the repository's name. Anything not on github.com is refused."""
+    full = repo_full_name(clone_url)
+    if not full:
+        raise GitHubError(f"{clone_url or 'This address'} is not a GitHub repository. Nothing was sent.")
+    return f"{SITE}{full}.git"
+
+
+def _auth(login: str) -> list[str]:
+    """The token header, for GitHub only (never for another server an address or a redirect points to)."""
+    basic = base64.b64encode(f"{login}:{token()}".encode()).decode()
+    return [f"http.{SITE}.extraHeader=Authorization: Basic {basic}"]
+
+
 def _same_repo(a: str, b: str) -> bool:
     return repo_full_name(a).lower() == repo_full_name(b).lower() != ""
 
 
 def _check_origin(folder: Path, clone_url: str) -> None:
     """M-2: files and the token go only to the recorded repository, never to an address found in the folder's .git."""
+    clone_url = address(clone_url)   # F-26: and that repository is on GitHub
     remotes = _git(["remote"], folder).split()
     if "origin" not in remotes:
         _git(["remote", "add", "origin", clone_url], folder)
@@ -139,18 +157,25 @@ def origin_url(folder: Path) -> str:
         return ""
 
 
-def push(folder: Path, message: str, clone_url: str) -> str:
+def _prepare(folder: Path, clone_url: str) -> tuple[list[str], list[str]]:
+    """What every sender does first: (ident, auth) for the GitHub account, with the folder's Git made if missing
+    and its origin checked (M-2, F-26)."""
+    clone_url = address(clone_url)
     info = check()
-    login, uid = info["login"], info["id"]
-    ident = [f"user.name={info['name']}", f"user.email={uid}+{login}@users.noreply.github.com"]
+    ident = [f"user.name={info['name']}", f"user.email={info['id']}+{info['login']}@users.noreply.github.com"]
+    auth = _auth(info["login"])
     if not (folder / ".git").exists():
         _git(["init", "-b", "main"], folder)
     _check_origin(folder, clone_url)
+    return ident, auth
+
+
+def push(folder: Path, message: str, clone_url: str) -> str:
+    ident, auth = _prepare(folder, clone_url)
     _git(["add", "-A"], folder)
     if _git(["status", "--porcelain"], folder):
         _git(["commit", "-m", message or "Update"], folder, ident)
-    basic = base64.b64encode(f"{login}:{token()}".encode()).decode()
-    _git(["push", "-u", "origin", "HEAD:main"], folder, [f"http.extraHeader=Authorization: Basic {basic}"])
+    _git(["push", "-u", "origin", "HEAD:main"], folder, auth)
     return _git(["log", "-1", "--format=%h %s"], folder)
 
 
@@ -202,13 +227,7 @@ def back_up(folder: Path, clone_url: str, fresh: bool = False) -> dict:
     is staged stay exactly as they are, and main is never touched (a new, still empty repository gets it once).
     When an earlier step holds a file GitHub refuses, only today's state is sent, without the steps before it.
     Returns {commit, left_out, history_too_big}."""
-    info = check()
-    ident = [f"user.name={info['name']}", f"user.email={info['id']}+{info['login']}@users.noreply.github.com"]
-    basic = base64.b64encode(f"{info['login']}:{token()}".encode()).decode()
-    auth = [f"http.extraHeader=Authorization: Basic {basic}"]
-    if not (folder / ".git").exists():
-        _git(["init", "-b", "main"], folder)
-    _check_origin(folder, clone_url)
+    ident, auth = _prepare(folder, clone_url)
     left_out, send = [], []
     for name in _changed(folder):
         f = folder / name
@@ -262,14 +281,7 @@ def repo_info(full_name: str) -> dict:
 def publish(folder: Path, message: str, clone_url: str, tag: str = "") -> str:
     """Publish the files in `folder` as the next version on the repository's main branch: it builds on what is
     already there (so every update is a normal step forward, never rejected), and tags the version."""
-    info = check()
-    login, uid = info["login"], info["id"]
-    ident = [f"user.name={info['name']}", f"user.email={uid}+{login}@users.noreply.github.com"]
-    basic = base64.b64encode(f"{login}:{token()}".encode()).decode()
-    auth = [f"http.extraHeader=Authorization: Basic {basic}"]
-    if not (folder / ".git").exists():
-        _git(["init", "-b", "main"], folder)
-    _check_origin(folder, clone_url)
+    ident, auth = _prepare(folder, clone_url)
     try:  # build on the latest published version, if there is one
         _git(["fetch", "--depth", "1", "origin", "main"], folder, auth)
         _git(["reset", "--soft", "FETCH_HEAD"], folder)

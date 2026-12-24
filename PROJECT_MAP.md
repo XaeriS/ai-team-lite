@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 87 file(s) in `reports`, `tests`
+**Tests:** 89 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -14,31 +14,34 @@
 | `app/analytics.py` | output_share counts the run results (src="result") and old rows; "partial" rows are per-message placeholders |
 | `app/auth.py` | How Fred connects to Claude: with an Anthropic API key, or with the user's own Claude subscription. |
 | `app/brains.py` | Free vs paid per model (best-effort, by name). Used for the badge on each model (item 40). |
+| `app/broken_projects.py` | Projects AI Team Lite knows about but cannot open (item 66, V2-10): list them, reload them, follow a folder that |
 | `app/care.py` | ---------------------------------------------------------------------------- the buttons |
 | `app/challenge.py` | L5: why each question matters, in plain words (what goes wrong when it is skipped) |
 | `app/checkpoints.py` |  |
 | `app/council.py` | The council (V2-7), after Andrej Karpathy's llm-council: several models answer the same question on their own, review |
 | `app/diagrams.py` | bar{{position:fixed;top:8px;right:8px;display:flex;gap:4px}}#bar button{{font:inherit;padding:3px 10px;border:1px solid #ced4da;border-radiu |
-| `app/engine.py` | The agent engine: one Claude Agent SDK session per conversation (setup or project). |
+| `app/engine.py` | reached through this module by the server and the tests |
 | `app/engine_const.py` | Timings and names shared by the engine's files (L46). Tests change some of them here. |
 | `app/engine_limits.py` | Plan limits, an expired sign-in and an engine closed by Windows: wait, then continue on a fresh start (L25, L30, L37). |
 | `app/engine_pipeline.py` | The master plan across projects: order, what runs next, release, pause and resume, checkpoints, overviews. |
-| `app/engine_text.py` | Plain helpers of the engine: how a tool call, an approval or an error is put into words, what starts a |
+| `app/engine_text.py` |  |
 | `app/engine_watchdog.py` |  |
 | `app/envs.py` | ---------------------------------------------------------------------------- the Python kept apart |
 | `app/events.py` | Event hub: everything the chat shows is an event. Events are pushed live to the window (SSE) and the |
 | `app/features.py` | Council ee782c19: the one table of what each status allows. The routes refuse anything else (409) and the Ideas |
+| `app/features_act.py` | Act on it (REQ-31): one idea of the Ideas inbox (app/features.py) becomes work in its project. |
 | `app/freshtests.py` | L64: after an iteration passes its full test run and is saved, the test results show that run, not the history. |
-| `app/github.py` | fetch address, push address(es) and every address of the remote: all must be the recorded repository |
+| `app/github.py` | Minimal GitHub support with a personal access token: check it, create a repository, push a project. |
 | `app/ideas.py` | REQ-30: improvement ideas after each iteration, and what the user decided about each. |
 | `app/identity.py` | Who this copy of AI Team Lite is (V2-12). |
-| `app/iterations.py` | existing folder: work that was finished before AI Team Lite, shown as done (nothing to rebuild) |
+| `app/iterations.py` | an iteration's status: planned -> building -> done |
 | `app/journal.py` | Run journal and recovery (item 33). |
 | `app/languages.py` | How the team builds: Python, kept apart from the app (AI Team Lite builds in Python only). |
 | `app/ledger.py` | Append-only JSON-lines logs shared by the token log (usage) and the time log (timeline). |
 | `app/lessons.py` | Lessons learned across projects (L23). |
 | `app/main.py` |  |
 | `app/models.py` | Claude models for the team, who uses which, and the price list used for cost estimates. |
+| `app/open_cards.py` | F-25: what an open approval card really approves, kept in the app's data folder next to the projects' state |
 | `app/packaging.py` |  |
 | `app/paths.py` | Where things live: the install folder (read-only app files) and the data folder (your settings). |
 | `app/phone_outbox.py` | What the phone should show, kept on disk so nothing is lost (V2-8). |
@@ -47,10 +50,11 @@
 | `app/projectmap.py` | PROJECT_MAP.md: a short, automatically maintained index of the project's files (L20). |
 | `app/projects.py` | ---------------------------------------------------------------------------- existing folders |
 | `app/prompts.py` | # How you talk |
-| `app/prompts_ideas.py` | # How you talk |
+| `app/prompts_ideas.py` | What Fred is told in the Ideas chat (REQ-31): he challenges inbox ideas one at a time and never builds there. |
 | `app/proof.py` | ---------------------------------------------------------------------------- the hard part (V2-3, V2-5) |
 | `app/reset.py` | Start AI Team Lite fresh: erase its settings, saved keys, Claude sign-in, setup chat, logs and window data. |
 | `app/risk.py` | Plain-English "what this does" for every approval card (bug #7, V2-6). |
+| `app/routes_ideas.py` | Only the author changes the ideas list: the refusal each of these paths gives to anyone else |
 | `app/routes_projects.py` |  |
 | `app/routes_setup.py` |  |
 | `app/routes_work.py` | Buttons that steer the work: pause and resume, messages, interrupted projects, answers to cards, the council. |
@@ -59,9 +63,9 @@
 | `app/scorecard.py` | ---------------------------------------------------------------------------- the checks |
 | `app/secrets_store.py` | API keys and tokens live in Windows Credential Manager (via keyring), never in plain files or prompts. |
 | `app/server.py` | ---------------------------------------------------------------- voice |
-| `app/server_common.py` |  |
+| `app/server_common.py` | Texts, limits and small helpers shared by the local web server and its route files (L46). |
 | `app/session.py` | One project's conversation with Claude: the team's state, approvals, a turn, background workers and the |
-| `app/session_approvals.py` | while this project waits for the user, its working slot goes to the next work in the master plan |
+| `app/session_approvals.py` | the card is in the chat before it counts as waiting (anyone who sees it pending finds it in the history); |
 | `app/session_background.py` | Workers running in the background: noticing when they finish, waking Fred, stopping them (L7). |
 | `app/session_messages.py` | kept until the run's result: the result's own figures replace them (they are only placeholders) |
 | `app/settings.py` | App settings, stored as JSON in the data folder. Secrets are NOT stored here (see secrets_store). |
@@ -83,7 +87,8 @@
 | `app/statusicon.py` | REQ-28: one colour for the taskbar / tray icon from the states of all projects. |
 | `app/takeover.py` | V2-13: 2.0 takes over from 1.x in place: same folder, settings, Claude sign-in, saved keys and projects list, because it has |
 | `app/taskbar_win.py` | ---------------------------------------------------------------- window |
-| `app/telegram.py` | ---------------------------------------------------------------------------- what a card looks like on the phone |
+| `app/telegram.py` | Approve from the phone (L17): a private Telegram bot sends the cards that wait for the user, with buttons. |
+| `app/telegram_cards.py` | What a card looks like on the phone (V2-8): the text and buttons of a waiting card, with keys and passwords |
 | `app/testrun.py` | L32: out of sight, on a desktop the user never sees; the normal way if Windows does not allow it |
 | `app/timeline.py` | ---------------------------------------------------------------------------- recording |
 | `app/tooling.py` | Programs the team may need on the PC: Ollama (local brains for the council). |
@@ -124,10 +129,11 @@
 | `installer/build_local.py` | Build the installer on this Windows PC from an installed AI Team Lite, without downloading anything (releases are still |
 | `PLAN.md` | the plan and its iterations |
 | `README.md` | how to use the app |
-| `reports/CLEANUP.md` | Clean-up (no behaviour change) |
+| `reports/CLEANUP.md` | Clean-up before the version: analysis (no code changed) |
 | `reports/COUNCIL.md` | What the council was asked, and what was decided |
 | `reports/FINDINGS.md` | Review findings |
 | `reports/HARD_PART.md` | The hard part |
+| `reports/IDEAS.md` | Improvement ideas |
 | `reports/L47-probe-results.json` | data / settings file |
 | `reports/L47-sandbox-options.md` | L47: keeping the team's commands in a box (REQ-22) |
 | `reports/proof/REQ-30/20261222-111002/proof.json` | data / settings file |
@@ -149,7 +155,7 @@
 | `reports/proof/REQ-31/migration-and-actions.txt` |  |
 | `reports/QUALITY.md` | Quality of this version |
 | `reports/REVIEW.md` | Must fix |
-| `reports/SECURITY_REVIEW.md` | Security review (guidance mode, focus CR-13) |
+| `reports/SECURITY_REVIEW.md` | Security review (guidance mode, whole codebase, focus on changes since fec8292) |
 | `reports/test_results.json` | data / settings file |
 | `reports/TOKEN_SAVINGS.md` | Token savings for AI Team Lite |
 | `reports/v2/ITER1_ENGINE_SPIKE.md` | Iteration 1: engine spike (2026-12-17) |
@@ -227,6 +233,7 @@
 | `tests/test_sec_phone_temp.py` | M-5: a phone approval card shows what is being approved. (M-4 went with the sandbox in 2.0.) |
 | `tests/test_sec_state.py` | M-1: "the plan is approved" and the saved Launch command must not be believed just because a file inside the |
 | `tests/test_sec_tests_cmd.py` | H-2: run_tests / commit_iteration run only a plain test runner (python -m pytest, pytest, npm test ...), and |
+| `tests/test_sec_v51.py` | ====================================================================== F-25 / S-1: approval cards |
 | `tests/test_server.py` | projects cannot be created before setup is finished |
 | `tests/test_status_poll_cr11.py` | CR-11: the window re-reads the state of all projects on a timer and after the live stream reconnects. |
 | `tests/test_status_single_source_cr11.py` | CR-11: sidebar, header and Team panel get the status from ONE shared helper; the Team panel is not 5-minute-only. |
@@ -265,6 +272,7 @@
 | `tests/test_v2_saved_cards.py` | V2-6: an approval card left open when the app closes can be answered after the restart. |
 | `tests/test_v2_usage.py` | The engine reports one token total per turn, workers included; each role gets its own share (2.0, iteration 2). |
 | `tests/test_v2_window.py` | V2 iteration 4: Mermaid diagrams, one status everywhere, what is still running, and the lead's share. |
+| `tests/test_v51_act.py` | ====================================================================== timing: card shown before pending |
 | `tests/test_voice_usage.py` | ------------------------------------------------------------------------------- end word |
 | `tests/test_window_lifecycle.py` | ------------------------------------------------------------------ Bridge.show |
 | `tests/test_window_trial.py` | CR-8 step 1 trial (Windows only, real window): destroy the window, WebView2 processes go away, reopen 5 times. |
@@ -299,13 +307,5 @@
 | `tests/ui_v11_usage.py` | Browser test of usage in Lite: refresh button + 2-minute auto refresh, one plain sentence. |
 | `tests/ui_v140.py` | Browser test of AI Team Lite 1.4.0 (L39): the window stays usable on half and on a quarter of the screen: no |
 | `tests/ui_v162.py` | L60 |
-| `tests/ui_v2_council.py` |  |
-| `tests/ui_v2_proof.py` | Browser check of V2-3 and V2-4: the hard-part card with the real picture, and the proofs in the Requirements tab. |
-| `tests/ui_v2_window.py` | the same words in three places, in every situation |
-| `tests/ui_voice_usage.py` | Browser test of talking (simulated microphone), the usage meter/tracker and the voice settings. |
-| `tools/sandbox_probe.py` | ------------------------------------------------------------------ where the tools are (no side effects) |
-| `tools/window_trial.py` | CR-8 step 1 trial (Windows only): can the app's window be destroyed and rebuilt with webview.start called again? |
-| `V2_PLAN.md` | AI Team Lite 2: requirements and plan |
-| `view.json` | data / settings file |
 
-… 1 more files not listed.
+… 9 more files not listed.

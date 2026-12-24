@@ -2,7 +2,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from app import engine_text, risk, telegram
+from app import engine_text, risk, telegram, telegram_cards
 
 ROOT = Path("C:/proj/demo")
 
@@ -104,4 +104,4 @@ import pytest  # noqa: E402
     ("set secret='hunter22 and more'", "hunter22"),
 ])
 def test_masked_hides_the_secret(cmd, secret):
-    assert secret not in telegram._masked(cmd)
+    assert secret not in telegram_cards._masked(cmd)

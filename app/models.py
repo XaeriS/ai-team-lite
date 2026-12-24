@@ -17,7 +17,6 @@ CLAUDE = {
     "haiku": {"id": "claude-haiku-5-5", "label": "Claude Haiku 5.5", "rank": 1,
               "good_for": "simple, quick steps: small fixes, re-running tests, checks, summaries"},
 }
-ROLES = ["Fred", "Mat", "Developer", "Tester", "Reviewer"]
 # V2-1 (owner, 2026-12-17): the most capable model for the lead, the builder, the reviewer and the challenger
 AUTO_DEFAULTS = {"Fred": "opus", "Mat": "opus", "Developer": "opus", "Tester": "sonnet", "Reviewer": "opus",
                  "Challenger": "opus", "Scout": "sonnet"}

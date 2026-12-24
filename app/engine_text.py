@@ -50,7 +50,7 @@ def describe_tool(name: str, inp: dict, root: Path) -> str:
         return f"editing {_file_label(f, root)}"
     if name in ("Glob", "Grep", "LS"):
         return "looking through the files"
-    if name in ("Bash", "PowerShell"):
+    if name in const.SHELLS:
         return _short(inp.get("description") or f"running: {inp.get('command', '')}")
     if name == "WebSearch":
         return f"searching the web for “{_short(inp.get('query', ''), 60)}”"
@@ -85,7 +85,7 @@ def approval_card(name: str, inp: dict, ctx: Any, root: Path) -> dict:
     title = APPROVAL_TITLES.get(name) or getattr(ctx, "title", None) or name
     explanation = inp.get("explanation") or inp.get("description") or getattr(ctx, "description", None) or ""
     details = ""
-    if name in ("Bash", "PowerShell"):
+    if name in const.SHELLS:
         details = str(inp.get("command", ""))
     elif name == "Write":
         details = f"{_file_label(inp.get('file_path', ''), root)}\n\n{str(inp.get('content', ''))[:1500]}"

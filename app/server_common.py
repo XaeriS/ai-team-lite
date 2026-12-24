@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 import threading
 
-from . import brains, tooling
+from . import brains, projects, tooling
 
 UI_DIR = Path(__file__).parent / "ui"
 UI_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png",
@@ -59,7 +59,7 @@ ADOPTED_KICKOFF = (
     "ask them to check it first.")
 
 
-def _scan_text(scan: dict) -> str:
+def scan_text(scan: dict) -> str:
     if not scan:
         return "(nothing)"
     found = ", ".join(f"{d} (at {where})" for d, where in scan.get("found", {}).items()) or "none of the documents"
@@ -67,6 +67,16 @@ def _scan_text(scan: dict) -> str:
     return (f"{scan.get('files', 0)} files; found {found}; missing: {missing}; "
             f"{'a Git repository' if scan.get('git') else 'not a Git repository'}"
             f"{'; readme: ' + scan['readme'] if scan.get('readme') else ''}.")
+
+
+def folder_kickoff(p: dict, diagram: bool) -> str:
+    """Fred's first message for a project added from a folder (new from an existing folder, or one opened again).
+    diagram: also ask for the overall picture once the architecture is approved (when diagrams are on)."""
+    return (ADOPTED_KICKOFF if p.get("adopted") else EXISTING_KICKOFF).replace("{name}", p["name"]) \
+        .replace("{folder}", p.get("source") or str(projects.project_dir(p["slug"]))) \
+        .replace("{scan}", scan_text(p.get("scan") or {})) \
+        .replace("{diagram}", "\n7. Once the architecture is approved, ask the diagrammer for the overall "
+                 "picture of the app as it is (topic 'architecture')." if diagram else "")
 
 
 _brain_job = threading.Lock()

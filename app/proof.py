@@ -342,7 +342,7 @@ def latest(slug: str, rid: str, text: str = "", started: float | None = None) ->
 def missing(slug: str, n: int) -> list[str]:
     """Requirements of iteration n without a valid real proof (blocks saving the iteration)."""
     from . import tracking
-    it = next((x for x in iterations.load(slug) if x["n"] == n), None)
+    it = iterations.find(iterations.load(slug), n)
     if not it or it.get("kind") == "cleanup" or not settings.load().get("real_proof", True):
         return []
     texts = tracking.parse_requirements(projects.read_doc(slug, "REQUIREMENTS.md"))
@@ -358,21 +358,30 @@ def missing(slug: str, n: int) -> list[str]:
     return out
 
 
+def _record(slug: str, key: str, rec_id: str) -> dict | None:
+    return next((r for r in records(slug, key) if r["id"] == rec_id), None)
+
+
+def _write(slug: str, rec: dict) -> None:
+    safefile.write_json(projects.project_dir(slug) / rec["folder"] / "proof.json", rec)
+
+
 def amend(slug: str, key: str, rec_id: str, **changes) -> dict | None:
-    rec = next((r for r in records(slug, key) if r["id"] == rec_id), None)
+    rec = _record(slug, key, rec_id)
     if rec:
         rec.update(changes)
-        safefile.write_json(projects.project_dir(slug) / rec["folder"] / "proof.json", rec)
+        _write(slug, rec)
     return rec
 
 
 def council_overruled(slug: str, key: str, rec_id: str, good: bool, reason: str) -> bool:
     """V2-7: the chairman decided after the council's vote; that decision counts for the proof."""
-    rec = next((r for r in records(slug, key) if r["id"] == rec_id), None)
+    rec = _record(slug, key, rec_id)
     if not rec or not rec.get("council"):
         return False
-    amend(slug, key, rec_id, meets="yes" if good else "partly", council={**rec["council"], "decision": "good enough" if good else "not good enough",
-                                                                        "reason": _line(reason, 500)})
+    rec.update(meets="yes" if good else "partly", council={**rec["council"], "decision": "good enough" if good else "not good enough",
+                                                          "reason": _line(reason, 500)})
+    _write(slug, rec)
     return True
 
 
@@ -382,9 +391,9 @@ NOTE_MAX = 4000   # iteration 9: at 500 the owner's own words reached the team c
 def owner_verdict(slug: str, key: str, rec_id: str, verdict: str, note: str = "") -> dict:
     if verdict not in ("yes", "no"):
         raise ValueError("The answer must be yes or no.")
-    rec = next((r for r in records(slug, key) if r["id"] == rec_id), None)
+    rec = _record(slug, key, rec_id)
     if not rec:
         raise ValueError("This proof was not found.")
     rec["owner"] = {"verdict": verdict, "note": _line(note, NOTE_MAX), "time": time.time()}
-    safefile.write_json(projects.project_dir(slug) / rec["folder"] / "proof.json", rec)
+    _write(slug, rec)
     return rec

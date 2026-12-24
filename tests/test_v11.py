@@ -8,11 +8,11 @@ from pathlib import Path
 
 import http.client
 
-from app import brains, iterations, projects, settings, tooling, updates, usage
+from app import brains, broken_projects, iterations, projects, settings, tooling, updates, usage
 from app import engine as engine_mod
 from app.events import EventHub
 from app.server import App, serve
-from app.server_common import _scan_text, EXISTING_KICKOFF
+from app.server_common import scan_text, EXISTING_KICKOFF
 from fakeclaude import FakeClient
 
 
@@ -106,7 +106,7 @@ def test_scan_finds_docs_anywhere(isolated, tmp_path):
     s = projects.scan_folder(f)
     assert s["found"] == {"REQUIREMENTS.md": "docs/requirements.md", "STATUS.md": "Status.MD"}
     assert s["missing"] == ["ARCHITECTURE.md", "PLAN.md"] and s["files"] == 3
-    text = _scan_text(s)
+    text = scan_text(s)
     assert "docs/requirements.md" in text and "missing: ARCHITECTURE.md, PLAN.md" in text
     assert "REBUILD" in EXISTING_KICKOFF and "ask_choice" in EXISTING_KICKOFF and "already_done" in EXISTING_KICKOFF
 
@@ -206,13 +206,13 @@ def test_broken_project_listed_reloaded_removed(isolated, tmp_path):
     src = tmp_path / "my-app"; src.mkdir(); (src / "main.py").write_text("x")
     p = projects.create_from_folder(str(src))
     moved = tmp_path / "my-app-moved"; src.rename(moved)
-    b = projects.broken()
+    b = broken_projects.broken()
     assert b and b[0]["slug"] == p["slug"] and "not found" in b[0]["reason"]
-    q = projects.reload_broken(p["slug"], str(moved))            # point it at its new folder
-    assert q["slug"] == p["slug"] and projects.project_dir(q["slug"]) == moved.resolve() and not projects.broken()
+    q = broken_projects.reload_broken(p["slug"], str(moved))            # point it at its new folder
+    assert q["slug"] == p["slug"] and projects.project_dir(q["slug"]) == moved.resolve() and not broken_projects.broken()
     moved.rename(src)
-    projects.forget_broken(p["slug"])
-    assert not projects.broken() and not projects.list_projects() and (src / "main.py").exists()
+    broken_projects.forget_broken(p["slug"])
+    assert not broken_projects.broken() and not projects.list_projects() and (src / "main.py").exists()
 def test_broken_endpoints_and_state(isolated, tmp_path):
     app, httpd, call = _app()
     try:
@@ -456,6 +456,7 @@ def _fake_github(monkeypatch, tmp_path):
     subprocess.run(["git", "init", "--bare", "-b", "main", str(remote)], check=True, capture_output=True)
     monkeypatch.setattr(github, "check", lambda: {"login": "XaeriS", "name": "XaeriS", "id": 1, "scopes": ""})
     monkeypatch.setattr(github, "token", lambda: "ghp_" + "x" * 36)
+    monkeypatch.setattr(github, "address", lambda u: str(remote))   # F-26: the address is built for github.com
     return remote
 
 

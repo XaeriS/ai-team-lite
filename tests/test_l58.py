@@ -3,7 +3,7 @@ guide, no Browse button, no token counts. Rebuilt from the owner's PC: "VLC-Mult
 inside the projects folder, then its record renamed to the folder's own name by repair()."""
 import json
 
-from app import projects, settings
+from app import broken_projects, projects, settings
 import test_server
 
 srv = test_server.srv
@@ -25,7 +25,7 @@ def test_one_odd_folder_never_empties_the_list(isolated):
     _odd_folder()
     (settings.workspace() / "Notes and ideas").mkdir()                   # a plain folder: ignored as before
     assert [p["slug"] for p in projects.list_projects()] == [good]       # used to raise "Invalid project id"
-    assert projects.broken() == []
+    assert broken_projects.broken() == []
 
 
 def test_repair_brings_the_odd_folder_back(isolated):

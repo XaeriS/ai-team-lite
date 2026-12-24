@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .engine_const import SHELLS
+
 
 HIGH, MEDIUM, LOW = "high", "medium", "low"
 
@@ -45,7 +47,7 @@ def _rel(path: str, root: Path) -> str:
 def explain(tool: str, inp: dict, root: Path, inside_project) -> dict:
     """Return {"what": str, "risk": low|medium|high, "risk_reason": str}. Wording only: whether a card is shown is
     decided by Claude's engine and app/rules.py (V2-6); the card's risk then comes from the rule that asked."""
-    if tool in ("Bash", "PowerShell"):
+    if tool in SHELLS:
         said = str(inp.get("description") or "").strip()
         return {"what": (said.rstrip(".") + "." if said else "Runs the command shown below.") +
                 " Read the exact command below before you approve.", "risk": MEDIUM,

@@ -15,7 +15,8 @@ import os
 import tempfile
 from pathlib import Path
 
-SHELLS = ("Bash", "PowerShell")
+from .engine_const import SHELLS
+
 
 # command prefix -> (why it asks, risk). Each one asks before it runs, whatever the mode.
 ASK_COMMANDS: dict[str, tuple[str, str]] = {

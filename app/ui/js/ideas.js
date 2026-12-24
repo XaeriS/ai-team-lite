@@ -6,17 +6,16 @@ const ideaMsg = (text, bad) => { $('ideaMsg').textContent = text; $('ideaMsg').s
 const IDEA_REC = {'do-it': 'Do it', simpler: 'A simpler way', drop: 'Drop it'};
 const ideaAdvice = c => !c ? '' : typeof c === 'string' ? c
   : [IDEA_REC[c.recommendation] || c.recommendation || c.verdict, c.text || c.summary].filter(Boolean).join(': ');
+const targetOptions = withApp => [...(withApp ? [['ai-team-lite', 'AI Team Lite']] : []),
+  ...IDEAS.targets.map(t => [t.id, t.name]), ['new', 'New project']].map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('');
 function fillTargets() {
-  const opts = [['ai-team-lite', 'AI Team Lite'], ...IDEAS.targets.map(t => [t.id, t.name]), ['new', 'New project']];
-  const html = opts.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('');
+  const html = targetOptions(true);
   const keep = (id, first) => { const old = $(id).value; $(id).innerHTML = first + html; if ([...$(id).options].some(o => o.value === old)) $(id).value = old; };
   keep('ideaTarget', ''); keep('fltTarget', '<option value="">All projects</option>');
 }
 function relinkPicker(i) {   // REQ-31: its project was deleted; the owner picks where it goes now (never automatic)
-  const opts = [...IDEAS.targets.map(t => [t.id, t.name]), ['new', 'New project']]
-    .map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('');
   return `<label class="hint" for="relink-${esc(i.id)}">Link it to</label>
-    <select id="relink-${esc(i.id)}" data-relink>${opts}</select><button type="button" data-act="relink">Link</button>`;
+    <select id="relink-${esc(i.id)}" data-relink>${targetOptions(false)}</select><button type="button" data-act="relink">Link</button>`;
 }
 // council ee782c19: action -> its button, in display order; which ones a row shows comes from the server's table
 const IDEA_BTN = {
@@ -48,6 +47,7 @@ function ideaRow(i) {
     ${advice ? `<div class="hint" style="margin:3px 0"><b>Fred recommends:</b> ${esc(advice)}</div>` : ''}
     ${i.status === 'dropped' && i.reason ? `<div class="hint" style="color:var(--bad)">Reason: ${esc(i.reason)}</div>` : ''}
     ${i.status === 'acted' && i.outcome ? `<div class="hint idea-outcome"><b>Done:</b> ${esc(i.outcome)}.</div>` : ''}
+    ${i.status !== 'acted' && i.act_waiting ? `<div class="hint idea-waiting" role="status" style="color:var(--warn)"><b>Waiting:</b> sent to Fred in ${esc(i.act_waiting.project)}, it starts when he is free there. If you stopped that project or closed the app before it started, press Act on it again.</div>` : ''}
     ${IDEAS.manage && i.needs_plan && can.has('act') ?'<div class="hint idea-noplan">No approved plan yet: Fred will add it to the requirements instead of a change request.</div>' : ''}
     ${acts}</div>`;
 }
@@ -76,6 +76,7 @@ async function renderIdeas() {
     : 'Ideas the author is keeping, and the ones dropped (with the reason). Use "Send feedback" to suggest your own.';
   fillTargets(); showIdeas();
 }
+async function refreshIdeas() { await renderIdeas(); loadState(); }   // the list, then the sidebar counts
 async function openIdeasChat() { $('ideasPage').close(); await open('ideas'); }   // REQ-31: Fred's own Ideas chat
 async function reviewIdea(it, btn) {   // the only moment an idea reaches Fred (plan usage starts here)
   btn.disabled = true; ideaMsg('');
@@ -89,11 +90,11 @@ async function actOnIdea(it, btn) {   // a new project, or a change request on i
 }
 async function relinkIdea(it, target, btn) {
   btn.disabled = true; ideaMsg('');
-  try { await api('/api/features/relink', {id: it.id, target}); ideaMsg('Linked.'); await renderIdeas(); loadState(); }
+  try { await api('/api/features/relink', {id: it.id, target}); ideaMsg('Linked.'); await refreshIdeas(); }
   catch (e) { ideaMsg(e.message, true); btn.disabled = false; }
 }
 async function setIdeaStatus(id, status, reason) {
-  try { await api('/api/features/status', {id, status, reason}); await renderIdeas(); loadState(); }
+  try { await api('/api/features/status', {id, status, reason}); await refreshIdeas(); }
   catch (e) { ideaMsg(e.message, true); await renderIdeas(); }   // refused (e.g. acted on in another tab): show it as it is now
 }
 let DROP_ID = '';
@@ -105,7 +106,7 @@ $('dropOk').onclick = async () => {
   const reason = $('dropReason').value.trim();
   if (!reason) { $('dropMsg').textContent = 'A reason is needed: write in a few words why you drop this idea.'; $('dropReason').focus(); return; }
   $('dropOk').disabled = true;
-  try { await api('/api/features/status', {id: DROP_ID, status: 'dropped', reason}); $('dropDlg').close(); await renderIdeas(); loadState(); }
+  try { await api('/api/features/status', {id: DROP_ID, status: 'dropped', reason}); $('dropDlg').close(); await refreshIdeas(); }
   catch (e) { $('dropMsg').textContent = e.message; renderIdeas(); }
   $('dropOk').disabled = false;
 };
@@ -117,7 +118,7 @@ $('ideaAdd').onclick = async () => {
   try {
     await api('/api/features/add', {title, body: $('ideaBody').value, target: $('ideaTarget').value});
     $('ideaTitle').value = ''; $('ideaBody').value = ''; ideaMsg('Added.');
-    await renderIdeas(); loadState();
+    await refreshIdeas();
   } catch (e) { ideaMsg(e.message, true); }
   $('ideaAdd').disabled = false;
 };
@@ -127,7 +128,7 @@ $('ideasBtn').onclick = async () => { $('ideaMsg').textContent = ''; await rende
 $('ideasChat').onclick = openIdeasChat;
 $('featImport').onclick = async () => {
   $('featImport').disabled = true;
-  try { const r = await api('/api/features/import', {}); alertBox(r.added ? `${r.added} new idea(s) imported.` : 'No new feedback to import.', true); await renderIdeas(); loadState(); }
+  try { const r = await api('/api/features/import', {}); alertBox(r.added ? `${r.added} new idea(s) imported.` : 'No new feedback to import.', true); await refreshIdeas(); }
   catch (e) { alertBox(e.message); }
   $('featImport').disabled = false;
 };

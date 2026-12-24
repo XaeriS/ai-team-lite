@@ -69,12 +69,6 @@ class WinTaskbar:
             self._hwnd = self.find_hwnd() or 0
         return self._hwnd
 
-    def _need_hwnd(self) -> int:
-        h = self.hwnd()
-        if not h:
-            raise OSError("the AI Team Lite window does not exist yet")
-        return h
-
     def window_in_front(self) -> bool:
         h = self.hwnd()
         return bool(h) and _u32.GetForegroundWindow() == h and not _u32.IsIconic(h)

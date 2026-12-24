@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import Callable
 
 KINDS = ("engine", "tests")
 _lock = threading.Lock()
@@ -236,10 +237,12 @@ class Cache:
     def last(self) -> dict | None:
         return self.result
 
-    def loop(self, every: float = 60.0) -> None:
-        """Background: a fresh snapshot every `every` seconds (the first one after the first wait)."""
+    def loop(self, every: float = 60.0, done: Callable[[], bool] = lambda: False) -> None:
+        """Background: a fresh snapshot every `every` seconds (the first one after the first wait), until done()."""
         while True:
             time.sleep(every)
+            if done():
+                return   # F-24: a closed app's loop must not keep reading (nor call a test's fake snapshot)
             try:
                 self.get(0)
             except Exception:  # noqa: BLE001  (a failed reading must not stop the next one)

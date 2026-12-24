@@ -10,8 +10,8 @@ from pathlib import Path
 import re
 import threading
 
-from . import auth, brains, care, council, ideas, journal, packaging, projects, proof, safefile, secrets_store, tooling, usage, winhelpers
-from .server_common import ADOPTED_KICKOFF, EXISTING_KICKOFF, MAX_UPLOAD, NO_ROUTE, _ollama_get_and_add, _scan_text
+from . import auth, brains, broken_projects, care, council, ideas, journal, packaging, projects, proof, safefile, secrets_store, tooling, usage, winhelpers
+from .server_common import ADOPTED_KICKOFF, MAX_UPLOAD, NO_ROUTE, _ollama_get_and_add, folder_kickoff, scan_text
 
 
 APPROVAL_TIMEOUT = 600   # seconds the build-tools card waits; no answer counts as "no"
@@ -122,22 +122,19 @@ def post_work(self, app, path: str, body: dict):
         slug, action = m.groups()
         try:
             if action == "remove":
-                projects.forget_broken(slug)
+                broken_projects.forget_broken(slug)
                 app.hub.publish(slug, {"type": "project_list", "transient": True})
                 return self._json({"ok": True, "message": "Removed from AI Team Lite. Nothing on your disk was changed."})
-            p = projects.moved_to(slug, str(body.get("folder") or ""))
+            p = broken_projects.moved_to(slug, str(body.get("folder") or ""))
             if p:   # V2-10: the same project, only its folder moved: nothing to read again
                 app.engine.forget(slug)
                 care.look(slug)
                 app.hub.publish(slug, {"type": "notice", "text": f"This project now continues in {projects.project_dir(slug)}."})
                 return self._json({**p, "moved": True})
-            p = projects.reload_broken(slug, str(body.get("folder") or ""))
+            p = broken_projects.reload_broken(slug, str(body.get("folder") or ""))
         except ValueError as e:
             return self._error(400, str(e))
-        kickoff = (ADOPTED_KICKOFF if p.get("adopted") else EXISTING_KICKOFF).replace("{name}", p["name"]) \
-            .replace("{folder}", p.get("source") or str(projects.project_dir(p["slug"]))) \
-            .replace("{scan}", _scan_text(p.get("scan") or {})).replace("{diagram}", "")
-        app.engine.send_message(p["slug"], kickoff, hidden=True)
+        app.engine.send_message(p["slug"], folder_kickoff(p, diagram=False), hidden=True)
         return self._json(p)
     m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/(repair|backup|backup-mute)", path)   # V2-9, V2-10
     if m:
@@ -165,7 +162,7 @@ def post_work(self, app, path: str, body: dict):
         folder = projects.project_dir(slug)
         p = projects.update(slug, scan=projects.scan_folder(folder))
         kickoff = ADOPTED_KICKOFF.replace("{name}", p["name"]).replace("{folder}", str(folder)) \
-            .replace("{scan}", _scan_text(p["scan"]))
+            .replace("{scan}", scan_text(p["scan"]))
         app.engine.send_message(slug, kickoff, hidden=True)
         return self._json({"ok": True})
     m = re.fullmatch(r"/api/projects/([a-z0-9-]+)/(hide|unhide|delete)", path)

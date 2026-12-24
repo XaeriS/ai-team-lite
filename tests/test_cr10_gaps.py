@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from app import paths, policy, prompts, settings, testrun
+from app import engine_const, paths, policy, prompts, settings, testrun
 
 PROJECT = Path("C:/proj/demo")
 VENV_PY = str(PROJECT / ".venv" / "Scripts" / "python.exe")
@@ -194,7 +194,7 @@ def test_fred_brief_says_use_run_tests_not_shell():
 # ---- the shell guard for Bash and PowerShell alike -----------------------------------------------------------
 
 def test_shell_tools_are_bash_and_powershell():
-    assert {"Bash", "PowerShell"} <= set(policy.SHELL_TOOLS)
+    assert {"Bash", "PowerShell"} <= set(engine_const.SHELLS)
 
 
 @pytest.mark.parametrize("cmd", [

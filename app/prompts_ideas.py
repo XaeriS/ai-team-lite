@@ -55,6 +55,12 @@ def _clean(value) -> str:
     return s.replace("<<<", "< < <").replace(">>>", "> > >")
 
 
+def quoted_name(value) -> str:
+    """F-22: a project's name inside instructions (it may be an idea's title from a public GitHub issue): one line
+    that cannot close its quotes, fences or pass itself off as the app; the prompt quotes it and calls it data."""
+    return " ".join(_clean(value).replace('"', "'").split())
+
+
 def idea_block(item: dict, with_review: bool = True) -> str:
     """The idea as fenced data: where it came from outside the fence, its own words (and Fred's review) inside."""
     source = _SOURCE_WORDS.get(item.get("source"), "from the inbox")

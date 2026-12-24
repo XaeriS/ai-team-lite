@@ -28,7 +28,7 @@ def stale_docs(folder: Path, started: float | None) -> list[str]:
 
 
 # ---------------------------------------------------------------------------- L42: findings tracked to closure
-STATUSES = ("open", "fixed", "accepted")
+# a finding's status: open -> fixed or accepted
 SEVERITIES = ("high", "medium", "low")
 
 

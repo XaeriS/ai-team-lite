@@ -10,12 +10,17 @@ from pathlib import Path
 
 from . import freshtests, paths, policy, projectmap, projects, settings, testrun, upkeep, usage
 
-STATUSES = ("planned", "building", "done")
+# an iteration's status: planned -> building -> done
 AFTER = ("continue", "pause")  # when an iteration is finished: go on to the next one, or wait for the user's release
 
 
 def load(slug: str) -> list[dict]:
     return list((projects.load(slug) or {}).get("iterations") or [])
+
+
+def find(its: list[dict], n: int) -> dict | None:
+    """Iteration n of the list, or None."""
+    return next((x for x in its if x["n"] == n), None)
 
 
 def _save(slug: str, its: list[dict]) -> None:
@@ -107,7 +112,7 @@ def normalize_tasks(raw) -> list[dict]:
 
 def complete_task(slug: str, n: int, task: int | str, note: str = "") -> dict:
     its = load(slug)
-    it = next((x for x in its if x["n"] == n), None)
+    it = find(its, n)
     if not it or it.get("status") != "building":
         raise ValueError(f"Iteration {n} is not being built.")
     tasks = it.get("tasks") or []
@@ -126,12 +131,12 @@ def complete_task(slug: str, n: int, task: int | str, note: str = "") -> dict:
 def record_red(slug: str, n: int, test_command: str) -> dict:
     """Tests-first (item 25): run the new tests before the code exists; they must fail."""
     its = load(slug)
-    it = next((x for x in its if x["n"] == n), None)
+    it = find(its, n)
     if not it or it.get("status") != "building":
         raise ValueError(f"Iteration {n} is not being built (start it first).")
     folder = projects.project_dir(slug)
     cmd = test_command.strip()
-    if not policy.is_test_command(cmd) or policy._abs_paths_outside(cmd, [str(folder), *paths.python_homes()]):
+    if not policy.test_command_ok(cmd, folder):
         raise ValueError("test_command is missing or not allowed (it must only run the project's tests).")
     ok, output = run_tests(cmd, folder, label=f"iteration-{n}-tests-first")
     it["red"] = {"time": time.time(), "failed": not ok, "command": cmd, "output": output}
@@ -141,7 +146,7 @@ def record_red(slug: str, n: int, test_command: str) -> dict:
 
 def commit_checks(slug: str, n: int, light_cleanup: str = "") -> list[str]:
     """Problems that block the commit before the tests are even run (items 25, 27, 29)."""
-    it = next((x for x in load(slug) if x["n"] == n), None)
+    it = find(load(slug), n)
     if not it:
         return [f"There is no iteration {n}."]
     s = settings.load()
@@ -175,7 +180,7 @@ def approve(slug: str) -> dict | None:
 
 def release(slug: str, n: int) -> dict:
     p = projects.load(slug) or {}
-    it = next((x for x in load(slug) if x["n"] == n), None)
+    it = find(load(slug), n)
     if not it or it["status"] != "planned":
         raise ValueError(f"Iteration {n} is not waiting to start.")
     if not p.get("plan_approved"):
@@ -191,7 +196,7 @@ def gate_open(slug: str, n: int) -> bool:
         return True
     if n in (p.get("released") or []):
         return True
-    prev = next((x for x in load(slug) if x["n"] == n - 1), None)
+    prev = find(load(slug), n - 1)
     return prev is not None and prev.get("status") == "done" and prev.get("after", "continue") == "continue"
 
 
@@ -234,7 +239,7 @@ def start(slug: str, n: int, tasks=None) -> dict:
     if not p.get("plan_approved"):
         raise ValueError("The plan has not been approved by the user. Do not build anything yet.")
     its = load(slug)
-    it = next((x for x in its if x["n"] == n), None)
+    it = find(its, n)
     if not it:
         raise ValueError(f"There is no iteration {n} in the approved plan.")
     if it["status"] == "done":
@@ -278,14 +283,14 @@ def commit(slug: str, n: int, summary: str, test_command: str, light_cleanup: st
     """Run the tests; only if they pass, commit everything to Git and mark the iteration done.
     Returns {"ok", "output", "commit"}."""
     its = load(slug)
-    it = next((x for x in its if x["n"] == n), None)
+    it = find(its, n)
     if not it or it["status"] != "building":
         raise ValueError(f"Iteration {n} is not being built (start it with start_iteration first).")
     folder = projects.project_dir(slug)
     cmd = test_command.strip()
     if not (projects.load(slug) or {}).get("plan_approved"):
         raise ValueError("The plan is not approved yet: nothing is run or committed before that.")
-    if not policy.is_test_command(cmd) or policy._abs_paths_outside(cmd, [str(folder), *paths.python_homes()]):
+    if not policy.test_command_ok(cmd, folder):
         raise ValueError("test_command is missing or not allowed (it must only run the project's tests).")
     ok, output = run_tests(cmd, folder, testrun.full_timeout(), f"iteration-{n}-before-commit")
     it["last_test"] = {"ok": ok, "time": time.time()}

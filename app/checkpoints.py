@@ -34,7 +34,7 @@ def _group(path: str) -> str:
 
 def _iteration(slug: str, n: int) -> tuple[list[dict], dict]:
     its = iterations.load(slug)
-    it = next((x for x in its if x["n"] == n), None)
+    it = iterations.find(its, n)
     if not it or it.get("status") != "done" or not it.get("commit"):
         raise CheckpointError(f"Iteration {n} is not finished yet, so there is nothing to show or go back to.")
     return its, it

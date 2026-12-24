@@ -19,7 +19,7 @@ class PipelineMixin:
     def _start_next(self) -> None:
         """Start waiting turns, highest priority first, while slots are free."""
         with self._send_lock:
-            limit = max(1, int(settings.load().get("max_parallel") or 2))
+            limit = self._max_parallel()
             self.waiting.sort(key=lambda w: (self._priority(w["slug"]), w["ts"]))
             starts = []
             for w in list(self.waiting):

@@ -1,0 +1,29 @@
+flowchart TD
+subgraph Window["Window"]
+U["Project chat screens"]
+IP["Ideas page"]
+end
+subgraph App["App server"]
+S["Web server and routes"]
+RP["Project and Ideas routes"]
+E["Agent engine"]
+PS["Project sessions"]
+IS["Ideas chat session"]
+end
+subgraph Stored["Stored on this PC"]
+IF["Ideas inbox file: feature-requests.json"]
+PR["Project folders"]
+end
+U -->|"talks to"| S
+S --> RP
+S --> E
+E --> PS
+PS -->|"after each iteration, Fred suggests ideas"| RP
+RP -->|"to-inbox: keep an idea"| FE["Ideas keeper: features.py, one lock"]
+IP -->|"add, edit, review, act, relink"| RP
+RP -->|"only writer"| FE
+FE -->|"saves safely"| IF
+RP -->|"review"| IS
+IS -->|"only two tools: record review, ask a choice"| FE
+RP -->|"Act on it: fenced message"| PS
+PS -->|"new or existing project"| PR

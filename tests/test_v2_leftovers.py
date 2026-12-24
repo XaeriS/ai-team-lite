@@ -9,9 +9,16 @@ from app import paths, winhelpers  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not paths.IS_WINDOWS, reason="Windows job objects")
 
-# an "engine" that starts a long run and tells its pid
-ENGINE = ("import subprocess,sys,time;p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(60)']);"
-          "print(p.pid,flush=True);time.sleep(60)")
+# an "engine" that starts a long run and tells its pid. F-31: like Claude's engine, it starts nothing before the app's
+# first message on stdin; started at once, its run could begin before the app put the engine in its job and escape it
+ENGINE = ("import subprocess,sys,time;sys.stdin.readline();"
+          "p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(60)']);print(p.pid,flush=True);time.sleep(60)")
+
+
+async def told(proc) -> bytes:
+    """Send the engine its first message (the app does this only once open_process has returned), read its answer."""
+    await proc.stdin.send(b"go\n")
+    return await proc.stdout.receive()
 
 
 def alive(pid):
@@ -38,7 +45,7 @@ def test_what_an_engine_started_ends_with_it():
     async def run():
         async def engine():
             proc = await anyio.open_process([sys.executable, "-c", ENGINE])
-            return proc, int((await proc.stdout.receive()).split()[0])
+            return proc, int((await told(proc)).split()[0])
         (a, child_a), (b, child_b) = await engine(), await engine()
         assert alive(child_a) and alive(child_b)
         a.kill()
@@ -60,7 +67,7 @@ def test_an_engine_with_a_running_program_is_told_apart_from_an_idle_one(tmp_pat
         idle = await anyio.open_process([sys._base_executable, "-c", "print(1,flush=True);import time;time.sleep(60)"], cwd=tmp_path / "a")
         busy = await anyio.open_process([sys._base_executable, "-c", ENGINE], cwd=tmp_path / "b")
         await idle.stdout.receive()
-        await busy.stdout.receive()
+        await told(busy)
         assert not winhelpers.engine_runs_programs(tmp_path / "a") and winhelpers.engine_runs_programs(tmp_path / "b")
         winhelpers.end_leftovers(everything=True)
         await idle.wait()

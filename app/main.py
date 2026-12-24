@@ -275,6 +275,7 @@ def main(argv: list[str] | None = None) -> int:
         from app import projects
         try:
             projects.migrate_state()  # keep the approvals of projects from before the app-side state
+            projects.migrate_guarded()  # F-26/F-27: GitHub addresses, stable ids and the AI Team Lite mark, once
         except Exception:  # noqa: BLE001
             logging.exception("state migration failed")
         fixed = projects.repair()  # heal projects damaged by the 0.11.0 "reopen a folder" bug (item 65)

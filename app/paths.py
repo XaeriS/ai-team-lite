@@ -28,6 +28,13 @@ def data_dir() -> Path:
     return base
 
 
+def state_dir() -> Path:
+    """The app's own record of each project (M-1, F-25): approvals, GitHub addresses, open approval cards."""
+    d = data_dir() / "project-state"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
 def default_workspace() -> Path:
     docs = Path.home() / "Documents"
     return (docs if docs.exists() else Path.home()) / f"{APP_NAME} Projects"

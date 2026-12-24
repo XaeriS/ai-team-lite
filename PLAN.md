@@ -155,11 +155,15 @@ Converting the existing statuses could mislabel old requests: a backup is saved 
 |  | [x] Stable project id kept in .aiteam/, resolved to the project name for display | app/projects.py, app/features.py | |
 |  | [x] Routes: add with target, set status (Not now / Drop with reason), list with resolved target names | app/routes_projects.py | |
 |  | [x] Page renamed Ideas: For picker, filters (target, status, Mine/Feedback), Not now, Drop with confirmation | app/ui/index.html, app/ui/js/screens.js, app/ui/js/core.js | |
-| 50 | **Ideas review and Act on it (CR-14)** - Review in a separate Ideas chat with record_idea_review; Act on it creates a project with a pre-filled Problem card or a change request card; re-link for deleted projects; REQ-30 skips dropped ideas. | REQ-31, REQ-30 | building |
-|  | [ ] record_idea_review: Fred saves his challenge on an idea (rejects unknown ids and values), through the one-writer functions | app/features.py, app/tools_planning.py, app/tools.py | |
-|  | [ ] Separate 'Ideas' chat: the Review button opens it with Fred on one idea; no plan usage before Review | app/projects.py, app/routes_projects.py, app/prompts.py, app/ui/js/ideas.js, app/ui/index.html | |
-|  | [ ] Act on it: new project with the Problem card pre-filled, or a change request card in the linked project (AI Team Lite included); outcome_ref saved | app/features.py, app/routes_projects.py, app/ui/js/ideas.js | |
-|  | [ ] Deleted project: 'project not found' with a re-link picker or make it a new app, never a silent fallback | app/features.py, app/routes_projects.py, app/ui/js/ideas.js | |
-|  | [ ] REQ-30 link: dropped inbox ideas are never proposed again; a REQ-30 idea can be sent to the inbox | app/ideas.py, app/tools_planning.py, app/ui/js/ideas.js | |
-|  | [ ] Docs: STATUS, CHANGELOG, README | STATUS.md, CHANGELOG.md, README.md | |
-| 51 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
+| 50 | **Ideas review and Act on it (CR-14)** - Review in a separate Ideas chat with record_idea_review; Act on it creates a project with a pre-filled Problem card or a change request card; re-link for deleted projects; REQ-30 skips dropped ideas. | REQ-31, REQ-30 | done (4e92e23) |
+|  | [x] record_idea_review: Fred saves his challenge on an idea (rejects unknown ids and values), through the one-writer functions | app/features.py, app/tools_planning.py, app/tools.py | |
+|  | [x] Separate 'Ideas' chat: the Review button opens it with Fred on one idea; no plan usage before Review | app/projects.py, app/routes_projects.py, app/prompts.py, app/ui/js/ideas.js, app/ui/index.html | |
+|  | [x] Act on it: new project with the Problem card pre-filled, or a change request card in the linked project (AI Team Lite included); outcome_ref saved | app/features.py, app/routes_projects.py, app/ui/js/ideas.js | |
+|  | [x] Deleted project: 'project not found' with a re-link picker or make it a new app, never a silent fallback | app/features.py, app/routes_projects.py, app/ui/js/ideas.js | |
+|  | [x] REQ-30 link: dropped inbox ideas are never proposed again; a REQ-30 idea can be sent to the inbox | app/ideas.py, app/tools_planning.py, app/ui/js/ideas.js | |
+|  | [x] Docs: STATUS, CHANGELOG, README | STATUS.md, CHANGELOG.md, README.md | |
+| 51 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | building |
+|  | [ ] F-25/F-26/F-27 (S-1..S-3): approval keys, github_clone/github_repo, stable_id and the AI Team Lite mark kept in the protected app-data state, never read from th | app/engine.py, app/session_approvals.py, app/care.py, app/github.py, app/projects.py, app/features.py, app/state.py | |
+|  | [ ] F-19..F-23: Act on it only counts as done once the message really started (else a visible 'waiting' note and retry), correct send error text, roll-back keeps th | app/routes_projects.py, app/features.py, app/projects.py, app/engine.py | |
+|  | [ ] F-28..F-30 and F-24: Review sent as a hidden message (or refused while a question is open), Telegram code must be the whole message with a limit on wrong tries, | app/routes_projects.py, app/telegram.py, app/testrun.py, tests/test_procmem_route.py | |
+|  | [ ] Whole-codebase clean-up: dead code, duplication, unclear names, long functions (iterations 48-50 included), no behaviour change | app/, tests/ | |
