@@ -4,6 +4,7 @@ name: Release
 # tag the version (v<VERSION>) and create the GitHub release with the installer and the notes from CHANGELOG.md.
 # Nothing happens if that version is already released.
 # (Re-run for 1.6.3 after the first run stopped on two tests that only work on Windows.)
+# (Re-run for 2.0.1 after the first run stopped on five tests that only work on Windows.)
 
 on:
   push:
