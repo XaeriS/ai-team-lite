@@ -142,6 +142,8 @@ def rule_matches(rule: str, name: str, inp: dict, cwd) -> bool:
     if not spec.endswith("**") or not spec.startswith(("./", "//")):
         return False
     folder = spec[2:-2].rstrip("/")   # "./**" -> "", "//C:/x/**" -> "C:/x"
+    if spec.startswith("//") and not re.match(r"[A-Za-z]:", folder):
+        folder = "/" + folder   # "//tmp/x/**" is the absolute path /tmp/x (no drive letter on Linux)
     base = (Path(cwd) / folder) if spec.startswith("./") else Path(folder)
     try:
         Path(path if Path(path).is_absolute() else Path(cwd) / path).resolve().relative_to(base.resolve())

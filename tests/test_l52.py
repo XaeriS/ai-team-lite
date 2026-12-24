@@ -161,6 +161,7 @@ def test_build_path_puts_pythons_dlls_first_and_drops_git_mingw(monkeypatch, tmp
     assert parts == [str(dlls), keep]
 
 
+@pytest.mark.skipif(not paths.IS_WINDOWS, reason="Windows folders (C:\\Windows) only exist on Windows")
 def test_trial_start_sees_only_windows_folders(monkeypatch):
     monkeypatch.setenv("SystemRoot", r"C:\Windows")
     monkeypatch.setenv("PATH", r"C:\Python313;C:\Git\cmd;C:\WinLibs\mingw64\bin")

@@ -57,7 +57,9 @@ def test_a_lost_python_is_found_and_repaired_without_installing_again(project, m
     assert envs.check(project) is None and starts(project)
     cfg = project / ".venv" / "pyvenv.cfg"
     cfg.write_text(cfg.read_text().replace(envs._config(project / ".venv")["home"], str(project / "gone")))
-    assert envs.check(project)["kind"] == "broken" and not starts(project)
+    assert envs.check(project)["kind"] == "broken"
+    if paths.IS_WINDOWS:   # a Windows venv python.exe reads "home" from pyvenv.cfg; on Linux bin/python is a symlink to the real Python
+        assert not starts(project)
     monkeypatch.setattr(envs, "_install", lambda *a: pytest.fail("nothing to install"))
     assert "packages were kept" in envs.repair(project)
     assert envs.check(project) is None and starts(project)

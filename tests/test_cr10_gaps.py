@@ -72,6 +72,7 @@ def test_sweep_is_given_the_project_folder(plain, sweeps, tmp_path):
     assert sweeps == [tmp_path]
 
 
+@pytest.mark.skipif(not paths.IS_WINDOWS, reason="the process-tree stop and the tasklist check are Windows-only")
 def test_timed_out_run_leaves_no_child_process(plain, tmp_path):
     """The real thing: a test command that starts a grandchild and then hangs must not leave the grandchild."""
     pidfile = tmp_path / "child.pid"

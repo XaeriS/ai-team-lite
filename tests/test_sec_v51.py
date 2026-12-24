@@ -279,7 +279,8 @@ def test_test_file_name_with_shell_signs_runs_nothing_else(isolated, tmp_path):
     (tmp_path / "tests" / "test_x&mkdir,pwned&rem.py").write_text("def test_ok():\n    pass\n", encoding="utf-8")
     (tmp_path / "tests" / "test_%PATH%.py").write_text("def test_ok():\n    pass\n", encoding="utf-8")
     cmd, note = testrun.affected(tmp_path, f'"{sys.executable}" -m pytest -q -p no:cacheprovider --import-mode=importlib')
-    assert cmd.startswith(f'"{sys.executable}"'), "the program itself is never dropped"
+    # Windows keeps the program in double quotes (cmd.exe); on Linux the command is split like a POSIX shell would
+    assert cmd.startswith(f'"{sys.executable}"' if paths.IS_WINDOWS else sys.executable), "the program itself is never dropped"
     assert ("%" not in cmd) == paths.IS_WINDOWS
     r = subprocess.run(cmd, shell=True, cwd=tmp_path, capture_output=True, text=True, timeout=120)
     assert not (tmp_path / "pwned").exists(), "nothing but the tests ran"
