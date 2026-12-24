@@ -1,6 +1,6 @@
 # What the automated tests need (the full app list is in requirements.txt; voice, tray and window packages are not
 # needed to run the tests).
-claude-agent-sdk==0.2.165
+claude-agent-sdk==0.2.200
 keyring==25.7.0
 pillow==13.0.0
 numpy==2.5.5
