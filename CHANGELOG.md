@@ -2,7 +2,13 @@
 
 Each version is on the [Releases page](https://github.com/XaeriS/ai-team-lite/releases) with its installer.
 
-## Unreleased
+## 2.0.1 (2026-12-23)
+- **Safer approvals and Backup.** Open approval cards, the GitHub address used by Backup and Publish, and each project's
+  id are kept in the app's own data folder, so a project cannot change them. Backup and Publish only send your GitHub
+  key to github.com.
+- **Phone linking.** The link code must be the whole message, and linking stops after 5 wrong codes.
+- **Act on it waits for Fred.** An idea counts as acted only once Fred really starts on it; until then it shows a
+  waiting note and you can send it again. Review waits while Fred has a question open in the Ideas chat.
 - **Ideas review and Act on it.** The "Requested features" page is now "Ideas": each idea is for AI Team Lite, one of
   your projects or a new app. **Review** sends one idea to Fred in his own Ideas chat: he checks it (does something you
   have already do it? who maintains it? is there a simpler way?) and recommends do it, a simpler way or drop it. He

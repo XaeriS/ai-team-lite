@@ -162,8 +162,8 @@ Converting the existing statuses could mislabel old requests: a backup is saved 
 |  | [x] Deleted project: 'project not found' with a re-link picker or make it a new app, never a silent fallback | app/features.py, app/routes_projects.py, app/ui/js/ideas.js | |
 |  | [x] REQ-30 link: dropped inbox ideas are never proposed again; a REQ-30 idea can be sent to the inbox | app/ideas.py, app/tools_planning.py, app/ui/js/ideas.js | |
 |  | [x] Docs: STATUS, CHANGELOG, README | STATUS.md, CHANGELOG.md, README.md | |
-| 51 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | building |
-|  | [ ] F-25/F-26/F-27 (S-1..S-3): approval keys, github_clone/github_repo, stable_id and the AI Team Lite mark kept in the protected app-data state, never read from th | app/engine.py, app/session_approvals.py, app/care.py, app/github.py, app/projects.py, app/features.py, app/state.py | |
-|  | [ ] F-19..F-23: Act on it only counts as done once the message really started (else a visible 'waiting' note and retry), correct send error text, roll-back keeps th | app/routes_projects.py, app/features.py, app/projects.py, app/engine.py | |
-|  | [ ] F-28..F-30 and F-24: Review sent as a hidden message (or refused while a question is open), Telegram code must be the whole message with a limit on wrong tries, | app/routes_projects.py, app/telegram.py, app/testrun.py, tests/test_procmem_route.py | |
-|  | [ ] Whole-codebase clean-up: dead code, duplication, unclear names, long functions (iterations 48-50 included), no behaviour change | app/, tests/ | |
+| 51 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | done (901fdf9) |
+|  | [x] F-25/F-26/F-27 (S-1..S-3): approval keys, github_clone/github_repo, stable_id and the AI Team Lite mark kept in the protected app-data state, never read from th | app/engine.py, app/session_approvals.py, app/care.py, app/github.py, app/projects.py, app/features.py, app/state.py | |
+|  | [x] F-19..F-23: Act on it only counts as done once the message really started (else a visible 'waiting' note and retry), correct send error text, roll-back keeps th | app/routes_projects.py, app/features.py, app/projects.py, app/engine.py | |
+|  | [x] F-28..F-30 and F-24: Review sent as a hidden message (or refused while a question is open), Telegram code must be the whole message with a limit on wrong tries, | app/routes_projects.py, app/telegram.py, app/testrun.py, tests/test_procmem_route.py | |
+|  | [x] Whole-codebase clean-up: dead code, duplication, unclear names, long functions (iterations 48-50 included), no behaviour change | app/, tests/ | |

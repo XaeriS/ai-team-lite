@@ -76,6 +76,6 @@ def test_build_script_takes_the_identity_from_the_app():
 
 def test_version_is_2_0_in_every_place():
     from app import __version__
-    assert __version__ == "2.0.0"
-    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "2.0.0"
+    assert __version__ == "2.0.1"
+    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "2.0.1"
     assert re.search(r"^## 2\.0\.0", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
