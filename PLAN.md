@@ -1,25 +1,25 @@
 ## Goal
-Turn the "Requested features" page into an **Ideas** inbox. Each idea is for AI Team Lite, one of your projects, or a new project. You add ideas at once with no plan usage. Later you review each one with Fred, then act on it, keep it for later, or drop it (REQ-31, CR-14, architecture section "Ideas inbox").
+Fred proposes improvement ideas only once, after the last iteration of the plan, not after every iteration (CR-15, REQ-30).
 
 ## What will be built
-- **Iteration 50: the Ideas list.** Your existing list gets a backup copy, then its old statuses are converted (new -> inbox, approved/planned/built -> acted, rejected -> dropped). The add box gets a "For:" picker. Empty and duplicate ideas are refused. Each project gets a fixed ID, so renaming a project doesn't break its ideas. Only the app writes the file, so two saves can't overwrite each other. The page is renamed "Ideas", with filters by target, status and Mine / Feedback. Not now, and Drop with a confirmation and your reason.
-- **Iteration 51: review and act.** A Review button opens a separate "Ideas" chat where Fred challenges one idea and saves his recommendation on it. "Act on it" either starts a new project with its Problem card pre-filled, or opens a change request card in the chosen project. A deleted project asks you to re-link. Ideas you dropped are never proposed again after an iteration (REQ-30).
-- **Then: Clean-up before the version.** This replaces the paused iteration 49: one clean-up over everything, including iteration 48, followed by the leftover sweep and the quality check.
+- **Iteration 52: Ideas at the end of the plan.** When an iteration is committed and more iterations are still to build, the app no longer asks Fred for ideas, and no web search runs. After the last iteration (normally "Clean-up before the version"), it asks for them as today, at most 3. If Clean-up is turned off, the ideas come after the last planned iteration. If the plan is extended later, they come after the new last iteration. Dropped ideas are still never proposed again, and "Send to Ideas" and parked ideas work as before.
+- **Then: Clean-up before the version**, added by the app. It covers only the few files this change touches.
 
 ## How it is tested
-Tests are written first from the REQ-31 checks. Then real runs:
-- Your real feature-requests.json is converted on a copy, and I show you the before and after.
-- An idea is added for each kind of target, and a duplicate and an empty idea are refused.
-- The window and Fred's tool save at the same moment, and nothing is lost.
-- A project is renamed and then deleted, to check the link.
-- A real review of one idea, with a screenshot of the Ideas page and its recommendation.
-- "Act on it" creates a real project whose Problem card is filled in.
+Tests are written first, from REQ-30:
+- committing a middle iteration gives no request for ideas;
+- committing the last iteration does give one;
+- with Clean-up turned off, the last planned iteration does;
+- after the plan is extended, only the new last iteration does.
 
-## What you will try at the end
-Add three ideas (one for AI Team Lite, one for a project, one new app), review one with Fred, act on it, drop another.
+Real proof: a small test project with two iterations is committed one at a time, and the message after each commit is shown (no ideas after the first, ideas after the second).
 
-## Risks
-Converting the existing statuses could mislabel old requests: a backup is saved first, and the conversion is checked on a copy. Plan usage is high (87% of the week): each iteration is about one developer and one tester pass. I'll ask before each large step whether to go now or wait for the reset.
+## What you will try
+Build any project: you see no idea card in the middle of the plan, and one after the Clean-up.
+
+## Risks and assumptions
+- Assumption: "last iteration" means the last one in the approved plan at the time of the commit.
+- Small change in one place (the message after commit_iteration); nothing else moves.
 
 ## Iterations
 | # | Iteration | Requirements | Status |
@@ -167,3 +167,5 @@ Converting the existing statuses could mislabel old requests: a backup is saved 
 |  | [x] F-19..F-23: Act on it only counts as done once the message really started (else a visible 'waiting' note and retry), correct send error text, roll-back keeps th | app/routes_projects.py, app/features.py, app/projects.py, app/engine.py | |
 |  | [x] F-28..F-30 and F-24: Review sent as a hidden message (or refused while a question is open), Telegram code must be the whole message with a limit on wrong tries, | app/routes_projects.py, app/telegram.py, app/testrun.py, tests/test_procmem_route.py | |
 |  | [x] Whole-codebase clean-up: dead code, duplication, unclear names, long functions (iterations 48-50 included), no behaviour change | app/, tests/ | |
+| 52 | **Ideas at the end of the plan (CR-15)** - Improvement ideas are proposed only after the last iteration of the plan (normally Clean-up), not after every iteration. | REQ-30 | planned |
+| 53 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |
