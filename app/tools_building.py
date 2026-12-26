@@ -18,12 +18,16 @@ if TYPE_CHECKING:
 from .tools_common import add_test_result, diagram_hint, interrupted, text
 
 
-def _ideas_step(it: dict) -> str:
-    """REQ-30: after a freshly committed iteration Fred prepares improvement ideas (not when plan usage is high)."""
+def _ideas_step(it: dict, its: list[dict]) -> str:
+    """REQ-30 (CR-15): once the LAST iteration still to build is committed, Fred prepares improvement ideas
+    (not when plan usage is high). `its` is the plan after the commit, `it` included."""
     if it.get("existing") or it.get("already_done"):
         return ""
+    if any(x.get("status") != "done" for x in its if x.get("n") != it.get("n")):
+        return ""
     if usage.warning_note():
-        return " Improvement ideas wait for the next iteration (plan usage is high): say so in one line."
+        return (" Improvement ideas are skipped for now (plan usage is high): say so in one line; the user can ask "
+                "for them later.")
     return (" Now prepare improvement ideas: ask the scout for a short web search of what similar tools offer (a few "
             "searches at most), add what the project documents suggest, then call propose_ideas with at most 3 ideas not "
             "already in the requirements, plan or decision log.")
@@ -197,7 +201,7 @@ def make(session: "Session") -> dict:
             tests += (f" You wrote {share:.0%} of this iteration yourself (target: under {LEAD_LIMIT:.0%}): next time, brief the "
                       "workers shorter, do not repeat their reports, and let them write the files.")
         return text(f"Tests passed. Iteration {n} committed to Git ({result['commit']}). {follow}{tests}"
-                    + diagram_hint("iteration") + _ideas_step(it))
+                    + diagram_hint("iteration") + _ideas_step(it, its))
 
     @tool("take_screenshot", "Take a screenshot that is shown to the user in the chat. kind='web': target is a URL "
           "(server must already be running). kind='window': target is a command that starts the app; it is "

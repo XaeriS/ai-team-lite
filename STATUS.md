@@ -21,6 +21,10 @@ Iteration 50 (CR-14, REQ-31/REQ-30, not yet released): Review sends one inbox id
 
 Iteration 51 (clean-up before the version, not yet released): security fixes from the review. Open approval cards, the GitHub address used by Backup and Publish, and the project ids and AI Team Lite mark now live in the app data folder, not in files a project can edit (F-25 to F-27). Backup and Publish only send the GitHub token to github.com. Act on it only counts as done once Fred really starts the message; until then the idea shows a waiting note and can be sent again (F-19). Error messages and roll-back fixed (F-20 to F-23). Review waits while a question is open in the Ideas chat (F-28). The phone link code must be the whole message, and linking stops after 5 wrong codes (F-29). Test file names with shell signs are quoted (F-30). Three tests that sometimes failed under load now always pass (F-24, F-31, card timing). Whole-codebase clean-up from reports/CLEANUP.md, no behaviour change: new modules features_act, routes_ideas, broken_projects and telegram_cards; dead code and duplication removed.
 
+Released as 2.0.1 on 2026-12-24 (GitHub release v2.0.1 with AI-Team-Lite-Setup-2.0.1.exe). Left for a later version: the Pillow security update.
+
+Iteration 52 (CR-15, REQ-30, not yet released): Fred proposes improvement ideas only after the last iteration of the plan (normally Clean-up; the last planned one when Clean-up is off; the new last one when the plan is extended), no longer after every iteration. Tests: tests/test_cr15_ideas_end.py.
+
 ## Technologies
 Python (about 12,000 lines in app/), Claude Agent SDK 0.2.165, pywebview (Edge WebView2) window, local Python
 server with a token and server-sent events, plain HTML/CSS/JS screens, keyring, faster-whisper (voice),

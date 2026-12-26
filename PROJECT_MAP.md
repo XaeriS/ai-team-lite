@@ -3,7 +3,7 @@
 > Maintained automatically by AI Team Lite after each iteration. Read this first to find the right file;
 > open only the files you need.
 
-**Tests:** 89 file(s) in `reports`, `tests`
+**Tests:** 90 file(s) in `reports`, `tests`
 
 | File | What it is for |
 |------|----------------|
@@ -198,6 +198,7 @@
 | `tests/test_cr10_jobs.py` | CR-10: no test process (pytest, its workers, grandchildren) is left running after a test run times out or ends, |
 | `tests/test_cr10_limit.py` | CR-10: the full-suite time limit is a setting (default 20 minutes), short runs keep 300 s, the timeout message |
 | `tests/test_cr10_sweep.py` | CR-10 part 2: leftover pytest workers are swept at app start and after every test run. Written BEFORE the code. |
+| `tests/test_cr15_ideas_end.py` | REQ-30 (CR-15): improvement ideas are proposed only when the LAST iteration of the plan is finished. |
 | `tests/test_ideas_inbox.py` | ------------------------------------------------------------------ file format and migration |
 | `tests/test_ideas_review.py` | ------------------------------------------------------------------ record_idea_review |
 | `tests/test_installer_button.py` | ---------------------------------------------------------------- the state rules |
@@ -306,6 +307,5 @@
 | `tests/ui_v112.py` | Browser test of 0.11.2: real plan figures from Claude (69), Launch for an existing folder with a start-file |
 | `tests/ui_v11_usage.py` | Browser test of usage in Lite: refresh button + 2-minute auto refresh, one plain sentence. |
 | `tests/ui_v140.py` | Browser test of AI Team Lite 1.4.0 (L39): the window stays usable on half and on a quarter of the screen: no |
-| `tests/ui_v162.py` | L60 |
 
-… 9 more files not listed.
+… 10 more files not listed.

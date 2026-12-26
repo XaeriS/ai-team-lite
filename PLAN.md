@@ -167,5 +167,8 @@ Build any project: you see no idea card in the middle of the plan, and one after
 |  | [x] F-19..F-23: Act on it only counts as done once the message really started (else a visible 'waiting' note and retry), correct send error text, roll-back keeps th | app/routes_projects.py, app/features.py, app/projects.py, app/engine.py | |
 |  | [x] F-28..F-30 and F-24: Review sent as a hidden message (or refused while a question is open), Telegram code must be the whole message with a limit on wrong tries, | app/routes_projects.py, app/telegram.py, app/testrun.py, tests/test_procmem_route.py | |
 |  | [x] Whole-codebase clean-up: dead code, duplication, unclear names, long functions (iterations 48-50 included), no behaviour change | app/, tests/ | |
-| 52 | **Ideas at the end of the plan (CR-15)** - Improvement ideas are proposed only after the last iteration of the plan (normally Clean-up), not after every iteration. | REQ-30 | planned |
+| 52 | **Ideas at the end of the plan (CR-15)** - Improvement ideas are proposed only after the last iteration of the plan (normally Clean-up), not after every iteration. | REQ-30 | building |
+|  | [ ] Ideas step only after the last iteration of the plan (Clean-up, or the last planned one when Clean-up is off; the new last one after an extension) | app/tools_building.py | |
+|  | [ ] Fred's instructions say ideas come once, after the last iteration | app/prompts.py | |
+|  | [ ] Docs: STATUS, CHANGELOG | STATUS.md, CHANGELOG.md | |
 | 53 | **Clean-up before the version** - remove dead code and duplication, refactor where needed, re-run every test | - | planned |

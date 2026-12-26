@@ -213,9 +213,11 @@ def test_req30_answer_route_rejects_a_bad_decision(isolated):
 
 # ---- the trigger: commit_iteration ------------------------------------------------------------
 ARGS = {"n": 1, "summary": "s", "test_command": "x", "light_cleanup": "done"}
+LAST_ARGS = dict(ARGS, n=2)
 
 
-def _commit_setup(name, monkeypatch, already_done=False):
+def _commit_setup(name, monkeypatch, already_done=False, last=False):
+    """last=True: iteration 1 is already done, so committing iteration 2 (LAST_ARGS) finishes the plan (CR-15)."""
     hub, eng = _engine()
     p = projects.create(name)
     s = eng.session(p["slug"])
@@ -229,10 +231,14 @@ def _commit_setup(name, monkeypatch, already_done=False):
     iterations.approve(p["slug"])
     tools.add_test_result(folder, {"name": "a", "requirement": "REQ-1", "status": "passed"})
     monkeypatch.setattr(iterations, "commit_checks", lambda *a: [])
+    if last:
+        its = iterations.load(p["slug"])
+        its[0].update(status="done", commit="abc000")
+        iterations._save(p["slug"], its)
 
     def fake_commit(sl, n, summary, cmd, lc):
         its = iterations.load(sl)
-        its[0].update(status="done", commit="abc123")
+        next(x for x in its if x["n"] == n).update(status="done", commit="abc123")
         iterations._save(sl, its)
         return {"ok": True, "commit": "abc123", "output": ""}
     monkeypatch.setattr(iterations, "commit", fake_commit)
@@ -241,9 +247,9 @@ def _commit_setup(name, monkeypatch, already_done=False):
 
 def test_req30_commit_tells_fred_to_prepare_ideas(isolated, monkeypatch):
     monkeypatch.setattr(usage, "warning_note", lambda: "")
-    eng, s = _commit_setup("Trigger", monkeypatch)
+    eng, s = _commit_setup("Trigger", monkeypatch, last=True)   # CR-15: ideas only after the last iteration
     try:
-        out = _call(s, "commit_iteration", ARGS)
+        out = _call(s, "commit_iteration", LAST_ARGS)
         assert "committed to Git" in out and "propose_ideas" in out and "idea" in out.lower()
     finally:
         eng.shutdown()
@@ -251,9 +257,9 @@ def test_req30_commit_tells_fred_to_prepare_ideas(isolated, monkeypatch):
 
 def test_req30_no_ideas_instruction_when_plan_usage_near_limit(isolated, monkeypatch):
     monkeypatch.setattr(usage, "warning_note", lambda: "[App] Plan usage is high: 5-hour: 90% used")
-    eng, s = _commit_setup("Near limit", monkeypatch)
+    eng, s = _commit_setup("Near limit", monkeypatch, last=True)   # last one, so only plan usage blocks the ideas
     try:
-        out = _call(s, "commit_iteration", ARGS)
+        out = _call(s, "commit_iteration", LAST_ARGS)
         assert "committed to Git" in out and "propose_ideas" not in out
     finally:
         eng.shutdown()
