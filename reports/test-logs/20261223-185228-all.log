@@ -1,0 +1,5 @@
+$ .venv\Scripts\python -m pytest -q tests/test_v2_rules.py tests/test_v2_care.py tests/test_sec_v51.py tests/test_l52.py tests/test_cr10_gaps.py
+
+........................................................................ [ 62%]
+............................................                             [100%]
+116 passed in 84.64s (0:01:24)

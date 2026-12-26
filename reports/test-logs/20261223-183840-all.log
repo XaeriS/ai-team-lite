@@ -1,0 +1,4 @@
+$ .venv\Scripts\python -m pytest -q tests/test_release_version.py tests/test_server.py tests/test_v09.py tests/test_v2_identity.py tests/test_l52.py
+
+............s.............................                               [100%]
+41 passed, 1 skipped in 20.55s
