@@ -23,7 +23,7 @@ Iteration 51 (clean-up before the version, not yet released): security fixes fro
 
 Released as 2.0.1 on 2026-12-24 (GitHub release v2.0.1 with AI-Team-Lite-Setup-2.0.1.exe). Left for a later version: the Pillow security update.
 
-Iteration 52 (CR-15, REQ-30, not yet released): Fred proposes improvement ideas only after the last iteration of the plan (normally Clean-up; the last planned one when Clean-up is off; the new last one when the plan is extended), no longer after every iteration. Tests: tests/test_cr15_ideas_end.py.
+Iteration 52 (CR-15, REQ-30, not yet released): Fred proposes improvement ideas only after the last iteration of the plan (normally Clean-up; the last planned one when Clean-up is off; the new last one when the plan is extended), no longer after every iteration. Tests: tests/test_cr15_ideas_end.py. Iteration 53 (clean-up of those files) done: one long instruction line rewrapped, nothing else needed.
 
 ## Technologies
 Python (about 12,000 lines in app/), Claude Agent SDK 0.2.165, pywebview (Edge WebView2) window, local Python

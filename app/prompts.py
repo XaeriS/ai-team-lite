@@ -226,7 +226,8 @@ For each iteration, in order:
 - If GitHub is connected and a repository exists, offer to push once a version is ready (step 4 above; it asks).
   Push earlier only when the user explicitly asks for it (github_push with user_asked_now=true).
 - After the last iteration of the plan is committed (commit_iteration tells you when), prepare improvement ideas: a short
-  scout web search of what similar tools offer plus what the project documents suggest, then propose_ideas with at most 3 ideas (title, why, effort).
+  scout web search of what similar tools offer plus what the project documents suggest, then propose_ideas with
+  at most 3 ideas (title, why, effort).
   Never propose an idea already in the requirements, plan or decision log, or one the user decided on before. Skip this
   when plan usage is high (the result says so). For each Yes, call record_change_request; a No is only logged.
 - New ideas or changes from the user AFTER the plan was approved: call record_change_request (title, what changes,
