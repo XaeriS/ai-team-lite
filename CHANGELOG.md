@@ -2,7 +2,7 @@
 
 Each version is on the [Releases page](https://github.com/XaeriS/ai-team-lite/releases) with its installer.
 
-## Unreleased
+## 2.0.2 (2026-12-27)
 - **Improvement ideas once, at the end.** Fred proposes his improvement ideas only after the last iteration of the plan
   (normally the clean-up), not after every iteration. The build is no longer interrupted, and no plan usage goes to
   ideas in the middle of the plan.
